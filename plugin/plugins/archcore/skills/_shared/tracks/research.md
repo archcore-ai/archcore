@@ -89,10 +89,14 @@ material even without a consumer. Raw material stays outside `.archcore/`; store
 its locator and extract. After promotion, the source row keeps the external
 locator; it does not name the `evidence` document.
 
+**Quote check.** Before any `create_document` with type `evidence`, call `search_documents` with one Extract sentence as `content`, `match="exact"`, and `types=["evidence"]`. Take the sentence from one line, without Markdown markup: the match is a case-insensitive literal substring, so a line break or changed spacing misses. IF a result's Locator `Address:` names the same material, THEN reuse that document and create none.
+
+On a redo, refresh, or extend resume, a Finding that a newer source refutes is not deleted. Move it to an optional `## Superseded Findings` section with its original text, the date (YYYY-MM-DD), and the replacing source — a Sources row or an `evidence` path — and write the replacement in Findings.
+
 Evidence produced during an investigation follows this sequence inside gather:
 
 1. Record the intended evidence path and first relation endpoints in the parent draft's `deferred` state before creating evidence.
-2. If the material already has a local evidence document, reuse that document.
+2. If the quote check finds a local evidence document for the material, reuse that document.
 3. Otherwise, call `create_document` with type `evidence`, status `draft`, and composed `content`.
 4. Check `list_relations` for the intended edge before adding it.
 5. If the edge is absent, call `add_relation` with `supports` or `contradicts`, from evidence to the local investigation.
@@ -110,12 +114,13 @@ They are separate MCP calls, not a transaction. Write failure handling:
 Standalone evidence follows this sequence:
 
 1. Compose Locator, Extract, and Notes.
-2. Call `create_document` with type `evidence`, status `draft`, and that `content`.
-3. Include `artifact_type: evidence` and the satisfied frame in the state block of that draft.
-4. If the request or context identifies a local consumer, include the intended edges in `deferred` at creation, then follow the relation check and write sequence above.
-5. If no consumer is identified, create the draft without an edge, report that fact, and ask no frame question.
-6. If an intended edge fails, keep its endpoints in the evidence draft's `deferred` field and leave gather open; the same read-before-retry rule applies.
-7. After successful completion, remove the state block at gate close.
+2. Run the quote check; IF it finds the material, report that document and stop without a write.
+3. Call `create_document` with type `evidence`, status `draft`, and that `content`.
+4. Include `artifact_type: evidence` and the satisfied frame in the state block of that draft.
+5. If the request or context identifies a local consumer, include the intended edges in `deferred` at creation, then follow the relation check and write sequence above.
+6. If no consumer is identified, create the draft without an edge, report that fact, and ask no frame question.
+7. If an intended edge fails, keep its endpoints in the evidence draft's `deferred` field and leave gather open; the same read-before-retry rule applies.
+8. After successful completion, remove the state block at gate close.
 
 Relations are not bound to a category. `supports` points from material to the
 statement it backs; `contradicts` points from challenger to disputed statement;
@@ -177,6 +182,7 @@ never by the track.
   - blocking: evidence created for an investigation has its first `supports` or `contradicts` edge before gate close.
   - blocking: no intended evidence write or relation remains pending; standalone evidence without an identified consumer needs no edge.
   - advisory: findings follow the evidence and assumption rules in `skills/_shared/precision-rules.md`.
+  - advisory: on a redo, refresh, or extend resume, every refuted finding sits in `## Superseded Findings` with its date and replacing source; none is deleted.
 - Next: exit for standalone evidence; otherwise `research.conclude`.
 
 ### gate: research.conclude

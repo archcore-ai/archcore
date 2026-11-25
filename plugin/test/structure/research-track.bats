@@ -181,3 +181,16 @@ leads with the slug `research` asks for the type `research`.' "$conductor" || [[
   grep -Fq '| knowledge | adr, rfc, rule, guide, doc, spec, evidence |' "$PLUGIN_ROOT/skills/_shared/coverage-taxonomy.md" || { fail "missing phrase: | knowledge | adr, rfc, rule, guide, doc, spec, evidence |"; return 1; }
   grep -Fq '`research`, `evidence`, `cpat`' "$PLUGIN_ROOT/skills/_shared/precision-rules.md" || { fail "missing phrase: research, evidence, cpat"; return 1; }
 }
+
+@test "evidence dedup uses an exact quote search before create" {
+  local writes
+  writes=$(sed -n '/^## Evidence writes/,/^## Gather delegation/p' "$TRACK")
+  [[ "$writes" == *'**Quote check.**'*'match="exact"'*'types=["evidence"]'*'create_document'* ]] || { fail "quote check missing or after create_document"; return 1; }
+  [[ "$writes" == *'If the quote check finds a local evidence document'* ]] || { fail "gather step 2 does not use the quote check"; return 1; }
+  [[ "$writes" == *'Run the quote check; IF it finds the material'* ]] || { fail "standalone sequence lacks the quote check"; return 1; }
+}
+
+@test "a refuted finding moves to Superseded Findings" {
+  grep -Fq '`## Superseded Findings`' "$TRACK" || { fail "missing Superseded Findings section rule"; return 1; }
+  grep -Fq 'every refuted finding sits in `## Superseded Findings`' "$TRACK" || { fail "missing advisory exit check"; return 1; }
+}

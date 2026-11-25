@@ -125,3 +125,13 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
   grep -Fq 'Unlinked documents: report the count; flag a missing edge only when a specific claim requires it.' "$PLUGIN_ROOT/agents/archcore-auditor.md" \
     || { fail "the auditor can flag an unlinked document without a claim"; return 1; }
 }
+
+@test "a conflict pair without an edge is a relation candidate" {
+  local actualize auditor
+  actualize=$(flat "$PLUGIN_ROOT/skills/_shared/tracks/actualize.md")
+  auditor=$(flat "$PLUGIN_ROOT/agents/archcore-auditor.md")
+  [[ "$actualize" == *'call `list_relations` on one of the two documents'*'Opposing value signal'* ]] || { fail "actualize lacks the pair edge check"; return 1; }
+  grep -Fq '**Opposing value.**' "$PLUGIN_ROOT/$PROCEDURE" || { fail "procedure lacks the Opposing value signal"; return 1; }
+  [[ "$(flat "$PLUGIN_ROOT/$PROCEDURE")" == *'both documents are accepted canon, THEN record `no_relation`'* ]] || { fail "procedure lacks the canon pair rule"; return 1; }
+  [[ "$auditor" == *'Missing dispute edge'*'Opposing value signal'* ]] || { fail "auditor lacks the missing dispute edge check"; return 1; }
+}

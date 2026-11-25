@@ -157,7 +157,10 @@ rest in proportion to the document count of each type.
    `spec-wrong`; IF the code matches none of them, THEN label all of them
    `spec-wrong`. A value that one document alone states and the code
    contradicts counts too. Add any conflict met while reading the sampled
-   documents.
+   documents. For each conflicting pair, call `list_relations` on one of the
+   two documents. IF the pair has no `contradicts` or `supersedes` edge in
+   either direction, THEN record a relation candidate per the Opposing value
+   signal in `skills/_shared/relation-authoring.md`.
 3. **Type fitness.** Note content that another type owns, per the shared
    content-kind ownership rule: graded obligations, in any language, inside a
    `doc`, `adr`, or `plan`; a decision with rejected alternatives inside a
@@ -221,7 +224,9 @@ striking it keeps the draft. The forms per finding:
   document.
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
-- Observations: list them after the verdicts. Offer a fix only when the user
+- Observations: list them after the verdicts. For missing-edge candidates,
+  list every proposed `add` and apply the ones the user keeps after one
+  confirmation for the list. Offer a fix only when the user
   asks — for a line anchor, remove the number and keep the path, naming a
   symbol only when the document's own text names it; for type fitness,
   propose moving the content to a document of the owning type.
