@@ -885,12 +885,15 @@ threshold. One outcome per line. State the result, not the mechanism.
 
 ## Falsification
 
-State what would prove this prd wrong. Threshold and Timeframe carry a number.
+State what would prove this prd wrong. Threshold is a number with units, for
+example "fewer than 30% of exports finish by email". Segment is a named role,
+team, or segment. Behavior is the observable action of that segment. Timeframe
+is a period with a number, for example "6 weeks after release".
 
-Threshold: [a number with units, for example fewer than 30% of exports finish by email]
-Segment: [a named role, team, or segment]
-Behavior: [the observable action of that segment]
-Timeframe: [a period with a number, for example 6 weeks after release]
+Threshold: [THRESHOLD REQUIRED]
+Segment: [SEGMENT REQUIRED]
+Behavior: [BEHAVIOR REQUIRED]
+Timeframe: [TIMEFRAME REQUIRED]
 
 Keep out of a prd — each belongs to a linked document:
 

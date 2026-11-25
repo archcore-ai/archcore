@@ -156,6 +156,12 @@ func TestPrecisionFindings(t *testing.T) {
 			wantNoHit: "Falsification incomplete",
 		},
 		{
+			name: "Falsification labels inside a code fence do not count", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\n```\nThreshold: 5 reports\nSegment: staff\nBehavior: waits\nTimeframe: 8 weeks\n```\n",
+			wantHit: "missing: Threshold, Segment, Behavior, Timeframe",
+		},
+		{
 			name: "idea without a Falsification section", docType: templates.TypeIdea,
 			fm:        templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
 			body:      "## Idea\n" + longBody + "\n",
@@ -504,6 +510,11 @@ func TestPrecisionFindings_GeneratedTemplatesAreClean(t *testing.T) {
 				if strings.Contains(f, "likely a placeholder") {
 					continue
 				}
+				// The prd skeleton holds [… REQUIRED] Falsification values on
+				// purpose, so the author is told to fill them.
+				if strings.HasPrefix(f, "Falsification incomplete") {
+					continue
+				}
 				findings = append(findings, f)
 			}
 			if len(findings) > 0 {
@@ -511,6 +522,20 @@ func TestPrecisionFindings_GeneratedTemplatesAreClean(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPrecisionFindings_PRDTemplateNeedsFalsification guards the other side of
+// the exemption above: an unfilled prd skeleton must report its Falsification
+// placeholders.
+func TestPrecisionFindings_PRDTemplateNeedsFalsification(t *testing.T) {
+	t.Parallel()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	for _, f := range PrecisionFindings(templates.TypePRD, fm, templates.GenerateTemplate(templates.TypePRD)) {
+		if strings.HasPrefix(f, "Falsification incomplete (placeholder: Threshold, Segment, Behavior, Timeframe)") {
+			return
+		}
+	}
+	t.Error("the empty prd template produces no Falsification placeholder finding")
 }
 
 // TestSectionTables_MatchTemplates is the regression lock for the largest

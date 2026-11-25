@@ -89,7 +89,7 @@ material even without a consumer. Raw material stays outside `.archcore/`; store
 its locator and extract. After promotion, the source row keeps the external
 locator; it does not name the `evidence` document.
 
-**Quote check.** Before any `create_document` with type `evidence`, call `search_documents` with one Extract sentence as `content`, `match="exact"`, and `types=["evidence"]`. Take the sentence from one line, without Markdown markup: the match is a case-insensitive literal substring, so a line break or changed spacing misses. IF a result's Locator `Address:` names the same material, THEN reuse that document and create none.
+**Quote check.** Before any `create_document` with type `evidence`, call `search_documents` with one Extract sentence as `content`, `match="exact"`, and `types=["evidence"]`. Take the sentence from one line, without Markdown markup: the match is a case-insensitive literal substring, so a line break or changed spacing misses. A search result is a snippet and usually lacks the Locator, so read each hit with `get_document` before comparing. IF the hit's Locator `Address:` names the same material, THEN reuse that document and create none.
 
 On a redo, refresh, or extend resume, a Finding that a newer source refutes is not deleted. Move it to an optional `## Superseded Findings` section with its original text, the date (YYYY-MM-DD), and the replacing source — a Sources row or an `evidence` path — and write the replacement in Findings.
 

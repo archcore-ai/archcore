@@ -39,7 +39,7 @@ Document types (sections shown are core — full templates auto-generated when c
   doc       — Reference material (tables/glossaries) · sections: Overview, Content, Examples
   spec      — Normative behavior contract of something others rely on — a boundary (API/interface/schema/protocol) or a feature/subsystem — captured after code or specified ahead of it
                 · core sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
-  prd       — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements
+  prd       — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
   idea      — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
   plan      — Implementation plan · sections: Goal, Tasks, Acceptance Criteria, Dependencies
   research  — Territory investigation · sections: Goal, Scope, Coverage, Sources, Findings, Synthesis, Open Gaps

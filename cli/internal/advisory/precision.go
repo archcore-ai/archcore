@@ -479,7 +479,7 @@ func falsificationFindings(lines []string) []string {
 		return nil
 	}
 	values := map[string]string{}
-	for _, line := range strings.Split(sectionBody(lines, templates.SectionFalsification), "\n") {
+	for _, line := range strings.Split(outsideFences(sectionBody(lines, templates.SectionFalsification)), "\n") {
 		if m := falsificationLabelRe.FindStringSubmatch(line); m != nil {
 			if _, seen := values[m[1]]; !seen {
 				values[m[1]] = strings.TrimSpace(m[2])
