@@ -24,7 +24,16 @@ setup() {
   local label
   for label in Threshold Segment Behavior Timeframe; do
     grep -Fq "$label:" "$CLI_ROOT/templates/templates.go" || { fail "template lacks $label"; return 1; }
-    grep -Fq "$label" "$CLI_ROOT/internal/advisory/precision.go" || { fail "advisory lacks $label"; return 1; }
   done
+  grep -Fq 'falsificationLabels' "$CLI_ROOT/internal/advisory/precision.go" || { fail "advisory label list renamed"; return 1; }
+  grep -Eq 'falsificationLabels += \[\]string\{"Threshold", "Segment", "Behavior", "Timeframe"\}' "$CLI_ROOT/internal/advisory/precision.go" || { fail "advisory label list differs from the contract"; return 1; }
+  grep -Fq '(Threshold|Segment|Behavior|Timeframe)\**' "$CLI_ROOT/internal/advisory/precision.go" || { fail "advisory label pattern differs from the contract"; return 1; }
   grep -Fq 'SectionFalsification' "$CLI_ROOT/templates/precision.go" || { fail "precision.go lacks SectionFalsification"; return 1; }
+}
+
+@test "the contract states the digit rule and leaves the section optional for an idea" {
+  local text
+  text=$(tr '\n' ' ' < "$CONTRACT" | tr -s ' ')
+  [[ "$text" == *'`Threshold:` and `Timeframe:` MUST contain a digit.'* ]] || { fail "contract lacks the digit rule"; return 1; }
+  [[ "$text" == *'An `idea` MAY carry the same section.'* ]] || { fail "contract does not keep the section optional for an idea"; return 1; }
 }

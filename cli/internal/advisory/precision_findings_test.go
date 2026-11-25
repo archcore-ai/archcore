@@ -144,6 +144,18 @@ func TestPrecisionFindings(t *testing.T) {
 			wantHit: "no number: Timeframe",
 		},
 		{
+			name: "Falsification Threshold without a number", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: many reports\nSegment: staff\nBehavior: waits\nTimeframe: 8 weeks\n",
+			wantHit: "no number: Threshold",
+		},
+		{
+			name: "Falsification takes the first occurrence of a repeated label", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold:\nSegment: staff\nBehavior: waits\nTimeframe: 8 weeks\nThreshold: 5 reports\n",
+			wantHit: "empty: Threshold",
+		},
+		{
 			name: "Falsification with a REQUIRED placeholder", docType: templates.TypePRD,
 			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
 			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: [METRIC REQUIRED]\nSegment: staff\nBehavior: waits\nTimeframe: 8 weeks\n",
@@ -536,6 +548,30 @@ func TestPrecisionFindings_PRDTemplateNeedsFalsification(t *testing.T) {
 		}
 	}
 	t.Error("the empty prd template produces no Falsification placeholder finding")
+}
+
+// TestPrecisionFindings_OneFalsificationFinding pins that every Falsification
+// problem in one document is folded into a single finding.
+func TestPrecisionFindings_OneFalsificationFinding(t *testing.T) {
+	t.Parallel()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	body := "## Vision\n" + strings.Repeat("This body is long enough to clear the placeholder floor. ", 6) +
+		"\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n" +
+		"## Falsification\nThreshold: many reports\nBehavior:\nTimeframe: [PERIOD REQUIRED]\n"
+	var got []string
+	for _, f := range PrecisionFindings(templates.TypePRD, fm, body) {
+		if strings.Contains(f, "Falsification") {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 {
+		t.Fatalf("want exactly one Falsification finding, got %d: %q", len(got), got)
+	}
+	for _, part := range []string{"missing: Segment", "empty: Behavior", "placeholder: Timeframe", "no number: Threshold"} {
+		if !strings.Contains(got[0], part) {
+			t.Errorf("finding %q lacks %q", got[0], part)
+		}
+	}
 }
 
 // TestSectionTables_MatchTemplates is the regression lock for the largest

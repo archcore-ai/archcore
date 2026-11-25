@@ -131,7 +131,20 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
   actualize=$(flat "$PLUGIN_ROOT/skills/_shared/tracks/actualize.md")
   auditor=$(flat "$PLUGIN_ROOT/agents/archcore-auditor.md")
   [[ "$actualize" == *'call `list_relations` on one of the two documents'*'Opposing value signal'* ]] || { fail "actualize lacks the pair edge check"; return 1; }
+  [[ "$actualize" == *'IF the pair has no `contradicts` or `supersedes` edge in either direction, THEN record a relation candidate'* ]] || { fail "actualize does not record a candidate for a pair without an edge"; return 1; }
   grep -Fq '**Opposing value.**' "$PLUGIN_ROOT/$PROCEDURE" || { fail "procedure lacks the Opposing value signal"; return 1; }
   [[ "$(flat "$PLUGIN_ROOT/$PROCEDURE")" == *'both documents are accepted canon, THEN record `no_relation`'* ]] || { fail "procedure lacks the canon pair rule"; return 1; }
   [[ "$auditor" == *'Missing dispute edge'*'Opposing value signal'* ]] || { fail "auditor lacks the missing dispute edge check"; return 1; }
+}
+
+@test "the Opposing value branches keep their order and outcomes" {
+  local signal
+  signal=$(sed -n '/^- \*\*Opposing value\.\*\*/,/^$/p' "$PLUGIN_ROOT/$PROCEDURE" | tr '\n' ' ' | tr -s ' ')
+  [[ "$signal" == *'A challenger is an `evidence`, `research`, `rnd`, `idea`, or `rfc`.'* ]] || { fail "challenger list changed"; return 1; }
+  [[ "$signal" == *'Apply the first branch that matches; each pair takes exactly one outcome:'\
+' 1. IF the newer document states that it replaces the older, THEN check the pair for `supersedes` from the newer to the older.'\
+' 2. IF exactly one document of the pair is a challenger, THEN check the pair for `contradicts` from the challenger to the disputed document.'\
+' 3. IF both documents are accepted canon, THEN record `no_relation`'*\
+' 4. Otherwise, record `no_relation` and report the pair for `review`.'* ]] \
+    || { fail "Opposing value branches are reordered, reworded, or missing"; return 1; }
 }

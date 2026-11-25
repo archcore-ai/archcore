@@ -188,9 +188,15 @@ leads with the slug `research` asks for the type `research`.' "$conductor" || [[
   [[ "$writes" == *'**Quote check.**'*'match="exact"'*'types=["evidence"]'*'create_document'* ]] || { fail "quote check missing or after create_document"; return 1; }
   [[ "$writes" == *'If the quote check finds a local evidence document'* ]] || { fail "gather step 2 does not use the quote check"; return 1; }
   [[ "$writes" == *'Run the quote check; IF it finds the material'* ]] || { fail "standalone sequence lacks the quote check"; return 1; }
+  [[ "$writes" == *'Take the sentence from one line, without Markdown markup'* ]] || { fail "quote check lacks the single-line advice"; return 1; }
+  [[ "$writes" == *'read each hit with `get_document` before comparing. IF the hit'"'"'s Locator `Address:` names the same material, THEN reuse that document and create none.'* ]] \
+    || { fail "quote check does not read the hit and compare its Address before reuse"; return 1; }
 }
 
 @test "a refuted finding moves to Superseded Findings" {
-  grep -Fq '`## Superseded Findings`' "$TRACK" || { fail "missing Superseded Findings section rule"; return 1; }
+  local text
+  text=$(tr '\n' ' ' < "$TRACK" | tr -s ' ')
+  [[ "$text" == *'On a redo, refresh, or extend resume, a Finding that a newer source refutes is not deleted. Move it to an optional `## Superseded Findings` section with its original text, the date (YYYY-MM-DD), and the replacing source'* ]] \
+    || { fail "Superseded Findings rule lost its trigger, move, date, or source"; return 1; }
   grep -Fq 'every refuted finding sits in `## Superseded Findings`' "$TRACK" || { fail "missing advisory exit check"; return 1; }
 }
