@@ -1,6 +1,6 @@
 ---
 title: "A prd States What Would Prove It Wrong in a Fifth Section, ## Falsification"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "component:plugin"

@@ -12,7 +12,7 @@ A hypothesis under review held that `prd` is broad, and that a smaller `frd` (fe
 
 ## Decision
 
-Add no `frd` type, and encode granularity instead as a scope rule on `prd`: one `prd` covers one unit of product decision — a whole product or a single feature — with a feature-scoped `prd` using the same four sections compressed to a target of 40 lines or fewer, a product-level `prd` linking its feature-scoped children through relations, and routing that stays content-kind-based (why and what-outcome → `prd`, normative behavior → `spec`, execution → `plan`) rather than size-based.
+Add no `frd` type, and encode granularity instead as a scope rule on `prd`: one `prd` covers one unit of product decision — a whole product or a single feature — with a feature-scoped `prd` using the same sections (the four content sections plus the `## Falsification` section that `prd-falsification-section.adr` adds) compressed to a target of 40 lines or fewer, a product-level `prd` linking its feature-scoped children through relations, and routing that stays content-kind-based (why and what-outcome → `prd`, normative behavior → `spec`, execution → `plan`) rather than size-based.
 
 ## Alternatives Considered
 

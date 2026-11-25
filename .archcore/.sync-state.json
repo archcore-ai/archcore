@@ -2627,6 +2627,11 @@
       "source": "document-types/prd-falsification-section.adr.md",
       "target": "plugin/prd-spec-plan-content-ownership.adr.md",
       "type": "extends"
+    },
+    {
+      "source": "document-types/prd-falsification-section.adr.md",
+      "target": "plugin/no-frd-type-prd-scope-rule.adr.md",
+      "type": "extends"
     }
   ]
 }
