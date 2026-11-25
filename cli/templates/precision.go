@@ -103,6 +103,9 @@ type SectionRule struct {
 var (
 	// SectionContext holds an adr's trigger.
 	SectionContext = SectionRule{Name: "Context"}
+	// SectionFalsification is the prd section that states what would prove the
+	// outcome wrong; an idea may carry it.
+	SectionFalsification = SectionRule{Name: "Falsification"}
 	// SectionAlternatives holds what an adr compared its decision against.
 	SectionAlternatives = SectionRule{Name: "Alternatives Considered", Aliases: []string{"Alternatives"}}
 	// SectionEnforcement holds the check a rule owes its reader.
@@ -162,6 +165,7 @@ var RequiredSections = map[DocumentType][]SectionRule{
 		{Name: "Problem"},
 		{Name: "Goals"},
 		{Name: "Requirements"},
+		SectionFalsification,
 	},
 	TypeDoc: {
 		{Name: "Overview"},

@@ -117,7 +117,61 @@ func TestPrecisionFindings(t *testing.T) {
 		{
 			name: "clean PRD produces no findings", docType: templates.TypePRD,
 			fm:   templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
-			body: "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export and keeps working.\n",
+			body: "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export and keeps working.\n## Falsification\nThreshold: more than 5 support reports a month\nSegment: operations staff\nBehavior: reopen the page to wait for the file\nTimeframe: 8 weeks after release\n",
+		},
+		{
+			name: "PRD without a Falsification section", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n",
+			wantHit: "missing section: ## Falsification",
+		},
+		{
+			name: "Falsification missing a label", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: 5 reports\nBehavior: waits\nTimeframe: 8 weeks\n",
+			wantHit: "missing: Segment",
+		},
+		{
+			name: "Falsification with an empty value", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: 5 reports\nSegment: staff\nBehavior:\nTimeframe: 8 weeks\n",
+			wantHit: "empty: Behavior",
+		},
+		{
+			name: "Falsification Timeframe without a number", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: 5 reports\nSegment: staff\nBehavior: waits\nTimeframe: soon\n",
+			wantHit: "no number: Timeframe",
+		},
+		{
+			name: "Falsification with a REQUIRED placeholder", docType: templates.TypePRD,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\nThreshold: [METRIC REQUIRED]\nSegment: staff\nBehavior: waits\nTimeframe: 8 weeks\n",
+			wantHit: "placeholder: Threshold",
+		},
+		{
+			name: "Falsification with bold labels and list markers", docType: templates.TypePRD,
+			fm:        templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:      "## Vision\n" + longBody + "\n## Problem Statement\np\n## Goals and Success Metrics\ng\n## Requirements\n1. The user starts an export.\n## Falsification\n- **Threshold:** 5 reports\n- **Segment:** staff\n* Behavior: waits\n* **Timeframe**: 8 weeks\n",
+			wantNoHit: "Falsification incomplete",
+		},
+		{
+			name: "idea without a Falsification section", docType: templates.TypeIdea,
+			fm:        templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:      "## Idea\n" + longBody + "\n",
+			wantNoHit: "Falsification",
+		},
+		{
+			name: "idea with an incomplete Falsification section", docType: templates.TypeIdea,
+			fm:      templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:    "## Idea\n" + longBody + "\n## Falsification\nThreshold: 5 reports\n",
+			wantHit: "Falsification incomplete",
+		},
+		{
+			name: "rfc with an incomplete Falsification section is not checked", docType: templates.TypeRFC,
+			fm:        templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body:      "## Summary\n" + longBody + "\n## Falsification\nThreshold: 5 reports\n",
+			wantNoHit: "Falsification incomplete",
 		},
 		{
 			name: "BCP 14 modal in a PRD", docType: templates.TypePRD,

@@ -883,6 +883,15 @@ threshold. One outcome per line. State the result, not the mechanism.
 2. [Who] [reaches what result].
 3. [Who] [reaches what result].
 
+## Falsification
+
+State what would prove this prd wrong. Threshold and Timeframe carry a number.
+
+Threshold: [a number with units, for example fewer than 30% of exports finish by email]
+Segment: [a named role, team, or segment]
+Behavior: [the observable action of that segment]
+Timeframe: [a period with a number, for example 6 weeks after release]
+
 Keep out of a prd — each belongs to a linked document:
 
 - EARS clauses and BCP 14 modals (MUST / SHOULD / MAY) -> spec, Normative Behavior
@@ -895,7 +904,7 @@ Optional sections, when they carry content: ` + "`## Out of Scope`" + `,
 ` + "`## Dependencies`" + `, ` + "`## Clarifications`" + `.
 
 Scope rule: one prd covers one unit of product decision — a whole product or a
-single feature. A feature-scoped prd uses these same four sections at a target
+single feature. A feature-scoped prd uses these same five sections at a target
 of 40 lines or fewer. A product-level prd links each feature-scoped prd it
 covers through an ` + "`implements`" + ` relation.
 `
