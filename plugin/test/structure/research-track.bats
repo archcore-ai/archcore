@@ -184,12 +184,14 @@ leads with the slug `research` asks for the type `research`.' "$conductor" || [[
 
 @test "evidence dedup uses an exact quote search before create" {
   local writes
-  writes=$(sed -n '/^## Evidence writes/,/^## Gather delegation/p' "$TRACK")
-  [[ "$writes" == *'**Quote check.**'*'match="exact"'*'types=["evidence"]'*'create_document'* ]] || { fail "quote check missing or after create_document"; return 1; }
+  writes=$(sed -n '/^## Evidence writes/,/^## Gather delegation/p' "$TRACK" | tr '\n' ' ' | tr -s ' ')
+  [[ "${writes%%'call `create_document` with type `evidence`'*}" == *'**Quote check.**'*'match="exact"'*'types=["evidence"]'*'source="local"'* ]] || { fail "quote check missing, not local, or after the create step"; return 1; }
   [[ "$writes" == *'If the quote check finds a local evidence document'* ]] || { fail "gather step 2 does not use the quote check"; return 1; }
-  [[ "$writes" == *'Run the quote check; IF it finds the material'* ]] || { fail "standalone sequence lacks the quote check"; return 1; }
+  [[ "$writes" == *'2. Run the quote check. IF it finds the material and the request or context identifies a local consumer, THEN run steps 4–6 of the sequence above from the reused document and skip steps 3–6 here. IF it finds the material and no consumer is identified, THEN report that document and stop without a write.'* ]] || { fail "a reused evidence loses its consumer edge or is written again"; return 1; }
+  [[ "$writes" == *'If the evidence is an `accepted` reused document, report its missing endpoints instead of writing state.'* ]] || { fail "a failed edge can write track state into accepted evidence"; return 1; }
+  grep -Fq 'and every consumer edge the request or context identifies exists, exit without writes.' "$TRACK" || { fail "entry exits before the requested consumer edge"; return 1; }
   [[ "$writes" == *'Take the sentence from one line, without Markdown markup'* ]] || { fail "quote check lacks the single-line advice"; return 1; }
-  [[ "$writes" == *'read each hit with `get_document` before comparing. IF the hit'"'"'s Locator `Address:` names the same material, THEN reuse that document and create none.'* ]] \
+  [[ "$writes" == *'read each hit with `get_document` before comparing. IF the hit'"'"'s Locator `Address:` names the same material, THEN reuse that document, create none, and still add each requested edge.'* ]] \
     || { fail "quote check does not read the hit and compare its Address before reuse"; return 1; }
 }
 

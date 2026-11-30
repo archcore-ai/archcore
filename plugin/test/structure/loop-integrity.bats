@@ -159,8 +159,8 @@ gate_of() {
     || fail "fixes cost one question each and exhaust the budget"
   [[ "$actualize" == *'- Hung plans, `spec-wrong`: one line per plan in the same batch'* ]] \
     || fail "hung plans are not lines of the one batch"
-  [[ "$actualize" == *'every `update_document` and `remove_document` call followed the batch confirmation'* ]] \
-    || fail "a fix or a plan removal can run outside the confirmed batch"
+  [[ "$actualize" == *'every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation'* ]] \
+    || fail "a fix, a plan removal, or a relation can run outside the confirmed batch"
   [[ "$describe" == *'Tag each gathered fact `code-says` with its `@path` or `code-cannot-say` with its kind'* ]] \
     || fail "describe does not sort facts into what the code says and what it cannot"
 }

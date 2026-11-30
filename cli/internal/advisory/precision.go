@@ -464,6 +464,8 @@ func prdFindings(lines []string) []string {
 	return out
 }
 
+// English tokens, so one check reads a prd in any language
+// (prd-falsification-section.adr §3).
 var (
 	falsificationLabels      = []string{"Threshold", "Segment", "Behavior", "Timeframe"}
 	falsificationLabelRe     = regexp.MustCompile(`^\s*(?:[-*]\s+)?\**(Threshold|Segment|Behavior|Timeframe)\**\s*:\**\s*(.*)$`)
@@ -472,14 +474,14 @@ var (
 )
 
 // falsificationFindings checks the four labelled lines of a ## Falsification
-// section. It is silent when the section is absent: a prd reports that through
-// RequiredSections, and an idea may omit it.
+// section (prd-falsification-section.adr). It is silent when the section is
+// absent: a prd reports that through RequiredSections, and an idea may omit it.
 func falsificationFindings(lines []string) []string {
 	if !hasSection(lines, templates.SectionFalsification) {
 		return nil
 	}
 	values := map[string]string{}
-	for _, line := range strings.Split(outsideFences(sectionBody(lines, templates.SectionFalsification)), "\n") {
+	for line := range strings.SplitSeq(outsideFences(sectionBody(lines, templates.SectionFalsification)), "\n") {
 		if m := falsificationLabelRe.FindStringSubmatch(line); m != nil {
 			if _, seen := values[m[1]]; !seen {
 				values[m[1]] = strings.TrimSpace(m[2])

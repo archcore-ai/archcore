@@ -104,7 +104,7 @@ var (
 	// SectionContext holds an adr's trigger.
 	SectionContext = SectionRule{Name: "Context"}
 	// SectionFalsification is the prd section that states what would prove the
-	// outcome wrong; an idea may carry it.
+	// outcome wrong; an idea may carry it (prd-falsification-section.adr).
 	SectionFalsification = SectionRule{Name: "Falsification"}
 	// SectionAlternatives holds what an adr compared its decision against.
 	SectionAlternatives = SectionRule{Name: "Alternatives Considered", Aliases: []string{"Alternatives"}}

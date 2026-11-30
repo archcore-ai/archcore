@@ -851,6 +851,8 @@ Affected files and modules:
 `
 }
 
+// A target alone never says when the team was wrong, so the skeleton ends its
+// sections with ## Falsification (prd-falsification-section.adr).
 func generatePRDTemplate() string {
 	return `## Vision
 

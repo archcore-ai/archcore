@@ -67,7 +67,7 @@ that exit.
 9. Record the artifact type in the artifact's `artifact_type` state field per `skills/_shared/gate-contract.md`.
 10. If an existing artifact has no `artifact_type`, derive the artifact type from its filename type.
 11. Keep the existing artifact's type on resume; the closing test does not convert an existing `rnd` or `research`.
-12. If a complete matching local artifact exists and the request does not ask to redo, refresh, or extend it, exit without writes.
+12. If a complete matching local artifact exists, the request does not ask to redo, refresh, or extend it, and every consumer edge the request or context identifies exists, exit without writes.
 13. If a matching local draft exists, resume it at its earliest unmet check.
 14. If the request asks to redo, refresh, or extend a complete matching artifact, resume that artifact at `research.gather` and record the request under Clarifications.
 
@@ -89,7 +89,7 @@ material even without a consumer. Raw material stays outside `.archcore/`; store
 its locator and extract. After promotion, the source row keeps the external
 locator; it does not name the `evidence` document.
 
-**Quote check.** Before any `create_document` with type `evidence`, call `search_documents` with one Extract sentence as `content`, `match="exact"`, and `types=["evidence"]`. Take the sentence from one line, without Markdown markup: the match is a case-insensitive literal substring, so a line break or changed spacing misses. A search result is a snippet and usually lacks the Locator, so read each hit with `get_document` before comparing. IF the hit's Locator `Address:` names the same material, THEN reuse that document and create none.
+**Quote check.** Before any `create_document` with type `evidence`, call `search_documents` with one Extract sentence as `content`, `match="exact"`, `types=["evidence"]`, and `source="local"`. Take the sentence from one line, without Markdown markup: the match is a case-insensitive literal substring, so a line break or changed spacing misses. A search result is a snippet and usually lacks the Locator, so read each hit with `get_document` before comparing. IF the hit's Locator `Address:` names the same material, THEN reuse that document, create none, and still add each requested edge.
 
 On a redo, refresh, or extend resume, a Finding that a newer source refutes is not deleted. Move it to an optional `## Superseded Findings` section with its original text, the date (YYYY-MM-DD), and the replacing source — a Sources row or an `evidence` path — and write the replacement in Findings.
 
@@ -114,12 +114,12 @@ They are separate MCP calls, not a transaction. Write failure handling:
 Standalone evidence follows this sequence:
 
 1. Compose Locator, Extract, and Notes.
-2. Run the quote check; IF it finds the material, report that document and stop without a write.
+2. Run the quote check. IF it finds the material and the request or context identifies a local consumer, THEN run steps 4–6 of the sequence above from the reused document and skip steps 3–6 here. IF it finds the material and no consumer is identified, THEN report that document and stop without a write.
 3. Call `create_document` with type `evidence`, status `draft`, and that `content`.
 4. Include `artifact_type: evidence` and the satisfied frame in the state block of that draft.
 5. If the request or context identifies a local consumer, include the intended edges in `deferred` at creation, then follow the relation check and write sequence above.
 6. If no consumer is identified, create the draft without an edge, report that fact, and ask no frame question.
-7. If an intended edge fails, keep its endpoints in the evidence draft's `deferred` field and leave gather open; the same read-before-retry rule applies.
+7. If an intended edge fails, keep its endpoints in the evidence draft's `deferred` field and leave gather open; the same read-before-retry rule applies. If the evidence is an `accepted` reused document, report its missing endpoints instead of writing state.
 8. After successful completion, remove the state block at gate close.
 
 Relations are not bound to a category. `supports` points from material to the

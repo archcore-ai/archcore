@@ -37,9 +37,9 @@ Four body signals produce candidates that usually hold. Inspect them first:
   2. IF exactly one document of the pair is a challenger, THEN check the pair
      for `contradicts` from the challenger to the disputed document.
   3. IF both documents are accepted canon, THEN record `no_relation`: the
-     conflict is a spec-wrong verdict per `skills/_shared/verdict-contract.md`,
-     not an edge.
-  4. Otherwise, record `no_relation` and report the pair for `review`.
+     conflict is judged per `skills/_shared/verdict-contract.md`, not recorded
+     as an edge.
+  4. Otherwise, record `review`.
 
 A workflow's relation table supplies candidates and intended roles, not proof
 that every available pair has a relation. Preserve required traceability when

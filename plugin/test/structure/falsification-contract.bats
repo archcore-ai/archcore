@@ -35,5 +35,19 @@ setup() {
   local text
   text=$(tr '\n' ' ' < "$CONTRACT" | tr -s ' ')
   [[ "$text" == *'`Threshold:` and `Timeframe:` MUST contain a digit.'* ]] || { fail "contract lacks the digit rule"; return 1; }
+  [[ "$text" == *'IF a value is unknown, THEN the composing skill MUST write a `[… REQUIRED]` placeholder.'* ]] || { fail "contract lets a model invent a value"; return 1; }
   [[ "$text" == *'An `idea` MAY carry the same section.'* ]] || { fail "contract does not keep the section optional for an idea"; return 1; }
+}
+
+@test "the code that implements Falsification cites its ADR" {
+  local at
+  while IFS='|' read -r file symbol; do
+    at=$(grep -B4 -E "$symbol" "$CLI_ROOT/$file")
+    [[ "$at" == *'prd-falsification-section.adr'* ]] || { fail "$file: $symbol does not cite prd-falsification-section.adr"; return 1; }
+  done <<'SYMBOLS'
+internal/advisory/precision.go|^func falsificationFindings
+internal/advisory/precision.go|falsificationLabels +=
+templates/precision.go|SectionFalsification = SectionRule
+templates/templates.go|^func generatePRDTemplate
+SYMBOLS
 }

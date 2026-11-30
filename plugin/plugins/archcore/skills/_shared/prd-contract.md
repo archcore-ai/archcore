@@ -50,8 +50,9 @@ This gate is the reverse direction of the routing gate in
    lines: `Threshold:` (a number with units), `Segment:` (a named role, team, or
    segment), `Behavior:` (the observable action of that segment), `Timeframe:`
    (a period with a number). The labels are English tokens; the values use any
-   language. `Threshold:` and `Timeframe:` MUST contain a digit. An `idea` MAY
-   carry the same section.
+   language. `Threshold:` and `Timeframe:` MUST contain a digit. IF a value is
+   unknown, THEN the composing skill MUST write a `[… REQUIRED]` placeholder. An
+   `idea` MAY carry the same section.
 
 A `prd` MAY add `## Out of Scope`, `## Dependencies`, and `## Clarifications`.
 It carries no other section.

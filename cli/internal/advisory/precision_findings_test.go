@@ -523,8 +523,9 @@ func TestPrecisionFindings_GeneratedTemplatesAreClean(t *testing.T) {
 					continue
 				}
 				// The prd skeleton holds [… REQUIRED] Falsification values on
-				// purpose, so the author is told to fill them.
-				if strings.HasPrefix(f, "Falsification incomplete") {
+				// purpose (prd-falsification-section.adr), so the author is told
+				// to fill them.
+				if docType == templates.TypePRD && strings.HasPrefix(f, "Falsification incomplete") {
 					continue
 				}
 				findings = append(findings, f)
