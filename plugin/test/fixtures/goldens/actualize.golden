@@ -13,7 +13,7 @@ produces: none
 next: actualize.fix end
 
 gate: actualize.fix
-skip_when: no finding is labeled spec-wrong and no cut passed the cut test
+skip_when: no finding is labeled spec-wrong, no cut passed the cut test, and no relation candidate became an add line
 budget: 1
 taxonomy: Terminology & Consistency, Misc / Placeholders
 produces: none

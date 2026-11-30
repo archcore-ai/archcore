@@ -66,6 +66,7 @@ Before judging relation quality, read `skills/_shared/relation-authoring.md` und
 
 - Unlinked documents: report the count; flag a missing edge only when a specific claim requires it.
 - Missing or unsupported relations: read both documents and identify the supporting statements or the unsupported claim.
+- Missing dispute edge: for each cross-document conflict pair from §4, apply the Opposing value signal; report the candidate and make no change.
 - Type and direction: check the connected engine's conventions, including research and evidential relations.
 - Potential redundancy: review exact duplicates, reverse `related`, and `related` beside a more specific edge.
 - Historical scope: inspect rejected targets and mixed-type cycles before reporting an active constraint as stale.

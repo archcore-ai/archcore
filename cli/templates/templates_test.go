@@ -412,15 +412,16 @@ func TestGeneratePRDTemplate(t *testing.T) {
 		"## Problem Statement",
 		"## Goals and Success Metrics",
 		"## Requirements",
+		"## Falsification",
 	}
 
-	for _, section := range requiredSections {
+	for _, section := range append([]string{"Threshold:", "Segment:", "Behavior:", "Timeframe:"}, requiredSections...) {
 		if !strings.Contains(template, section) {
-			t.Errorf("PRD template missing section: %q", section)
+			t.Errorf("PRD template missing section or label: %q", section)
 		}
 	}
 
-	// The four sections above are the whole canon. A heading beyond them
+	// The five sections above are the whole canon. A heading beyond them
 	// invites content another type owns, which is how a prd and its spec end
 	// up restating each other.
 	//

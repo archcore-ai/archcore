@@ -348,6 +348,9 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 		out = append(out, specFindings(body, clauses)...)
 	case templates.TypePRD:
 		out = append(out, prdFindings(lines)...)
+		out = append(out, falsificationFindings(lines)...)
+	case templates.TypeIdea:
+		out = append(out, falsificationFindings(lines)...)
 	case templates.TypeRule:
 		out = append(out, ruleFindings(lines, clauses)...)
 	case templates.TypeADR:
@@ -459,6 +462,60 @@ func prdFindings(lines []string) []string {
 	}
 
 	return out
+}
+
+// English tokens, so one check reads a prd in any language
+// (prd-falsification-section.adr §3).
+var (
+	falsificationLabels      = []string{"Threshold", "Segment", "Behavior", "Timeframe"}
+	falsificationLabelRe     = regexp.MustCompile(`^\s*(?:[-*]\s+)?\**(Threshold|Segment|Behavior|Timeframe)\**\s*:\**\s*(.*)$`)
+	requiredPlaceholderRe    = regexp.MustCompile(`\[[^\]]*REQUIRED\]`)
+	falsificationNeedsNumber = map[string]bool{"Threshold": true, "Timeframe": true}
+)
+
+// falsificationFindings checks the four labelled lines of a ## Falsification
+// section (prd-falsification-section.adr). It is silent when the section is
+// absent: a prd reports that through RequiredSections, and an idea may omit it.
+func falsificationFindings(lines []string) []string {
+	if !hasSection(lines, templates.SectionFalsification) {
+		return nil
+	}
+	values := map[string]string{}
+	for line := range strings.SplitSeq(outsideFences(sectionBody(lines, templates.SectionFalsification)), "\n") {
+		if m := falsificationLabelRe.FindStringSubmatch(line); m != nil {
+			if _, seen := values[m[1]]; !seen {
+				values[m[1]] = strings.TrimSpace(m[2])
+			}
+		}
+	}
+	var missing, empty, placeholder, noNumber []string
+	for _, label := range falsificationLabels {
+		v, ok := values[label]
+		switch {
+		case !ok:
+			missing = append(missing, label)
+		case v == "":
+			empty = append(empty, label)
+		case requiredPlaceholderRe.MatchString(v):
+			placeholder = append(placeholder, label)
+		case falsificationNeedsNumber[label] && !strings.ContainsFunc(v, unicode.IsDigit):
+			noNumber = append(noNumber, label)
+		}
+	}
+	var parts []string
+	for _, c := range []struct {
+		name  string
+		items []string
+	}{{"missing", missing}, {"empty", empty}, {"placeholder", placeholder}, {"no number", noNumber}} {
+		if len(c.items) > 0 {
+			parts = append(parts, c.name+": "+strings.Join(c.items, ", "))
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("Falsification incomplete (%s) — state the number, the segment, the observable behavior, and the period that would prove this wrong",
+		strings.Join(parts, "; "))}
 }
 
 // ruleFindings check what makes a rule usable rather than merely true: an agent

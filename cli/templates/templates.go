@@ -851,6 +851,8 @@ Affected files and modules:
 `
 }
 
+// A target alone never says when the team was wrong, so the skeleton ends its
+// sections with ## Falsification (prd-falsification-section.adr).
 func generatePRDTemplate() string {
 	return `## Vision
 
@@ -883,6 +885,18 @@ threshold. One outcome per line. State the result, not the mechanism.
 2. [Who] [reaches what result].
 3. [Who] [reaches what result].
 
+## Falsification
+
+State what would prove this prd wrong. Threshold is a number with units, for
+example "fewer than 30% of exports finish by email". Segment is a named role,
+team, or segment. Behavior is the observable action of that segment. Timeframe
+is a period with a number, for example "6 weeks after release".
+
+Threshold: [THRESHOLD REQUIRED]
+Segment: [SEGMENT REQUIRED]
+Behavior: [BEHAVIOR REQUIRED]
+Timeframe: [TIMEFRAME REQUIRED]
+
 Keep out of a prd — each belongs to a linked document:
 
 - EARS clauses and BCP 14 modals (MUST / SHOULD / MAY) -> spec, Normative Behavior
@@ -895,7 +909,7 @@ Optional sections, when they carry content: ` + "`## Out of Scope`" + `,
 ` + "`## Dependencies`" + `, ` + "`## Clarifications`" + `.
 
 Scope rule: one prd covers one unit of product decision — a whole product or a
-single feature. A feature-scoped prd uses these same four sections at a target
+single feature. A feature-scoped prd uses these same five sections at a target
 of 40 lines or fewer. A product-level prd links each feature-scoped prd it
 covers through an ` + "`implements`" + ` relation.
 `
