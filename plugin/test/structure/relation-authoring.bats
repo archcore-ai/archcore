@@ -132,6 +132,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
   auditor=$(flat "$PLUGIN_ROOT/agents/archcore-auditor.md")
   [[ "$actualize" == *'call `list_relations` on one of the two documents'*'Opposing value signal'* ]] || { fail "actualize lacks the pair edge check"; return 1; }
   [[ "$actualize" == *'IF the pair has no `contradicts` or `supersedes` edge in either direction, THEN record a relation candidate'* ]] || { fail "actualize does not record a candidate for a pair without an edge"; return 1; }
+  [[ "$actualize" == *'one line per proposed `add` to the same batch, and call `add_relation` for each line the user keeps'* ]] || { fail "missing-edge candidates are outside the one fix batch"; return 1; }
   grep -Fq '**Opposing value.**' "$PLUGIN_ROOT/$PROCEDURE" || { fail "procedure lacks the Opposing value signal"; return 1; }
   [[ "$(flat "$PLUGIN_ROOT/$PROCEDURE")" == *'both documents are accepted canon, THEN record `no_relation`'* ]] || { fail "procedure lacks the canon pair rule"; return 1; }
   [[ "$auditor" == *'Missing dispute edge'*'Opposing value signal'* ]] || { fail "auditor lacks the missing dispute edge check"; return 1; }

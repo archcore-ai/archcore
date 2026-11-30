@@ -225,8 +225,8 @@ striking it keeps the draft. The forms per finding:
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
 - Observations: list them after the verdicts. For missing-edge candidates,
-  list every proposed `add` and apply the ones the user keeps after one
-  confirmation for the list. Offer a fix only when the user
+  add one line per proposed `add` to the same batch, and call `add_relation`
+  for each line the user keeps. Offer any other fix only when the user
   asks — for a line anchor, remove the number and keep the path, naming a
   symbol only when the document's own text names it; for type fitness,
   propose moving the content to a document of the owning type.
