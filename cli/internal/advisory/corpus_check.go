@@ -217,11 +217,13 @@ type checkRun struct {
 	// head is the working tree when base is an exported merge-base tree, and
 	// empty on the head run itself.
 	head string
-	// links maps each symbolic link of an exported base tree to its target.
-	links  map[string]string
-	status map[string]string
-	types  map[string]templates.DocumentType
-	out    CorpusCheck
+	// links maps each symbolic link of an exported base tree to its target, and
+	// gitlinks names its submodules.
+	links    map[string]string
+	gitlinks []string
+	status   map[string]string
+	types    map[string]templates.DocumentType
+	out      CorpusCheck
 }
 
 func (c *checkRun) add(f CheckFinding) {
@@ -330,7 +332,7 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 	// The base export holds only the files the check reads; the tracked list
 	// answers for the rest, as os.Stat would answer in the working tree.
 	if c.head != "" {
-		exists = newTreeLookup(tracked, c.links, c.head).exists
+		exists = newTreeLookup(tracked, c.links, c.gitlinks, c.head).exists
 	}
 	// An untracked or ignored directory is absent from an exported tree; without
 	// the working tree as a second anchor, an old claim under it reads as new.
@@ -767,11 +769,13 @@ const maxLinkHops = 40
 type treeLookup struct {
 	entries map[string]bool
 	links   map[string]string
-	fold    func(string) string
+	// opaque holds the submodules: the base tree has no file below one.
+	opaque map[string]bool
+	fold   func(string) string
 }
 
-func newTreeLookup(files []string, links map[string]string, head string) treeLookup {
-	t := treeLookup{entries: map[string]bool{".": true}, links: map[string]string{}, fold: func(s string) string { return s }}
+func newTreeLookup(files []string, links map[string]string, gitlinks []string, head string) treeLookup {
+	t := treeLookup{entries: map[string]bool{".": true}, links: map[string]string{}, opaque: map[string]bool{}, fold: func(s string) string { return s }}
 	if caseInsensitive(head) {
 		t.fold = strings.ToLower
 	}
@@ -782,6 +786,9 @@ func newTreeLookup(files []string, links map[string]string, head string) treeLoo
 	}
 	for name, target := range links {
 		t.links[t.fold(name)] = target
+	}
+	for _, name := range gitlinks {
+		t.opaque[t.fold(name)] = true
 	}
 	return t
 }
@@ -802,11 +809,15 @@ func (t treeLookup) exists(rel string) bool {
 }
 
 // follow replaces the first symbolic link along rel with its target. It returns
-// "" for a target outside the tree, and false when rel crosses no link.
+// "" for a target outside the tree or a path in a submodule, and false when rel
+// crosses neither.
 func (t treeLookup) follow(rel string) (string, bool) {
 	parts := strings.Split(rel, "/")
 	for i := range parts {
 		prefix := strings.Join(parts[:i+1], "/")
+		if t.opaque[t.fold(prefix)] {
+			return "", true
+		}
 		target, ok := t.links[t.fold(prefix)]
 		if !ok {
 			continue

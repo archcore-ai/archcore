@@ -81,7 +81,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Invariant: a directory of the working tree anchors a cited path in the base run too, so an old claim under an ignored directory is not new.
 - Invariant: a renamed document's findings count as new; the comparison does not follow renames.
 - Invariant: the base export writes only the documents, the scanned files, and the symbolic links; the tracked-file list of the base tree answers whether any other cited path exists.
-- Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree counts as existing, so the base reports less and the head's finding stays new.
+- Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree and a path inside a submodule count as existing, so the base reports less and the head's finding stays new.
 - Invariant: within one priority, findings keep the order each check produced them in.
 - Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
 - Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.
@@ -100,7 +100,9 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 8. IF the base tree cannot be read, THEN the check MUST compare against an empty base.
 9. IF the tracked-file list of a project inside a git repository cannot be read, THEN the command MUST exit 1 after the report.
 10. IF the command exits 1 under failure rule 9, THEN the command MUST name each skipped blocking kind and the git error on stderr.
+11. IF a git query on an existing base candidate fails, THEN the check MUST compare against an empty base.
+12. The check MUST NOT drop a base candidate for a reason other than a missing ref or unrelated history.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–10. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.
+An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–12. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.

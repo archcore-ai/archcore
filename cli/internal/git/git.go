@@ -5,6 +5,7 @@
 package git
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -263,6 +264,11 @@ func mainCheckout(ctx context.Context, dir string) (string, error) {
 // runs on demand, never in a hook, so it may read every tracked file once.
 const batchTimeout = 30 * time.Second
 
+// batchWaitDelay bounds how long a batch query waits for its output after git
+// exits. A loaded host can starve the copy for longer than waitDelay, and an
+// expired wait cuts the output, so the query fails instead of answering.
+const batchWaitDelay = 10 * time.Second
+
 // maxBatchOutput bounds a whole-repository query; a cut answer misses matches
 // and the caller reports the cut.
 const maxBatchOutput = 16 << 20
@@ -291,12 +297,13 @@ func runBatch(ctx context.Context, dir string, args ...string) (string, error) {
 	return runBatchEnv(ctx, dir, batchCall{timeout: batchTimeout}, args...)
 }
 
-// batchCall is what a batch query adds to the process: environment, stdin, and
-// its own time limit.
+// batchCall is what a batch query adds to the process: environment, stdin, its
+// own time limit, and an output cap other than maxBatchOutput.
 type batchCall struct {
 	env     []string
 	stdin   string
 	timeout time.Duration
+	limit   int
 }
 
 // runBatchEnv is runBatch with the environment, stdin, and limit of call.
@@ -307,14 +314,14 @@ func runBatchEnv(ctx context.Context, dir string, call batchCall, args ...string
 	ctx, cancel := context.WithTimeout(ctx, call.timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.WaitDelay = waitDelay
+	cmd.WaitDelay = batchWaitDelay
 	if call.env != nil {
 		cmd.Env = append(os.Environ(), call.env...)
 	}
 	if call.stdin != "" {
 		cmd.Stdin = strings.NewReader(call.stdin)
 	}
-	out := capWriter{limit: maxBatchOutput}
+	out := capWriter{limit: cmp.Or(call.limit, maxBatchOutput)}
 	stderr := capWriter{limit: maxBatchStderr}
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {

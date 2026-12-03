@@ -4,7 +4,9 @@ import (
 	"context"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -71,5 +73,60 @@ func TestInRepository(t *testing.T) {
 	t.Setenv("GIT_DIR", filepath.Join(repo, ".git"))
 	if !InRepository(plain) {
 		t.Error("GIT_DIR set: a plain directory reads as outside")
+	}
+}
+
+// wrapGit puts a git in front of the real one for the rest of the test: the
+// shell case clause runs first, and every other call reaches the real git. It
+// sets PATH, so a caller does not run in parallel.
+func wrapGit(t *testing.T, clause string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the wrapper is a POSIX shell script")
+	}
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not available on PATH")
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\nREAL='" + gitPath + "'\ncase \" $* \" in\n" + clause + "\nesac\nexec \"$REAL\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestRunBatch_WaitsForOutputPastTheHookDelay pins that a batch query answers
+// when its output closes later than the hook's wait delay, as on a loaded host.
+func TestRunBatch_WaitsForOutputPastTheHookDelay(t *testing.T) {
+	dir := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, dir, "a.go", "package a\n")
+	testsupport.GitCommit(t, dir, "seed")
+	// A background child keeps stdout open after git exits.
+	wrapGit(t, `*" ls-files "*) "$REAL" "$@"; status=$?; (sleep 1) & exit $status ;;`)
+
+	files, err := TrackedFiles(context.Background(), dir)
+	if err != nil || !slices.Equal(files, []string{"a.go"}) {
+		t.Errorf("TrackedFiles = %q, %v; want [a.go]", files, err)
+	}
+}
+
+// TestBranchBase_RefusesWhenACandidateFails pins that a git failure on one
+// candidate refuses the base instead of choosing a farther one.
+func TestBranchBase_RefusesWhenACandidateFails(t *testing.T) {
+	dir := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, dir, "a.go", "package a\n")
+	testsupport.GitCommit(t, dir, "seed")
+	testsupport.RunGit(t, dir, "checkout", "-b", "dev")
+	testsupport.WriteFile(t, dir, "b.go", "package a\n")
+	testsupport.GitCommit(t, dir, "dev work")
+	testsupport.RunGit(t, dir, "checkout", "-b", "work")
+
+	if base, err := BranchBase(context.Background(), dir); err != nil || base.Ref != "refs/heads/dev" {
+		t.Fatalf("without a failure: base = %+v, err = %v; want dev", base, err)
+	}
+	wrapGit(t, `*" merge-base refs/heads/dev "*) echo "fatal: injected" >&2; exit 128 ;;`)
+	if base, err := BranchBase(context.Background(), dir); err == nil {
+		t.Errorf("base = %+v, want a refusal", base)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -32,9 +33,12 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 		return Base{}, fmt.Errorf("resolving HEAD: %w", err)
 	}
 	var refs []string
-	// A repository without origin/HEAD is ordinary; the named branches remain.
-	if target, err := query(ctx, dir, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); err == nil {
+	// A repository without origin/HEAD is ordinary (exit 1); the named branches remain.
+	switch target, err := query(ctx, dir, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); {
+	case err == nil:
 		refs = append(refs, target)
+	case exitCode(err) != 1:
+		return Base{}, err
 	}
 	for _, name := range []string{"main", "master", "dev", "develop"} {
 		refs = append(refs, "refs/remotes/origin/"+name, "refs/heads/"+name)
@@ -42,18 +46,29 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 	best := Base{Head: head}
 	var bestAhead, bestBehind int
 	for _, ref := range refs {
-		// A missing or unrelated candidate is dropped; finding none is the error.
+		// A missing or unrelated candidate is dropped, and finding none is the
+		// error. Any other failure refuses: a dropped closer candidate would
+		// compare against a farther base, and its old findings would hide new ones.
+		if _, err := query(ctx, dir, "rev-parse", "--verify", "-q", ref+"^{commit}"); err != nil {
+			if exitCode(err) == 1 {
+				continue
+			}
+			return Base{}, err
+		}
 		mergeBase, err := query(ctx, dir, "merge-base", ref, head)
 		if err != nil {
-			continue
+			if exitCode(err) == 1 {
+				continue
+			}
+			return Base{}, err
 		}
 		ahead, err := countCommits(ctx, dir, mergeBase+".."+head)
 		if err != nil {
-			continue
+			return Base{}, err
 		}
 		behind, err := countCommits(ctx, dir, mergeBase+".."+ref)
 		if err != nil {
-			continue
+			return Base{}, err
 		}
 		if best.Commit == "" || ahead < bestAhead || ahead == bestAhead && behind < bestBehind {
 			best.Ref, best.Commit, bestAhead, bestBehind = ref, mergeBase, ahead, behind
@@ -82,14 +97,25 @@ func IsClean(ctx context.Context, dir string) (bool, error) {
 // grows with the size of the tree.
 const exportTimeout = 5 * time.Minute
 
-// symlinkMode is the index mode of a symbolic link.
-const symlinkMode = "120000"
+// Index modes of a symbolic link and of a submodule commit.
+const (
+	symlinkMode = "120000"
+	gitlinkMode = "160000"
+)
 
-// Tree is what ExportTree read: every file commit holds and the target of each
-// symbolic link among them, both relative to the exported directory.
+// stagedListingFactor raises the output cap of the staged listing over the
+// plain one the head reads: each entry adds a mode, an object name, and a stage.
+// shortcut: equal to the head's cap only while paths average 24 bytes or more;
+// count only the name bytes if a real tree cuts here first.
+const stagedListingFactor = 4
+
+// Tree is what ExportTree read, relative to the exported directory: every file
+// commit holds, the target of each symbolic link among them, and the submodules,
+// whose files the export does not hold.
 type Tree struct {
-	Files []string
-	Links map[string]string
+	Files    []string
+	Links    map[string]string
+	Gitlinks []string
 }
 
 // ExportTree writes the files commit holds under dir that keep admits, and every
@@ -115,7 +141,7 @@ func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel str
 	if _, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, append(isolated, "read-tree", treeish)...); err != nil {
 		return Tree{}, err
 	}
-	out, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, "ls-files", "-s", "-z")
+	out, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout, limit: stagedListingFactor * maxBatchOutput}, "ls-files", "-s", "-z")
 	if err != nil {
 		return Tree{}, err
 	}
@@ -125,8 +151,12 @@ func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel str
 		meta, name, _ := strings.Cut(entry, "\t")
 		link := strings.HasPrefix(meta, symlinkMode+" ")
 		tree.Files = append(tree.Files, name)
-		if link {
+		switch {
+		case link:
 			tree.Links[name] = ""
+		case strings.HasPrefix(meta, gitlinkMode+" "):
+			tree.Gitlinks = append(tree.Gitlinks, name)
+			continue
 		}
 		if link || keep(name) {
 			kept.WriteString(name + "\x00")
@@ -202,4 +232,14 @@ func hasGitAbove(abs string) bool {
 		}
 		abs = parent
 	}
+}
+
+// exitCode returns the status git exited with, or -1 when git did not exit on
+// its own.
+func exitCode(err error) int {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode()
+	}
+	return -1
 }

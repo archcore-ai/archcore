@@ -71,7 +71,7 @@ func (c *checkRun) baseFindings(commit string, scope []string) ([]CheckFinding, 
 	if err != nil {
 		return nil, err
 	}
-	run := &checkRun{ctx: c.ctx, base: filepath.Join(tmp, git.ExportDir), head: c.base, links: tree.Links}
+	run := &checkRun{ctx: c.ctx, base: filepath.Join(tmp, git.ExportDir), head: c.base, links: tree.Links, gitlinks: tree.Gitlinks}
 	if err := run.run(scope, tree.Files, nil); err != nil {
 		return nil, err
 	}

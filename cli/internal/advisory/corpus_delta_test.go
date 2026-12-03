@@ -26,6 +26,12 @@ func checkCorpus(t *testing.T, base string) CorpusCheck {
 	return got
 }
 
+// state names what decides the new findings, so a failed assertion shows
+// whether git failed (base.error, skipped, incomplete) or the comparison did.
+func state(got CorpusCheck) string {
+	return fmt.Sprintf("base = %+v, skipped = %v, incomplete = %v, totals = %v", got.Base, got.Skipped, got.Incomplete, got.Totals)
+}
+
 func newSubjects(got CorpusCheck) []string {
 	var out []string
 	for _, f := range got.Findings {
@@ -128,10 +134,10 @@ func TestCheckCorpus_NewFindings(t *testing.T) {
 		"unresolved_path src/doomed.go.archcore/old.spec.md",
 	}
 	if subjects := newSubjects(got); !slices.Equal(subjects, want) || got.Base.Error != "" {
-		t.Errorf("new = %q, want %q; base = %+v", subjects, want, got.Base)
+		t.Errorf("new = %q, want %q; %s", subjects, want, state(got))
 	}
 	if got.Blocking[CheckLineAnchor] != 1 || got.Blocking[CheckMachinePath] != 1 || got.Blocking[CheckUnresolvedPath] != 1 {
-		t.Errorf("blocking = %v", got.Blocking)
+		t.Errorf("blocking = %v; %s", got.Blocking, state(got))
 	}
 	after, err := os.ReadFile(filepath.Join(base, ".git", "index"))
 	if err != nil || !bytes.Equal(index, after) {
@@ -185,7 +191,7 @@ func TestCheckCorpus_ClosestBase(t *testing.T) {
 		t.Errorf("base = %+v, want dev", got.Base)
 	}
 	if subjects := newSubjects(got); len(subjects) != 0 {
-		t.Errorf("new = %q, want none", subjects)
+		t.Errorf("new = %q, want none; %s", subjects, state(got))
 	}
 }
 
@@ -291,11 +297,11 @@ func TestCheckCorpus_BaseResolvesUnexportedFiles(t *testing.T) {
 
 	got := checkCorpus(t, base)
 	if want := []string{"unresolved_path assets/logo.png.archcore/a.spec.md"}; !slices.Equal(newSubjects(got), want) {
-		t.Errorf("new = %q, want %q", newSubjects(got), want)
+		t.Errorf("new = %q, want %q; %s", newSubjects(got), want, state(got))
 	}
 	writeAt(t, base, "assets/logo.png", "png\n")
 	if got := checkCorpus(t, base); len(newSubjects(got)) != 0 || got.Base.Error != "" {
-		t.Errorf("restored file: new = %q, base = %+v", newSubjects(got), got.Base)
+		t.Errorf("restored file: new = %q; %s", newSubjects(got), state(got))
 	}
 }
 
@@ -311,7 +317,7 @@ func TestCheckCorpus_IgnoredDocumentOnTheBaseBranch(t *testing.T) {
 
 	got := checkCorpus(t, base)
 	if got.Blocking[CheckMachinePath] != 1 {
-		t.Errorf("blocking = %v, base = %+v, want the ignored document's machine path", got.Blocking, got.Base)
+		t.Errorf("blocking = %v, want the ignored document's machine path; %s", got.Blocking, state(got))
 	}
 }
 
@@ -333,7 +339,7 @@ func TestCheckCorpus_BlockingFindingSurvivesTheCap(t *testing.T) {
 
 	got := checkCorpus(t, base)
 	if got.Blocking[CheckUnresolvedPath] != 1 {
-		t.Fatalf("blocking = %v", got.Blocking)
+		t.Fatalf("blocking = %v; %s", got.Blocking, state(got))
 	}
 	if !slices.ContainsFunc(got.Findings, func(f CheckFinding) bool { return f.Subject == "src/missing.go" }) {
 		t.Errorf("the blocking finding was cut from findings")
@@ -354,7 +360,7 @@ func TestCheckCorpus_NonBlockingNewFindings(t *testing.T) {
 
 	got := checkCorpus(t, base)
 	if want := []string{"unresolved_path src/next.go.archcore/p.plan.md", "unresolved_path src/old.go.archcore/h.spec.md"}; !slices.Equal(newSubjects(got), want) {
-		t.Errorf("new = %q, want %q", newSubjects(got), want)
+		t.Errorf("new = %q, want %q; %s", newSubjects(got), want, state(got))
 	}
 	if len(got.Blocking) != 0 {
 		t.Errorf("blocking = %v, want none", got.Blocking)
@@ -420,6 +426,35 @@ func TestCheckCorpus_BaseFollowsLinksAndCase(t *testing.T) {
 	}
 	slices.Sort(want)
 	if got := checkCorpus(t, base); !slices.Equal(newSubjects(got), want) || got.Blocking[CheckUnresolvedPath] != len(want) {
-		t.Errorf("new = %q, blocking = %v, want %q", newSubjects(got), got.Blocking, want)
+		t.Errorf("new = %q, blocking = %v, want %q; %s", newSubjects(got), got.Blocking, want, state(got))
+	}
+}
+
+// TestCheckCorpus_SubmodulePathBrokenOnTheBranch pins that a cited file inside
+// a submodule exists in the base run, so a bump that drops it is a new finding.
+func TestCheckCorpus_SubmodulePathBrokenOnTheBranch(t *testing.T) {
+	t.Parallel()
+	lib := testsupport.NewGitRepo(t, t.TempDir())
+	writeAt(t, lib, "api.go", "package lib\n")
+	writeAt(t, lib, "keep.go", "package lib\n")
+	gitCommit(t, lib, "lib")
+
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `vendor/lib/api.go`."))
+	testsupport.RunGit(t, base, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "file://"+filepath.ToSlash(lib), "vendor/lib")
+	gitCommit(t, base, "seed")
+	if got := checkCorpus(t, base); got.Totals[CheckUnresolvedPath] != 0 {
+		t.Fatalf("seed: %v; %s", got.Findings, state(got))
+	}
+
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	sub := filepath.Join(base, "vendor", "lib")
+	testsupport.RunGit(t, sub, "rm", "-q", "api.go")
+	gitCommit(t, sub, "drop the api")
+	gitCommit(t, base, "bump the submodule")
+
+	got := checkCorpus(t, base)
+	if want := []string{"unresolved_path vendor/lib/api.go.archcore/a.spec.md"}; !slices.Equal(newSubjects(got), want) || got.Blocking[CheckUnresolvedPath] != 1 {
+		t.Errorf("new = %q, blocking = %v, want %q; %s", newSubjects(got), got.Blocking, want, state(got))
 	}
 }
