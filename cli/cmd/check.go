@@ -36,6 +36,12 @@ func newCheckCmd() *cobra.Command {
 				return err
 			}
 			report, err := advisory.CheckCorpusFor(cmd.Context(), root, args)
+			// A cancelled git query reads as a failed base, so the report would
+			// blame findings for a stop the user asked for.
+			if cmd.Context().Err() != nil {
+				cmd.PrintErrln("archcore check: interrupted, the gate did not finish and no report was written.")
+				return ErrAlreadyReported
+			}
 			if err != nil {
 				return err
 			}

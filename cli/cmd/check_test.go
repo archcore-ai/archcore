@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -82,5 +83,30 @@ func TestCheck_UnreadableTrackedListFailsTheGate(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "gate incomplete, unresolved_path skipped") || !json.Valid(stdout.Bytes()) {
 		t.Errorf("stderr = %q, stdout = %q", stderr.String(), stdout.String())
+	}
+}
+
+// TestCheck_InterruptedRunSaysSo pins that a cancelled run fails without a
+// report and without a gate verdict.
+func TestCheck_InterruptedRunSaysSo(t *testing.T) {
+	t.Parallel()
+	base := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, base, ".archcore/a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\nSee `/tmp/acme/old`.\n")
+	testsupport.GitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-q", "-b", "work")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var stdout, stderr bytes.Buffer
+	cmd := newCheckCmd()
+	cmd.SetArgs([]string{"--project", base})
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SilenceErrors, cmd.SilenceUsage = true, true
+	if err := cmd.ExecuteContext(ctx); !errors.Is(err, ErrAlreadyReported) {
+		t.Fatalf("err = %v, want ErrAlreadyReported", err)
+	}
+	if !strings.Contains(stderr.String(), "interrupted") || strings.Contains(stderr.String(), "gate failed") || stdout.Len() != 0 {
+		t.Errorf("stderr = %q, stdout = %q; want only the interruption", stderr.String(), stdout.String())
 	}
 }

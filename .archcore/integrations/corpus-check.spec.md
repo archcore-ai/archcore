@@ -16,11 +16,12 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 ## Surface
 
 - Invocation: `archcore check [scope...]`, where a scope is a document or a directory under `.archcore/`; `--project` names the root.
-- Exit codes: 0 — no new blocking finding; 1 — a new blocking finding, a blocking kind that could not run inside a git repository, or an operational error as before.
+- Exit codes: 0 — no new blocking finding; 1 — a new blocking finding, a blocking kind that could not run inside a git repository, an interrupted run, or an operational error as before.
 - Output: one JSON object on stdout with `documents`, `totals` per kind, `findings`, `omitted` per kind, `skipped` per kind, `new_totals` per kind, and `base`.
 - `base`: `ref` and `commit` of the chosen merge base, or `error` with the reason no base was found.
 - Finding fields: `kind`, `doc`, `other`, `subject`, `evidence`, `count`, `historical`, `status`, `normative`, `line`, `new`.
 - Base candidates, in this order: the target of `refs/remotes/origin/HEAD`, then `origin/<name>` and the local `<name>` for `main`, `master`, `dev`, `develop`, except the local branch `HEAD` is on: a branch is no base for itself, so its unpushed commits count as new. Missing refs are dropped.
+- Deferred candidate: a target of `refs/remotes/origin/HEAD` that is `origin/<name>` of the branch `HEAD` is on, where `<name>` is not `main`, `master`, `dev`, or `develop`. A clone of a checkout that sat on a feature branch has this layout. The deferred candidate counts only when no other candidate has a merge base with `HEAD`; it then makes the commits on the server copy old and the unpushed commits new. Git records no difference between that clone and a project whose default branch has another name, so the residual case is a branch with a pushed bad commit in a repository with no other candidate: the gate passes it.
 - Chosen base: the candidate whose merge base with `HEAD` has the fewest commits up to `HEAD`; a tie goes to the fewest commits up to the candidate, then to candidate order.
 - Kinds: `unresolved_path`, `line_anchor`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `duplicate_text`, `restated_code`, `machine_path`, `finished_plan`.
 - Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`. A fenced block closes only on a bare run of its fence character at least as long as the opening run. A path that code also holds as text is still a machine path; the check makes no exception by shape.
@@ -102,9 +103,11 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 9. IF the tracked-file list of a project inside a git repository cannot be read, THEN the command MUST exit 1 after the report.
 10. IF the command exits 1 under failure rule 9, THEN the command MUST name each skipped blocking kind and the git error on stderr.
 11. IF a git query on an existing base candidate fails, THEN the check MUST compare against an empty base.
-12. In a full clone, the check MUST NOT drop a base candidate for a reason other than a missing ref or unrelated history.
+12. In a full clone, the check MUST NOT drop a base candidate for a reason other than a missing ref, unrelated history, or a deferred candidate when another candidate has a merge base with `HEAD`.
 13. IF `HEAD` is on a local candidate branch and no other candidate has a merge base with `HEAD`, THEN the check MUST compare against an empty base.
+14. IF the run receives an interrupt or a termination signal, THEN the command MUST exit 1 without a report.
+15. IF the command exits 1 under failure rule 14, THEN the command MUST print one stderr line that names the interruption and no gate verdict.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–13. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.
+An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.

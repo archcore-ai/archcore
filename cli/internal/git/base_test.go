@@ -186,3 +186,27 @@ func TestBranchBase_SkipsTheBranchHEADIsOn(t *testing.T) {
 		t.Errorf("detached: base = %+v, err = %v; want main", base, err)
 	}
 }
+
+// TestBranchBase_DefersTheServerCopyOfAFeatureBranch pins that an origin/HEAD
+// naming the feature branch HEAD is on counts only when no other candidate
+// shares history with HEAD.
+func TestBranchBase_DefersTheServerCopyOfAFeatureBranch(t *testing.T) {
+	t.Parallel()
+	dir := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, dir, "a.go", "package a\n")
+	testsupport.GitCommit(t, dir, "seed")
+	testsupport.RunGit(t, dir, "checkout", "-q", "-b", "feat")
+	testsupport.WriteFile(t, dir, "b.go", "package a\n")
+	testsupport.GitCommit(t, dir, "feature")
+	testsupport.GitPublish(t, dir)
+	testsupport.RunGit(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat")
+
+	if base, err := BranchBase(context.Background(), dir); err != nil || base.Ref != "refs/remotes/origin/main" {
+		t.Errorf("with main present: base = %+v, err = %v; want origin/main", base, err)
+	}
+	testsupport.RunGit(t, dir, "branch", "-q", "-D", "main")
+	testsupport.RunGit(t, dir, "update-ref", "-d", "refs/remotes/origin/main")
+	if base, err := BranchBase(context.Background(), dir); err != nil || base.Ref != "refs/remotes/origin/feat" {
+		t.Errorf("no other candidate: base = %+v, err = %v; want origin/feat", base, err)
+	}
+}

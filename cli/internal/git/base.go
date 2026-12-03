@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,23 +43,33 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 	if err != nil && exitCode(err) != 1 {
 		return Base{}, err
 	}
+	defaults := []string{"main", "master", "dev", "develop"}
 	var refs []string
+	var deferred string
 	// A repository without origin/HEAD is ordinary (exit 1); the named branches remain.
 	switch target, err := query(ctx, dir, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); {
+	case err == nil && isOwnServerCopy(target, current, defaults):
+		deferred = target
 	case err == nil:
 		refs = append(refs, target)
 	case exitCode(err) != 1:
 		return Base{}, err
 	}
-	for _, name := range []string{"main", "master", "dev", "develop"} {
+	for _, name := range defaults {
 		refs = append(refs, "refs/remotes/origin/"+name)
 		if local := "refs/heads/" + name; local != current {
 			refs = append(refs, local)
 		}
 	}
+	if deferred != "" {
+		refs = append(refs, deferred)
+	}
 	best := Base{Head: head}
 	var bestAhead, bestBehind int
 	for _, ref := range refs {
+		if ref == deferred && best.Commit != "" {
+			break
+		}
 		// A missing or unrelated candidate is dropped, and finding none is the
 		// error. Any other failure refuses: a dropped closer candidate would
 		// compare against a farther base, and its old findings would hide new ones.
@@ -98,6 +109,16 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 		return Base{}, fmt.Errorf("%w: the repository is a shallow clone, fetch its full history", ErrNoBase)
 	}
 	return Base{}, ErrNoBase
+}
+
+// isOwnServerCopy reports whether the origin/HEAD target is the server copy of
+// the branch HEAD is on and that branch has no default name, as in a clone of a
+// checkout that sat on a feature branch. As a base it would make every pushed
+// commit of the branch old, so it counts only when no other candidate shares
+// history with HEAD (corpus-check.spec, Surface).
+func isOwnServerCopy(target, current string, defaults []string) bool {
+	name, ok := strings.CutPrefix(current, "refs/heads/")
+	return ok && target == "refs/remotes/origin/"+name && !slices.Contains(defaults, name)
 }
 
 // IsClean reports whether the working tree holds no change and no untracked
