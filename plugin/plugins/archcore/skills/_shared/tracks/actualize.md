@@ -58,9 +58,8 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    than 30 days old; `accepted` documents containing TODO, FIXME, or TBD
    markers; plans whose phase descriptions reference past dates; `rejected`
    documents still targeted by active `implements` or `depends_on` relations.
-4. **Mechanical facts.** Settle the claims a lookup can settle, once per
-   review and independent of the diff, over the scope's documents (no
-   argument: every document):
+4. **Mechanical facts.** Settle the claims a lookup can settle, once per review and independent of
+   the diff, over the scope's documents (no argument: every document):
 
    1. IF the executor has a shell, THEN run
       `"${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}/../../bin/cli-gte" 0.15.7`.
@@ -75,13 +74,12 @@ unavailable, skip the code-drift check and run cascade and temporal only.
       CLI 0.15.7; checked paths and line anchors only."
    4. IF the executor has no shell, THEN use the output the calling skill
       supplied; IF there is none, THEN report the check as not run.
-   5. Decide each finding by the table below, in the order the check gives —
-      a `new` finding before an inherited one, a live claim before history, an `accepted` document before a draft, a
-      `normative` line before prose — from the finding's `line`. The check
-      already searched every scanned file: do not search the code again for a
-      `missing_identifier`, `missing_string`, or `unresolved_path`, and open
-      the document only when `line` alone does not settle the claim. Do not
-      read every document to find more findings.
+   5. Decide each finding by the table below, in the order the check gives — a `new` finding before
+      an inherited one, a live claim before history, an `accepted` document before a draft, a
+      `normative` line before prose — from the finding's `line`. The check already searched every
+      scanned file: do not search the code again for a `missing_identifier`, `missing_string`, or
+      `unresolved_path`, and open the document only when `line` alone does not settle the claim.
+      Do not read every document to find more findings.
 
    | Kind | Verdict |
    |---|---|

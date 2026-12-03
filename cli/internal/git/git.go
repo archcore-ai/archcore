@@ -267,6 +267,23 @@ const batchTimeout = 30 * time.Second
 // and the caller reports the cut.
 const maxBatchOutput = 16 << 20
 
+// maxBatchStderr bounds the git message a failed batch query reports: one or
+// two lines say why, the rest is noise.
+const maxBatchStderr = 1 << 10
+
+// subcommand returns the git command in args, past the global options.
+func subcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "-c":
+			i++
+		case !strings.HasPrefix(args[i], "-"):
+			return args[i]
+		}
+	}
+	return strings.Join(args, " ")
+}
+
 // ErrOutputCut reports that a batch query hit maxBatchOutput.
 var ErrOutputCut = errors.New("git output cut at the size cap")
 
@@ -298,9 +315,14 @@ func runBatchEnv(ctx context.Context, dir string, call batchCall, args ...string
 		cmd.Stdin = strings.NewReader(call.stdin)
 	}
 	out := capWriter{limit: maxBatchOutput}
-	cmd.Stdout = &out
+	stderr := capWriter{limit: maxBatchStderr}
+	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git %s: %w", args[0], err)
+		reason := strings.Join(strings.Fields(string(stderr.buf)), " ")
+		if reason == "" {
+			return "", fmt.Errorf("git %s: %w", subcommand(args), err)
+		}
+		return "", fmt.Errorf("git %s: %w: %s", subcommand(args), err, reason)
 	}
 	if out.truncated {
 		return string(out.buf), ErrOutputCut

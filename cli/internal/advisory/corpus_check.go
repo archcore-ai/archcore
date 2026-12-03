@@ -216,7 +216,9 @@ type checkRun struct {
 	base string
 	// head is the working tree when base is an exported merge-base tree, and
 	// empty on the head run itself.
-	head   string
+	head string
+	// links maps each symbolic link of an exported base tree to its target.
+	links  map[string]string
 	status map[string]string
 	types  map[string]templates.DocumentType
 	out    CorpusCheck
@@ -326,15 +328,9 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 		return err == nil
 	}
 	// The base export holds only the files the check reads; the tracked list
-	// holds every file of the base tree and the directories above them.
+	// answers for the rest, as os.Stat would answer in the working tree.
 	if c.head != "" {
-		inTree := map[string]bool{".": true}
-		for _, f := range tracked {
-			for ; f != "." && !inTree[f]; f = path.Dir(f) {
-				inTree[f] = true
-			}
-		}
-		exists = func(rel string) bool { return inTree[path.Clean(rel)] }
+		exists = newTreeLookup(tracked, c.links, c.head).exists
 	}
 	// An untracked or ignored directory is absent from an exported tree; without
 	// the working tree as a second anchor, an old claim under it reads as new.
@@ -759,4 +755,78 @@ func (c *checkRun) restatedCode(blocks []codeBlock, found map[string]bool) {
 			c.add(CheckFinding{Kind: CheckRestatedCode, Doc: b.doc, Count: n, Evidence: clip(b.lines[0])})
 		}
 	}
+}
+
+// maxLinkHops bounds the symbolic links one lookup follows, as the kernel does.
+const maxLinkHops = 40
+
+// treeLookup answers whether a path exists in a base tree the way os.Stat
+// answers it in the working tree: through symbolic links, and without letter
+// case where the working tree's file system ignores it. A path it cannot
+// settle exists, so the base reports less and the head's finding stays new.
+type treeLookup struct {
+	entries map[string]bool
+	links   map[string]string
+	fold    func(string) string
+}
+
+func newTreeLookup(files []string, links map[string]string, head string) treeLookup {
+	t := treeLookup{entries: map[string]bool{".": true}, links: map[string]string{}, fold: func(s string) string { return s }}
+	if caseInsensitive(head) {
+		t.fold = strings.ToLower
+	}
+	for _, f := range files {
+		for f = t.fold(f); f != "." && !t.entries[f]; f = path.Dir(f) {
+			t.entries[f] = true
+		}
+	}
+	for name, target := range links {
+		t.links[t.fold(name)] = target
+	}
+	return t
+}
+
+func (t treeLookup) exists(rel string) bool {
+	rel = path.Clean(rel)
+	for range maxLinkHops {
+		next, linked := t.follow(rel)
+		if !linked {
+			return t.entries[t.fold(rel)]
+		}
+		if next == "" {
+			return true
+		}
+		rel = next
+	}
+	return true
+}
+
+// follow replaces the first symbolic link along rel with its target. It returns
+// "" for a target outside the tree, and false when rel crosses no link.
+func (t treeLookup) follow(rel string) (string, bool) {
+	parts := strings.Split(rel, "/")
+	for i := range parts {
+		prefix := strings.Join(parts[:i+1], "/")
+		target, ok := t.links[t.fold(prefix)]
+		if !ok {
+			continue
+		}
+		next := path.Join(path.Dir(prefix), target, strings.Join(parts[i+1:], "/"))
+		if path.IsAbs(target) || next == ".." || strings.HasPrefix(next, "../") {
+			return "", true
+		}
+		return next, true
+	}
+	return "", false
+}
+
+// caseInsensitive reports whether the file system of dir ignores letter case.
+// An unreadable answer reads as insensitive: folding only makes more paths exist.
+func caseInsensitive(dir string) bool {
+	lower, err := os.Stat(filepath.Join(dir, ".archcore"))
+	if err != nil {
+		return true
+	}
+	upper, err := os.Stat(filepath.Join(dir, ".ARCHCORE"))
+	return err == nil && os.SameFile(lower, upper)
 }

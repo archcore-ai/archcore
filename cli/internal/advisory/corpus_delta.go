@@ -67,12 +67,12 @@ func (c *checkRun) baseFindings(commit string, scope []string) ([]CheckFinding, 
 	}
 	// A leftover temporary directory changes no verdict.
 	defer func() { _ = os.RemoveAll(tmp) }()
-	tracked, err := git.ExportTree(c.ctx, c.base, commit, tmp, readByCheck)
+	tree, err := git.ExportTree(c.ctx, c.base, commit, tmp, readByCheck)
 	if err != nil {
 		return nil, err
 	}
-	run := &checkRun{ctx: c.ctx, base: filepath.Join(tmp, git.ExportDir), head: c.base}
-	if err := run.run(scope, tracked, nil); err != nil {
+	run := &checkRun{ctx: c.ctx, base: filepath.Join(tmp, git.ExportDir), head: c.base, links: tree.Links}
+	if err := run.run(scope, tree.Files, nil); err != nil {
 		return nil, err
 	}
 	return run.out.Findings, nil

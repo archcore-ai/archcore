@@ -27,7 +27,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Finding identity: `kind`, `doc`, `other`, and `subject`; a `line_anchor` identity omits `subject`. Count-bearing kinds: `line_anchor`, `draft_cited_by_code`, `dangling_code_citation`.
 - Blocking finding: a new finding that is not `historical`, of kind `line_anchor`, `machine_path`, or `finished_plan`, or of kind `unresolved_path` in a claim-type document. The set is fixed.
 - Claim types: `rule`, `cpat`, `adr`, `spec`, `doc`, `guide`, `scenario` — the types whose statements claim present state.
-- Inside a git repository: `GIT_DIR` is set, or the project directory or a directory above it holds a `.git` entry. No git process decides it, so a failing git never reads as outside.
+- Inside a git repository: `GIT_DIR` is set, or the project directory or a directory above it holds a `.git` entry, along the path as given or with its symbolic links resolved. No git process decides it, so a failing git never reads as outside; a path that does not resolve counts as inside.
 - Git-dependent kinds: `unresolved_path`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `restated_code` — the kinds that need the tracked-file list.
 - Prohibition line: a line with a negated BCP 14 keyword, the keyword followed by `NOT`.
 - Cited path: a backticked or `@`-prefixed token that holds a `/`. A segment may hold parentheses, as in the route group `app/(shop)/page.tsx`.
@@ -80,7 +80,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Invariant: the head side is the working tree, uncommitted and untracked documents included.
 - Invariant: a directory of the working tree anchors a cited path in the base run too, so an old claim under an ignored directory is not new.
 - Invariant: a renamed document's findings count as new; the comparison does not follow renames.
-- Invariant: the base export writes only the documents and the scanned files; the tracked-file list of the base tree answers whether any other cited path exists.
+- Invariant: the base export writes only the documents, the scanned files, and the symbolic links; the tracked-file list of the base tree answers whether any other cited path exists.
+- Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree counts as existing, so the base reports less and the head's finding stays new.
 - Invariant: within one priority, findings keep the order each check produced them in.
 - Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
 - Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.

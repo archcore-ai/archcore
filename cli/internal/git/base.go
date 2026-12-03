@@ -82,18 +82,28 @@ func IsClean(ctx context.Context, dir string) (bool, error) {
 // grows with the size of the tree.
 const exportTimeout = 5 * time.Minute
 
-// ExportTree writes the files commit holds under dir that keep admits into
-// dest/ExportDir, and returns every file commit holds there, relative to dir.
-// It works through an index of its own in dest: the repository index, HEAD, the
-// worktree list, and the hooks stay untouched.
-func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel string) bool) ([]string, error) {
+// symlinkMode is the index mode of a symbolic link.
+const symlinkMode = "120000"
+
+// Tree is what ExportTree read: every file commit holds and the target of each
+// symbolic link among them, both relative to the exported directory.
+type Tree struct {
+	Files []string
+	Links map[string]string
+}
+
+// ExportTree writes the files commit holds under dir that keep admits, and every
+// symbolic link, into dest/ExportDir. It works through an index of its own in
+// dest: the repository index, HEAD, the worktree list, and the hooks stay
+// untouched.
+func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel string) bool) (Tree, error) {
 	top, err := query(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return nil, err
+		return Tree{}, err
 	}
 	prefix, err := query(ctx, dir, "rev-parse", "--show-prefix")
 	if err != nil {
-		return nil, err
+		return Tree{}, err
 	}
 	treeish := commit
 	if prefix != "" {
@@ -103,30 +113,50 @@ func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel str
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dest, "index"), "GIT_LFS_SKIP_SMUDGE=1"}
 	isolated := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.splitIndex=false", "-c", "core.sparseCheckout=false"}
 	if _, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, append(isolated, "read-tree", treeish)...); err != nil {
-		return nil, fmt.Errorf("read-tree: %w", err)
+		return Tree{}, err
 	}
-	out, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, "ls-files", "-z")
+	out, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, "ls-files", "-s", "-z")
 	if err != nil {
-		return nil, err
+		return Tree{}, err
 	}
-	names := splitNames(out)
+	tree := Tree{Links: map[string]string{}}
 	var kept strings.Builder
-	for _, name := range names {
-		if keep(name) {
+	for _, entry := range splitNames(out) {
+		meta, name, _ := strings.Cut(entry, "\t")
+		link := strings.HasPrefix(meta, symlinkMode+" ")
+		tree.Files = append(tree.Files, name)
+		if link {
+			tree.Links[name] = ""
+		}
+		if link || keep(name) {
 			kept.WriteString(name + "\x00")
 		}
 	}
+	exported := filepath.Join(dest, ExportDir)
 	if kept.Len() > 0 {
-		checkout := append(isolated, "checkout-index", "--stdin", "-z", "--prefix="+filepath.ToSlash(filepath.Join(dest, ExportDir))+"/")
+		checkout := append(isolated, "checkout-index", "--stdin", "-z", "--prefix="+filepath.ToSlash(exported)+"/")
 		if _, err := runBatchEnv(ctx, top, batchCall{env: env, stdin: kept.String(), timeout: exportTimeout}, checkout...); err != nil {
-			return nil, fmt.Errorf("checkout-index: %w", err)
+			return Tree{}, err
 		}
 	}
 	// checkout-index creates nothing for an empty set.
-	if err := os.MkdirAll(filepath.Join(dest, ExportDir), 0o700); err != nil {
-		return nil, err
+	if err := os.MkdirAll(exported, 0o700); err != nil {
+		return Tree{}, err
 	}
-	return names, nil
+	for name := range tree.Links {
+		full := filepath.Join(exported, filepath.FromSlash(name))
+		target, err := os.Readlink(full)
+		if err != nil {
+			// Without core.symlinks, git writes the target as the file's text.
+			data, readErr := os.ReadFile(full)
+			if readErr != nil {
+				return Tree{}, readErr
+			}
+			target = string(data)
+		}
+		tree.Links[name] = filepath.ToSlash(target)
+	}
+	return tree, nil
 }
 
 // query runs one on-demand git query under the batch budget: a history walk cut
@@ -145,9 +175,10 @@ func countCommits(ctx context.Context, dir, span string) (int, error) {
 }
 
 // InRepository reports whether dir lies in a git working tree: GIT_DIR is set,
-// or dir or a directory above it holds a .git entry. It is a guard and asks no
-// git process, so a failing git cannot read as "outside": an entry it cannot
-// stat counts as inside.
+// or dir or a directory above it holds a .git entry, along the path as given or
+// with its symbolic links resolved. It is a guard and asks no git process, so a
+// failing git cannot read as "outside": a path it cannot resolve or an entry it
+// cannot stat counts as inside.
 func InRepository(dir string) bool {
 	if os.Getenv("GIT_DIR") != "" {
 		return true
@@ -156,6 +187,11 @@ func InRepository(dir string) bool {
 	if err != nil {
 		return true
 	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	return err != nil || hasGitAbove(abs) || hasGitAbove(resolved)
+}
+
+func hasGitAbove(abs string) bool {
 	for {
 		if _, err := os.Lstat(filepath.Join(abs, ".git")); !errors.Is(err, os.ErrNotExist) {
 			return true

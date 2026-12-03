@@ -246,6 +246,10 @@ func TestCheckCorpus_UnreadableBaseIsEmpty(t *testing.T) {
 	if got.Base.Error == "" || got.Blocking[CheckMachinePath] != 1 {
 		t.Errorf("base = %+v, blocking = %v, want an empty base", got.Base, got.Blocking)
 	}
+	// git's own message names the cause, past the global -c options.
+	if !strings.Contains(got.Base.Error, "git checkout-index: exit status") || !strings.Contains(got.Base.Error, "0e95b46f") {
+		t.Errorf("base.error = %q, want the subcommand and git's message", got.Base.Error)
+	}
 }
 
 // TestCheckCorpus_UnreadableTrackedListLeavesTheGateIncomplete pins that a
@@ -376,5 +380,46 @@ func TestCheckCorpus_MachinePathFencesAndRoutes(t *testing.T) {
 	}
 	if want := []string{"/home/example/cache"}; !slices.Equal(got, want) {
 		t.Errorf("machine paths = %q, want %q", got, want)
+	}
+}
+
+// TestCheckCorpus_BaseFollowsLinksAndCase pins that the base run finds a cited
+// path where os.Stat finds it in the working tree, through a symbolic link and,
+// on a file system that ignores case, in another case, so deleting the target
+// stays a new finding.
+func TestCheckCorpus_BaseFollowsLinksAndCase(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "vendor/pkg/a.go", "package pkg\n")
+	writeAt(t, base, "src/foo.go", "package src\n")
+	// A sibling keeps each directory, so the cited path stays anchored.
+	writeAt(t, base, "vendor/pkg/b.go", "package pkg\n")
+	writeAt(t, base, "src/bar.go", "package src\n")
+	if err := os.Symlink(filepath.Join("vendor", "pkg"), filepath.Join(base, "pkg")); err != nil {
+		t.Fatal(err)
+	}
+	insensitive := caseInsensitive(base)
+	cited := "See `pkg/a.go`."
+	if insensitive {
+		cited += " See `src/Foo.go`."
+	}
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc(cited))
+	gitCommit(t, base, "seed")
+	if got := checkCorpus(t, base); got.Totals[CheckUnresolvedPath] != 0 {
+		t.Fatalf("seed: unresolved = %v, want none", got.Findings)
+	}
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	testsupport.RunGit(t, base, "rm", "-q", "vendor/pkg/a.go", "src/foo.go")
+	gitCommit(t, base, "delete the targets")
+
+	want := []string{"unresolved_path pkg/a.go.archcore/a.spec.md"}
+	if insensitive {
+		want = append(want, "unresolved_path src/Foo.go.archcore/a.spec.md")
+	} else {
+		t.Log("the file system is case-sensitive: the case branch is not exercised")
+	}
+	slices.Sort(want)
+	if got := checkCorpus(t, base); !slices.Equal(newSubjects(got), want) || got.Blocking[CheckUnresolvedPath] != len(want) {
+		t.Errorf("new = %q, blocking = %v, want %q", newSubjects(got), got.Blocking, want)
 	}
 }
