@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Base is the merge base a branch is compared against.
@@ -77,10 +78,15 @@ func IsClean(ctx context.Context, dir string) (bool, error) {
 	return out == "", nil
 }
 
-// ExportTree writes the files commit holds under dir into dest/ExportDir and
-// returns them, relative to dir. It works through an index of its own in dest:
-// the repository index, HEAD, the worktree list, and the hooks stay untouched.
-func ExportTree(ctx context.Context, dir, commit, dest string) ([]string, error) {
+// exportTimeout bounds writing the exported files: unlike a query, the work
+// grows with the size of the tree.
+const exportTimeout = 5 * time.Minute
+
+// ExportTree writes the files commit holds under dir that keep admits into
+// dest/ExportDir, and returns every file commit holds there, relative to dir.
+// It works through an index of its own in dest: the repository index, HEAD, the
+// worktree list, and the hooks stay untouched.
+func ExportTree(ctx context.Context, dir, commit, dest string, keep func(rel string) bool) ([]string, error) {
 	top, err := query(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, err
@@ -96,23 +102,31 @@ func ExportTree(ctx context.Context, dir, commit, dest string) ([]string, error)
 	// An LFS pointer is enough to prove a path exists; smudging would download.
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dest, "index"), "GIT_LFS_SKIP_SMUDGE=1"}
 	isolated := []string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.splitIndex=false", "-c", "core.sparseCheckout=false"}
-	for _, args := range [][]string{
-		{"read-tree", treeish},
-		{"checkout-index", "-a", "--prefix=" + filepath.ToSlash(filepath.Join(dest, ExportDir)) + "/"},
-	} {
-		if _, err := runBatchEnv(ctx, top, env, append(isolated, args...)...); err != nil {
-			return nil, fmt.Errorf("%s: %w", args[0], err)
-		}
+	if _, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, append(isolated, "read-tree", treeish)...); err != nil {
+		return nil, fmt.Errorf("read-tree: %w", err)
 	}
-	// checkout-index creates nothing for an empty tree.
-	if err := os.MkdirAll(filepath.Join(dest, ExportDir), 0o700); err != nil {
-		return nil, err
-	}
-	out, err := runBatchEnv(ctx, top, env, "ls-files", "-z")
+	out, err := runBatchEnv(ctx, top, batchCall{env: env, timeout: batchTimeout}, "ls-files", "-z")
 	if err != nil {
 		return nil, err
 	}
-	return splitNames(out), nil
+	names := splitNames(out)
+	var kept strings.Builder
+	for _, name := range names {
+		if keep(name) {
+			kept.WriteString(name + "\x00")
+		}
+	}
+	if kept.Len() > 0 {
+		checkout := append(isolated, "checkout-index", "--stdin", "-z", "--prefix="+filepath.ToSlash(filepath.Join(dest, ExportDir))+"/")
+		if _, err := runBatchEnv(ctx, top, batchCall{env: env, stdin: kept.String(), timeout: exportTimeout}, checkout...); err != nil {
+			return nil, fmt.Errorf("checkout-index: %w", err)
+		}
+	}
+	// checkout-index creates nothing for an empty set.
+	if err := os.MkdirAll(filepath.Join(dest, ExportDir), 0o700); err != nil {
+		return nil, err
+	}
+	return names, nil
 }
 
 // query runs one on-demand git query under the batch budget: a history walk cut
@@ -128,4 +142,28 @@ func countCommits(ctx context.Context, dir, span string) (int, error) {
 		return 0, err
 	}
 	return strconv.Atoi(out)
+}
+
+// InRepository reports whether dir lies in a git working tree: GIT_DIR is set,
+// or dir or a directory above it holds a .git entry. It is a guard and asks no
+// git process, so a failing git cannot read as "outside": an entry it cannot
+// stat counts as inside.
+func InRepository(dir string) bool {
+	if os.Getenv("GIT_DIR") != "" {
+		return true
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return true
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(abs, ".git")); !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+		parent := filepath.Dir(abs)
+		if parent == abs {
+			return false
+		}
+		abs = parent
+	}
 }

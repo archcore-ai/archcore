@@ -2,7 +2,9 @@ package advisory
 
 import (
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"archcore-cli/internal/git"
 	"archcore-cli/templates"
@@ -33,7 +35,7 @@ func identify(f CheckFinding) findingID {
 // compare marks the head findings the branch added. It is a guard: any failure
 // to read the base compares against an empty one, so nothing new passes unseen
 // (corpus-check.spec failure rules 4–7).
-func (c *checkRun) compare(scope []string) {
+func (c *checkRun) compare(scope, tracked []string) {
 	base, err := git.BranchBase(c.ctx, c.base)
 	if err != nil {
 		c.markNew(nil)
@@ -41,8 +43,9 @@ func (c *checkRun) compare(scope []string) {
 		return
 	}
 	found := CorpusBase{Ref: base.Ref, Commit: base.Commit}
-	// A status failure reads as dirty, which only costs the base pass.
-	if clean, err := git.IsClean(c.ctx, c.base); err == nil && clean && base.Commit == base.Head {
+	// A status failure reads as dirty, which only costs the base pass. Status
+	// does not list an ignored document, so one outside the tracked list does too.
+	if clean, err := git.IsClean(c.ctx, c.base); err == nil && clean && base.Commit == base.Head && c.allTracked(tracked) {
 		c.out.Base, c.out.NewTotals = found, map[CheckKind]int{}
 		return
 	}
@@ -64,7 +67,7 @@ func (c *checkRun) baseFindings(commit string, scope []string) ([]CheckFinding, 
 	}
 	// A leftover temporary directory changes no verdict.
 	defer func() { _ = os.RemoveAll(tmp) }()
-	tracked, err := git.ExportTree(c.ctx, c.base, commit, tmp)
+	tracked, err := git.ExportTree(c.ctx, c.base, commit, tmp, readByCheck)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +76,30 @@ func (c *checkRun) baseFindings(commit string, scope []string) ([]CheckFinding, 
 		return nil, err
 	}
 	return run.out.Findings, nil
+}
+
+// readByCheck admits the files a check run opens: the documents and the scanned
+// code. Every other path is answered from the tracked list.
+func readByCheck(rel string) bool {
+	ext := strings.ToLower(path.Ext(rel))
+	return strings.HasPrefix(rel, ".archcore/") || ext == ".md" || scannedExtensions[ext]
+}
+
+// allTracked reports whether every head document is in tracked.
+func (c *checkRun) allTracked(tracked []string) bool {
+	if tracked == nil {
+		return false
+	}
+	set := make(map[string]bool, len(tracked))
+	for _, f := range tracked {
+		set[f] = true
+	}
+	for doc := range c.status {
+		if !set[doc] {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *checkRun) markNew(before []CheckFinding) {

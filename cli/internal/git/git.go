@@ -271,20 +271,31 @@ const maxBatchOutput = 16 << 20
 var ErrOutputCut = errors.New("git output cut at the size cap")
 
 func runBatch(ctx context.Context, dir string, args ...string) (string, error) {
-	return runBatchEnv(ctx, dir, nil, args...)
+	return runBatchEnv(ctx, dir, batchCall{timeout: batchTimeout}, args...)
 }
 
-// runBatchEnv is runBatch with env added to the process environment.
-func runBatchEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {
+// batchCall is what a batch query adds to the process: environment, stdin, and
+// its own time limit.
+type batchCall struct {
+	env     []string
+	stdin   string
+	timeout time.Duration
+}
+
+// runBatchEnv is runBatch with the environment, stdin, and limit of call.
+func runBatchEnv(ctx context.Context, dir string, call batchCall, args ...string) (string, error) {
 	if _, err := lookPath("git"); err != nil {
 		return "", ErrGitAbsent
 	}
-	ctx, cancel := context.WithTimeout(ctx, batchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, call.timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.WaitDelay = waitDelay
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
+	if call.env != nil {
+		cmd.Env = append(os.Environ(), call.env...)
+	}
+	if call.stdin != "" {
+		cmd.Stdin = strings.NewReader(call.stdin)
 	}
 	out := capWriter{limit: maxBatchOutput}
 	cmd.Stdout = &out

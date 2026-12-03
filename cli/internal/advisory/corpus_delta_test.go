@@ -233,11 +233,11 @@ func TestCheckCorpus_UnreadableBaseIsEmpty(t *testing.T) {
 	t.Parallel()
 	base := stalenessRepo(t)
 	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `/tmp/acme/log`."))
-	writeAt(t, base, "blob.txt", "unique blob\n")
+	writeAt(t, base, "blob.go", "unique blob\n")
 	gitCommit(t, base, "seed")
 	testsupport.RunGit(t, base, "checkout", "-b", "work")
 	writeAt(t, base, "a.txt", "1\n")
-	// The object of blob.txt, removed from the store, fails the export.
+	// The object of blob.go, removed from the store, fails the export.
 	if err := os.Remove(filepath.Join(base, ".git", "objects", "0e", "95b46f29bcf2d7aaa78cb603f000519bd3fb61")); err != nil {
 		t.Fatal(err)
 	}
@@ -245,5 +245,136 @@ func TestCheckCorpus_UnreadableBaseIsEmpty(t *testing.T) {
 	got := checkCorpus(t, base)
 	if got.Base.Error == "" || got.Blocking[CheckMachinePath] != 1 {
 		t.Errorf("base = %+v, blocking = %v, want an empty base", got.Base, got.Blocking)
+	}
+}
+
+// TestCheckCorpus_UnreadableTrackedListLeavesTheGateIncomplete pins that a
+// tracked-file list git cannot read inside a repository never passes the gate,
+// and that outside a repository the skip stays as before.
+func TestCheckCorpus_UnreadableTrackedListLeavesTheGateIncomplete(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `src/a.go`."))
+	writeAt(t, base, "src/a.go", "package src\n")
+	gitCommit(t, base, "seed")
+	// A corrupt index fails `git ls-files`.
+	writeAt(t, base, ".git/index", "not an index")
+
+	got := checkCorpus(t, base)
+	if got.Skipped[CheckUnresolvedPath] == "" || got.Incomplete[CheckUnresolvedPath] == "" {
+		t.Errorf("skipped = %v, incomplete = %v, want unresolved_path in both", got.Skipped, got.Incomplete)
+	}
+
+	outside := setupArchcoreDir(t)
+	writeArchcoreDoc(t, outside, "a.spec.md", specDoc("See `src/a.go`."))
+	if got := checkCorpus(t, outside); got.Skipped[CheckUnresolvedPath] == "" || len(got.Incomplete) != 0 {
+		t.Errorf("outside git: skipped = %v, incomplete = %v", got.Skipped, got.Incomplete)
+	}
+}
+
+// TestCheckCorpus_BaseResolvesUnexportedFiles pins that a cited file the base
+// export leaves out still exists in the base run.
+func TestCheckCorpus_BaseResolvesUnexportedFiles(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "assets/logo.png", "png\n")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `assets/logo.png` and `assets/`."))
+	gitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	if err := os.Remove(filepath.Join(base, "assets", "logo.png")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := checkCorpus(t, base)
+	if want := []string{"unresolved_path assets/logo.png.archcore/a.spec.md"}; !slices.Equal(newSubjects(got), want) {
+		t.Errorf("new = %q, want %q", newSubjects(got), want)
+	}
+	writeAt(t, base, "assets/logo.png", "png\n")
+	if got := checkCorpus(t, base); len(newSubjects(got)) != 0 || got.Base.Error != "" {
+		t.Errorf("restored file: new = %q, base = %+v", newSubjects(got), got.Base)
+	}
+}
+
+// TestCheckCorpus_IgnoredDocumentOnTheBaseBranch pins that the clean-tree
+// shortcut does not hide a document git ignores.
+func TestCheckCorpus_IgnoredDocumentOnTheBaseBranch(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, ".gitignore", ".archcore/local.spec.md\n")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("Plain."))
+	gitCommit(t, base, "seed")
+	writeArchcoreDoc(t, base, "local.spec.md", specDoc("See `/tmp/acme/log`."))
+
+	got := checkCorpus(t, base)
+	if got.Blocking[CheckMachinePath] != 1 {
+		t.Errorf("blocking = %v, base = %+v, want the ignored document's machine path", got.Blocking, got.Base)
+	}
+}
+
+// TestCheckCorpus_BlockingFindingSurvivesTheCap pins that a new blocking finding
+// leads the new findings of its kind, ahead of a new one that does not block.
+func TestCheckCorpus_BlockingFindingSurvivesTheCap(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("Plain."))
+	gitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	var body strings.Builder
+	for i := range MaxFindingsPerKind + 5 {
+		fmt.Fprintf(&body, "See `src/gone%02d.go`.\n", i)
+	}
+	writeArchcoreDoc(t, base, "p.plan.md", "---\ntitle: P\nstatus: accepted\n---\n\n"+body.String())
+	writeArchcoreDoc(t, base, "z.spec.md", "---\ntitle: Z\nstatus: draft\n---\n\nSee `src/missing.go`.\n")
+
+	got := checkCorpus(t, base)
+	if got.Blocking[CheckUnresolvedPath] != 1 {
+		t.Fatalf("blocking = %v", got.Blocking)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f CheckFinding) bool { return f.Subject == "src/missing.go" }) {
+		t.Errorf("the blocking finding was cut from findings")
+	}
+}
+
+// TestCheckCorpus_NonBlockingNewFindings pins the two exceptions of the blocking
+// set: a historical line, and an unresolved path outside a claim type.
+func TestCheckCorpus_NonBlockingNewFindings(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("Plain."))
+	gitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "p.plan.md", "---\ntitle: P\nstatus: draft\n---\n\nCreate `src/next.go`.\n")
+	writeArchcoreDoc(t, base, "h.spec.md", specDoc("The file `src/old.go` was removed."))
+
+	got := checkCorpus(t, base)
+	if want := []string{"unresolved_path src/next.go.archcore/p.plan.md", "unresolved_path src/old.go.archcore/h.spec.md"}; !slices.Equal(newSubjects(got), want) {
+		t.Errorf("new = %q, want %q", newSubjects(got), want)
+	}
+	if len(got.Blocking) != 0 {
+		t.Errorf("blocking = %v, want none", got.Blocking)
+	}
+}
+
+// TestCheckCorpus_MachinePathFencesAndRoutes pins that a longer fence holds a
+// shorter one, and that a /home/ path the code holds as text is a route.
+func TestCheckCorpus_MachinePathFencesAndRoutes(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/routes.ts", "export const feed = \"/home/feed/latest\";\n")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc(
+		"````md\n```sh\ncat `/tmp/fenced/x`\n```\nSee `/tmp/fenced/y`.\n````\n\n"+
+			"The route `/home/feed/latest` and the cache `/home/example/cache`."))
+	gitCommit(t, base, "seed")
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckMachinePath {
+			got = append(got, f.Subject)
+		}
+	}
+	if want := []string{"/home/example/cache"}; !slices.Equal(got, want) {
+		t.Errorf("machine paths = %q, want %q", got, want)
 	}
 }

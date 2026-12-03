@@ -60,3 +60,26 @@ func TestCheck_GatesOnNewBlockingFindings(t *testing.T) {
 		t.Errorf("stderr = %q, want one line naming the kind and count", stderr)
 	}
 }
+
+// TestCheck_UnreadableTrackedListFailsTheGate pins that the gate refuses when
+// git cannot list the tracked files of the repository.
+func TestCheck_UnreadableTrackedListFailsTheGate(t *testing.T) {
+	t.Parallel()
+	base := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, base, ".archcore/a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\nPlain.\n")
+	testsupport.GitCommit(t, base, "seed")
+	testsupport.WriteFile(t, base, ".git/index", "not an index")
+
+	var stdout, stderr bytes.Buffer
+	cmd := newCheckCmd()
+	cmd.SetArgs([]string{"--project", base})
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SilenceErrors, cmd.SilenceUsage = true, true
+	if err := cmd.Execute(); !errors.Is(err, ErrAlreadyReported) {
+		t.Fatalf("err = %v, want ErrAlreadyReported", err)
+	}
+	if !strings.Contains(stderr.String(), "gate incomplete, unresolved_path skipped") || !json.Valid(stdout.Bytes()) {
+		t.Errorf("stderr = %q, stdout = %q", stderr.String(), stdout.String())
+	}
+}

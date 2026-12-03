@@ -92,6 +92,8 @@ type CorpusCheck struct {
 	Base      CorpusBase        `json:"base"`
 	// Blocking counts, before the cap, the findings that fail the gate.
 	Blocking map[CheckKind]int `json:"-"`
+	// Incomplete names the blocking kinds the gate could not run, with the reason.
+	Incomplete map[CheckKind]string `json:"-"`
 }
 
 var (
@@ -135,14 +137,19 @@ var claimTypes = map[templates.DocumentType]bool{
 // that scope admits, an empty scope admitting every document, and marks the
 // findings the branch added over its merge base (corpus-check.spec).
 func CheckCorpusFor(ctx context.Context, baseDir string, scope []string) (CorpusCheck, error) {
-	// Advisory read: without the tracked-file list, each kind that needs it is
-	// reported as skipped with the reason, and the other kinds still run.
+	// Advisory read for the report: without the tracked-file list, each kind
+	// that needs it is reported as skipped with the reason, and the other kinds
+	// still run. Guard for the gate: inside a repository a skipped blocking kind
+	// leaves the gate incomplete (fail-open-or-fail-closed-reads.rule, clause 6).
 	tracked, trackedErr := git.TrackedFiles(ctx, baseDir)
 	c := &checkRun{ctx: ctx, base: baseDir}
 	if err := c.run(scope, tracked, trackedErr); err != nil {
 		return CorpusCheck{}, err
 	}
-	c.compare(scope)
+	if trackedErr != nil && git.InRepository(baseDir) {
+		c.out.Incomplete = map[CheckKind]string{CheckUnresolvedPath: trackedErr.Error()}
+	}
+	c.compare(scope, tracked)
 	return c.finish(), nil
 }
 
@@ -169,9 +176,12 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 
 	c.references(live, tracked)
 	c.duplicates(live)
-	c.machinePaths(live)
+	machine := machinePaths(live)
 	c.finishedPlans(live)
 	if trackedErr != nil {
+		for _, f := range machine {
+			c.add(f)
+		}
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
 			c.skip(k, trackedErr.Error())
 		}
@@ -185,7 +195,15 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	for _, b := range blocks {
 		substrings = append(substrings, b.lines...)
 	}
+	for _, f := range machine {
+		substrings = append(substrings, f.Subject)
+	}
 	scan := scanCode(c.base, tracked, ids, substrings)
+	for _, f := range machine {
+		if !homeRoute(f, scan.substrings) {
+			c.add(f)
+		}
+	}
 	c.reportMissing(CheckMissingIdentifier, ids, scan.identifiers)
 	c.reportMissing(CheckMissingString, texts, scan.substrings)
 	c.codeCitations(all, scope, scan.citations, scan.looseCitations)
@@ -217,11 +235,15 @@ func (c *checkRun) skip(kind CheckKind, why string) {
 	c.out.Skipped[kind] = why
 }
 
-// priority orders findings for a reader who stops early: what the branch added
-// before what it inherited, a live claim before history, an accepted document before a draft, a normative line before prose.
-func priority(f CheckFinding) int {
+// priority orders findings for a reader who stops early: what fails the gate,
+// then what else the branch added, before what it inherited, a live claim before
+// history, an accepted document before a draft, a normative line before prose.
+func priority(f CheckFinding, blocking bool) int {
 	p := 0
 	if !f.New {
+		p += 16
+	}
+	if !blocking {
 		p += 8
 	}
 	if f.Historical {
@@ -239,7 +261,8 @@ func priority(f CheckFinding) int {
 // finish orders the findings by priority, keeping the order of each check
 // within one priority, and caps each kind.
 func (c *checkRun) finish() CorpusCheck {
-	slices.SortStableFunc(c.out.Findings, func(a, b CheckFinding) int { return cmp.Compare(priority(a), priority(b)) })
+	rank := func(f CheckFinding) int { return priority(f, f.New && blocks(f, c.types[f.Doc])) }
+	slices.SortStableFunc(c.out.Findings, func(a, b CheckFinding) int { return cmp.Compare(rank(a), rank(b)) })
 	kept := make(map[CheckKind]int)
 	var out []CheckFinding
 	for _, f := range c.out.Findings {
@@ -302,6 +325,17 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 		_, err := os.Stat(filepath.Join(c.base, filepath.FromSlash(rel)))
 		return err == nil
 	}
+	// The base export holds only the files the check reads; the tracked list
+	// holds every file of the base tree and the directories above them.
+	if c.head != "" {
+		inTree := map[string]bool{".": true}
+		for _, f := range tracked {
+			for ; f != "." && !inTree[f]; f = path.Dir(f) {
+				inTree[f] = true
+			}
+		}
+		exists = func(rel string) bool { return inTree[path.Clean(rel)] }
+	}
 	// An untracked or ignored directory is absent from an exported tree; without
 	// the working tree as a second anchor, an old claim under it reads as new.
 	anchors := func(rel string) bool {
@@ -359,17 +393,20 @@ func (c *checkRun) lastCommit(p string) (string, error) {
 	return git.LastCommitTouching(c.ctx, c.base, p)
 }
 
-// machinePaths reports cited paths that name one machine's home, temp, or drive.
-func (c *checkRun) machinePaths(live []docs.Document) {
+// machinePaths returns the cited paths that name one machine's home, temp, or drive.
+func machinePaths(live []docs.Document) []CheckFinding {
+	var out []CheckFinding
 	for _, d := range live {
 		seen := map[string]bool{}
 		fence := ""
 		for line := range strings.SplitSeq(d.Content, "\n") {
 			if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+				run := t[:len(t)-len(strings.TrimLeft(t, t[:1]))]
 				switch {
 				case fence == "":
-					fence = t[:3]
-				case strings.HasPrefix(t, fence):
+					fence = run
+				// A fence closes on a bare run of its character at least as long.
+				case run == t && run[0] == fence[0] && len(run) >= len(fence):
 					fence = ""
 				}
 				continue
@@ -388,10 +425,18 @@ func (c *checkRun) machinePaths(live []docs.Document) {
 					continue
 				}
 				seen[p] = true
-				c.add(CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
+				out = append(out, CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
 			}
 		}
 	}
+	return out
+}
+
+// homeRoute reports whether a scanned file holds the cited /home/ path as text:
+// an app route such as /home/feed is the same on every machine. Other machine
+// paths take no exception.
+func homeRoute(f CheckFinding, found map[string]bool) bool {
+	return strings.HasPrefix(f.Subject, "/home/") && found[f.Subject]
 }
 
 // finishedPlans reports a draft plan whose every task is proven. A legacy plan

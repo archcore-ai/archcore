@@ -28,7 +28,8 @@ func newCheckCmd() *cobra.Command {
 			"check is a gate: it compares the working tree with the branch's merge base, marks what the branch added as new, " +
 			"and exits 1 when a new finding blocks: an unresolved path in a claim document, a line anchor, a machine path, " +
 			"or a finished plan. The full report is on stdout either way. IF no base is found, THEN base.error says why " +
-			"and every finding counts as new.",
+			"and every finding counts as new. IF a blocking kind cannot run inside a git repository, THEN check exits 1 " +
+			"and names the kind on stderr.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := resolveProjectRoot(projectFlag, os.Getenv("ARCHCORE_PROJECT_ROOT"))
 			if err != nil {
@@ -43,10 +44,15 @@ func newCheckCmd() *cobra.Command {
 			if err := enc.Encode(report); err != nil {
 				return err
 			}
-			if len(report.Blocking) == 0 {
+			if len(report.Blocking) == 0 && len(report.Incomplete) == 0 {
 				return nil
 			}
-			cmd.PrintErrln(gateVerdict(report))
+			if len(report.Blocking) > 0 {
+				cmd.PrintErrln(gateVerdict(report))
+			}
+			for _, kind := range slices.Sorted(maps.Keys(report.Incomplete)) {
+				cmd.PrintErrln(fmt.Sprintf("archcore check: gate incomplete, %s skipped: %s. The full report is on stdout.", kind, report.Incomplete[kind]))
+			}
 			return ErrAlreadyReported
 		},
 	}

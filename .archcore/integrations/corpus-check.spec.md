@@ -16,17 +16,18 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 ## Surface
 
 - Invocation: `archcore check [scope...]`, where a scope is a document or a directory under `.archcore/`; `--project` names the root.
-- Exit codes: 0 — no new blocking finding; 1 — a new blocking finding, or an operational error as before.
+- Exit codes: 0 — no new blocking finding; 1 — a new blocking finding, a blocking kind that could not run inside a git repository, or an operational error as before.
 - Output: one JSON object on stdout with `documents`, `totals` per kind, `findings`, `omitted` per kind, `skipped` per kind, `new_totals` per kind, and `base`.
 - `base`: `ref` and `commit` of the chosen merge base, or `error` with the reason no base was found.
 - Finding fields: `kind`, `doc`, `other`, `subject`, `evidence`, `count`, `historical`, `status`, `normative`, `line`, `new`.
 - Base candidates, in this order: the target of `refs/remotes/origin/HEAD`, then `origin/<name>` and the local `<name>` for `main`, `master`, `dev`, `develop`. Missing refs are dropped.
 - Chosen base: the candidate whose merge base with `HEAD` has the fewest commits up to `HEAD`; a tie goes to the fewest commits up to the candidate, then to candidate order.
 - Kinds: `unresolved_path`, `line_anchor`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `duplicate_text`, `restated_code`, `machine_path`, `finished_plan`.
-- Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`.
+- Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`. A fenced block closes only on a bare run of its fence character at least as long as the opening run. A `/home/` path that a scanned file holds as text is a route, not a machine path.
 - Finding identity: `kind`, `doc`, `other`, and `subject`; a `line_anchor` identity omits `subject`. Count-bearing kinds: `line_anchor`, `draft_cited_by_code`, `dangling_code_citation`.
 - Blocking finding: a new finding that is not `historical`, of kind `line_anchor`, `machine_path`, or `finished_plan`, or of kind `unresolved_path` in a claim-type document. The set is fixed.
 - Claim types: `rule`, `cpat`, `adr`, `spec`, `doc`, `guide`, `scenario` — the types whose statements claim present state.
+- Inside a git repository: `GIT_DIR` is set, or the project directory or a directory above it holds a `.git` entry. No git process decides it, so a failing git never reads as outside.
 - Git-dependent kinds: `unresolved_path`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `restated_code` — the kinds that need the tracked-file list.
 - Prohibition line: a line with a negated BCP 14 keyword, the keyword followed by `NOT`.
 - Cited path: a backticked or `@`-prefixed token that holds a `/`. A segment may hold parentheses, as in the route group `app/(shop)/page.tsx`.
@@ -64,9 +65,10 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 28. WHEN the base holds the identity of a count-bearing finding with a smaller `count`, the check MUST set `new: true` on the head finding.
 29. The check MUST order every new finding before every finding that is not new, ahead of behaviors 13–15.
 30. The check MUST count the new findings of each kind in `new_totals` before the cap.
-31. WHEN the chosen base commit equals `HEAD` and the working tree is clean, the check MUST report no new finding without reading the base.
+31. WHEN the chosen base commit equals `HEAD` on a clean working tree that tracks every head document, the check MUST skip the base read and report no new finding.
 32. WHEN a new blocking finding exists, the command MUST exit 1 after it writes the report.
 33. WHEN the command exits 1 for a new blocking finding, the command MUST name the count and kinds on stderr.
+34. The check MUST order every new blocking finding before every other new finding, ahead of behaviors 13–15.
 
 ## Constraints & Invariants
 
@@ -78,6 +80,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Invariant: the head side is the working tree, uncommitted and untracked documents included.
 - Invariant: a directory of the working tree anchors a cited path in the base run too, so an old claim under an ignored directory is not new.
 - Invariant: a renamed document's findings count as new; the comparison does not follow renames.
+- Invariant: the base export writes only the documents and the scanned files; the tracked-file list of the base tree answers whether any other cited path exists.
 - Invariant: within one priority, findings keep the order each check produced them in.
 - Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
 - Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.
@@ -94,7 +97,9 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 6. IF the repository is shallow and no merge base was found, THEN the check MUST name the shallow clone in `base.error`.
 7. IF the project is outside a git repository, THEN the check MUST compare against an empty base.
 8. IF the base tree cannot be read, THEN the check MUST compare against an empty base.
+9. IF the tracked-file list of a project inside a git repository cannot be read, THEN the command MUST exit 1 after the report.
+10. IF the command exits 1 under failure rule 9, THEN the command MUST name each skipped blocking kind and the git error on stderr.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–33, holds every constraint and invariant, and degrades per failure rules 1–8. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.
+An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–10. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.
