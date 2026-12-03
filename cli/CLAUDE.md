@@ -198,7 +198,7 @@ Commands are registered under `cmd/`.
 - `init` initializes `.archcore/` and host integrations.
 - `mcp` runs the MCP server.
 - `status` checks document structure.
-- `check` reports the document claims a lookup settles, as JSON, for `/archcore:review`.
+- `check` reports the document claims a lookup settles, as JSON, for `/archcore:review`, and exits 1 when the branch added a blocking finding.
 - `doctor` checks project and integration health.
 - `config` reads and updates `.archcore/settings.json`.
 - `hooks` manages lifecycle hooks.

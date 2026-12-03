@@ -14,7 +14,7 @@ The Archcore plugin lives in the separate `archcore-ai/archcore` repository and 
 Any CLI release therefore meets an unknown plugin version, and any plugin release meets an unknown
 CLI version. These obligations bind the CLI side of that pair.
 
-1. The CLI MUST keep the verbs the plugin invokes: `mcp`, `hooks`, `doctor`, and `--version`.
+1. The CLI MUST keep the verbs the plugin invokes: `mcp`, `hooks`, `doctor`, `check`, and `--version`.
 2. WHEN the CLI adds a field to an MCP tool response, the field MUST be an addition. The CLI MUST NOT
    remove or repurpose `source_id`, `source_kind`, or `read_only`.
 3. Outside the plugin surface, the CLI MUST NOT change what it does based on whether a plugin is

@@ -9,16 +9,23 @@ tags:
 
 ## Purpose & Scope
 
-This spec defines `archcore check`: one deterministic pass over the local documents that reports every claim a lookup settles, so `/archcore:review` spends model turns only on claims that need judgment. Normative for @cli/internal/advisory/corpus_check.go, @cli/internal/advisory/code_scan.go, and @cli/cmd/check.go. Dependents: the actualize track's check 4 (@plugin/plugins/archcore/skills/_shared/tracks/actualize.md) and the `archcore-auditor` agent.
+This spec defines `archcore check`: one deterministic pass over the local documents that reports every claim a lookup settles, so `/archcore:review` spends model turns only on claims that need judgment. Normative for @cli/internal/advisory/corpus_check.go, @cli/internal/advisory/code_scan.go, @cli/internal/advisory/corpus_delta.go, @cli/internal/git/base.go, and @cli/cmd/check.go. Dependents: the actualize track's check 4 (@plugin/plugins/archcore/skills/_shared/tracks/actualize.md) and the `archcore-auditor` agent.
 
-Out of scope: verdicts; semantic claims; global sources.
+Out of scope: verdicts on old findings; semantic claims; global sources. The exit code is a gate on the findings the branch added; the review still decides each finding.
 
 ## Surface
 
 - Invocation: `archcore check [scope...]`, where a scope is a document or a directory under `.archcore/`; `--project` names the root.
-- Output: one JSON object on stdout with `documents`, `totals` per kind, `findings`, `omitted` per kind, and `skipped` per kind.
-- Finding fields: `kind`, `doc`, `other`, `subject`, `evidence`, `count`, `historical`, `status`, `normative`, `line`.
-- Kinds: `unresolved_path`, `line_anchor`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `duplicate_text`, `restated_code`.
+- Exit codes: 0 — no new blocking finding; 1 — a new blocking finding, or an operational error as before.
+- Output: one JSON object on stdout with `documents`, `totals` per kind, `findings`, `omitted` per kind, `skipped` per kind, `new_totals` per kind, and `base`.
+- `base`: `ref` and `commit` of the chosen merge base, or `error` with the reason no base was found.
+- Finding fields: `kind`, `doc`, `other`, `subject`, `evidence`, `count`, `historical`, `status`, `normative`, `line`, `new`.
+- Base candidates, in this order: the target of `refs/remotes/origin/HEAD`, then `origin/<name>` and the local `<name>` for `main`, `master`, `dev`, `develop`. Missing refs are dropped.
+- Chosen base: the candidate whose merge base with `HEAD` has the fewest commits up to `HEAD`; a tie goes to the fewest commits up to the candidate, then to candidate order.
+- Kinds: `unresolved_path`, `line_anchor`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `duplicate_text`, `restated_code`, `machine_path`, `finished_plan`.
+- Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`.
+- Finding identity: `kind`, `doc`, `other`, and `subject`; a `line_anchor` identity omits `subject`. Count-bearing kinds: `line_anchor`, `draft_cited_by_code`, `dangling_code_citation`.
+- Blocking finding: a new finding that is not `historical`, of kind `line_anchor`, `machine_path`, or `finished_plan`, or of kind `unresolved_path` in a claim-type document. The set is fixed.
 - Claim types: `rule`, `cpat`, `adr`, `spec`, `doc`, `guide`, `scenario` — the types whose statements claim present state.
 - Git-dependent kinds: `unresolved_path`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `restated_code` — the kinds that need the tracked-file list.
 - Prohibition line: a line with a negated BCP 14 keyword, the keyword followed by `NOT`.
@@ -49,13 +56,28 @@ Out of scope: verdicts; semantic claims; global sources.
 20. The check MUST NOT count a run that four or more documents share.
 21. WHEN scanned code holds at least three lines and half the non-empty lines of a fenced code block, the check MUST report `restated_code`.
 22. WHEN the first line that names an unresolved path narrates a removal, the check MUST set `historical: true` on its `unresolved_path` finding.
+23. WHEN a document cites a machine path, the check MUST report `machine_path` with the path as `subject` and its line in `line`.
+24. WHEN a `draft` proof-tracked plan has no frontier phase, the check MUST report `finished_plan`.
+25. The check MUST NOT report `finished_plan` for a legacy plan.
+26. The check MUST read the base tree without changing the index, the worktree list, or `HEAD`.
+27. WHEN the base findings lack the identity of a head finding, the check MUST set `new: true` on it.
+28. WHEN the base holds the identity of a count-bearing finding with a smaller `count`, the check MUST set `new: true` on the head finding.
+29. The check MUST order every new finding before every finding that is not new, ahead of behaviors 13–15.
+30. The check MUST count the new findings of each kind in `new_totals` before the cap.
+31. WHEN the chosen base commit equals `HEAD` and the working tree is clean, the check MUST report no new finding without reading the base.
+32. WHEN a new blocking finding exists, the command MUST exit 1 after it writes the report.
+33. WHEN the command exits 1 for a new blocking finding, the command MUST name the count and kinds on stderr.
 
 ## Constraints & Invariants
 
 - Constraint: each kind MUST NOT exceed 40 findings; `omitted` counts the rest.
 - Constraint: the pass MUST read each scanned file at most once.
 - Constraint: an `unresolved_path`, `missing_identifier`, or `missing_string` finding MUST carry in `line` the first live cited line, trimmed and cut to 200 runes, so the review decides it without a second lookup.
-- Invariant: a finding is a settled lookup, never a verdict; the review decides each one.
+- Invariant: a finding is a settled lookup, never a verdict; the review decides each one. The exit code reflects only new blocking findings.
+- Invariant: the `findings` list stays the full list of today, so a reader of the earlier output keeps working; `new`, `new_totals`, and `base` are additive.
+- Invariant: the head side is the working tree, uncommitted and untracked documents included.
+- Invariant: a directory of the working tree anchors a cited path in the base run too, so an old claim under an ignored directory is not new.
+- Invariant: a renamed document's findings count as new; the comparison does not follow renames.
 - Invariant: within one priority, findings keep the order each check produced them in.
 - Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
 - Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.
@@ -67,7 +89,12 @@ Out of scope: verdicts; semantic claims; global sources.
 1. IF the tracked-file list cannot be read, THEN the check MUST report each git-dependent kind under `skipped` with the git error as the reason.
 2. IF the tracked-file list cannot be read, THEN the check MUST still run `line_anchor` and `duplicate_text`.
 3. IF a scanned file cannot be read, THEN the check MUST skip it and keep the other findings.
+4. IF no base candidate has a merge base with `HEAD`, THEN the check MUST compare against an empty base, so every finding is new.
+5. IF the check compares against an empty base, THEN the check MUST write the reason in `base.error`.
+6. IF the repository is shallow and no merge base was found, THEN the check MUST name the shallow clone in `base.error`.
+7. IF the project is outside a git repository, THEN the check MUST compare against an empty base.
+8. IF the base tree cannot be read, THEN the check MUST compare against an empty base.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–22, holds every constraint and invariant, and degrades per the failure rules. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git.
+An implementation is conformant when it satisfies behaviors 1–33, holds every constraint and invariant, and degrades per failure rules 1–8. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.

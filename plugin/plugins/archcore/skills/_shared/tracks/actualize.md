@@ -66,6 +66,8 @@ unavailable, skip the code-drift check and run cascade and temporal only.
       `"${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}/../../bin/cli-gte" 0.15.7`.
       Do not compare versions in prose.
    2. IF the result is `yes`, THEN run `archcore check [<scope document or directory> ...]`.
+      Exit 1 with a JSON object on stdout is a verdict, not a failed command:
+      the report on stdout is complete.
    3. IF the result is `no` or `__NO_CLI__`, THEN run
       `"${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}/../../bin/check-references" "<project root>" [<scope path> ...]`,
       read its `unresolved` and `line-anchor` lines as `unresolved_path` and

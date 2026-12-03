@@ -33,6 +33,8 @@ const (
 	CheckDanglingCodeCite  CheckKind = "dangling_code_citation"
 	CheckDuplicateText     CheckKind = "duplicate_text"
 	CheckRestatedCode      CheckKind = "restated_code"
+	CheckMachinePath       CheckKind = "machine_path"
+	CheckFinishedPlan      CheckKind = "finished_plan"
 )
 
 // MaxFindingsPerKind bounds the findings of one kind in the output, so a corpus
@@ -74,6 +76,8 @@ type CheckFinding struct {
 	// Line is the cited line, trimmed and cut to maxLineRunes, so the reviewer
 	// decides the claim without opening the document.
 	Line string `json:"line,omitempty"`
+	// New marks a finding the branch added over its merge base.
+	New bool `json:"new,omitempty"`
 }
 
 // CorpusCheck is the bounded result: findings per kind, capped, with totals.
@@ -83,15 +87,25 @@ type CorpusCheck struct {
 	Findings  []CheckFinding       `json:"findings"`
 	Omitted   map[CheckKind]int    `json:"omitted,omitempty"`
 	Skipped   map[CheckKind]string `json:"skipped,omitempty"`
+	// NewTotals counts the new findings of each kind before the cap.
+	NewTotals map[CheckKind]int `json:"new_totals"`
+	Base      CorpusBase        `json:"base"`
+	// Blocking counts, before the cap, the findings that fail the gate.
+	Blocking map[CheckKind]int `json:"-"`
 }
 
 var (
 	// A path segment may hold parentheses: a route group such as app/(shop)/page.tsx.
-	globTokenRe  = regexp.MustCompile("`([A-Za-z0-9_.][A-Za-z0-9_./()*-]*\\*[A-Za-z0-9_./()*-]*)`|@([A-Za-z0-9_.][A-Za-z0-9_./()*-]*\\*[A-Za-z0-9_./()*-]*)")
-	refTokenRe   = regexp.MustCompile("@[A-Za-z0-9_.][A-Za-z0-9_./()-]*|`[A-Za-z0-9_.][A-Za-z0-9_./()-]*`")
-	backtickRe   = regexp.MustCompile("`([^`\n]+)`")
-	identifierRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\(\))?$`)
-	guillemetRe  = regexp.MustCompile(`«([^«»\n]{2,60})»`)
+	// machineTokenRe finds the three places a document cites a path: backticks,
+	// an @ reference, and a Markdown link target.
+	machineTokenRe = regexp.MustCompile("`([^`\n]+)`|(?:^|[\\s(])@([^\\s`]+)|\\]\\(<?([^)>\\s]+)")
+	// machinePathRe matches a path that exists on one machine only.
+	machinePathRe = regexp.MustCompile(`^(?:/Users/[^/]+/|/home/[^/]+/|/var/folders/|/private/var/folders/|/tmp/|/private/tmp/|[A-Za-z]:\\Users\\)[^/\\]`)
+	globTokenRe   = regexp.MustCompile("`([A-Za-z0-9_.][A-Za-z0-9_./()*-]*\\*[A-Za-z0-9_./()*-]*)`|@([A-Za-z0-9_.][A-Za-z0-9_./()*-]*\\*[A-Za-z0-9_./()*-]*)")
+	refTokenRe    = regexp.MustCompile("@[A-Za-z0-9_.][A-Za-z0-9_./()-]*|`[A-Za-z0-9_.][A-Za-z0-9_./()-]*`")
+	backtickRe    = regexp.MustCompile("`([^`\n]+)`")
+	identifierRe  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\(\))?$`)
+	guillemetRe   = regexp.MustCompile(`«([^«»\n]{2,60})»`)
 	// codeCiteRe needs a hyphen in the slug: "data.plan" in code is a field access.
 	codeCiteRe    = `[a-z0-9]+(?:-[a-z0-9]+)+\.(` + strings.Join(docTypeNames(), "|") + `)\b`
 	docSuffixRe   = regexp.MustCompile(`\.(` + strings.Join(docTypeNames(), "|") + `)(\.md)?$`)
@@ -118,36 +132,50 @@ var claimTypes = map[templates.DocumentType]bool{
 }
 
 // CheckCorpusFor runs every corpus check over the local documents under baseDir
-// that scope admits; an empty scope admits every document.
+// that scope admits, an empty scope admitting every document, and marks the
+// findings the branch added over its merge base (corpus-check.spec).
 func CheckCorpusFor(ctx context.Context, baseDir string, scope []string) (CorpusCheck, error) {
-	corpus, err := docs.ScanLocal(baseDir, true)
-	if err != nil {
+	// Advisory read: without the tracked-file list, each kind that needs it is
+	// reported as skipped with the reason, and the other kinds still run.
+	tracked, trackedErr := git.TrackedFiles(ctx, baseDir)
+	c := &checkRun{ctx: ctx, base: baseDir}
+	if err := c.run(scope, tracked, trackedErr); err != nil {
 		return CorpusCheck{}, err
 	}
+	c.compare(scope)
+	return c.finish(), nil
+}
+
+func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
+	corpus, err := docs.ScanLocal(c.base, true)
+	if err != nil {
+		return err
+	}
 	all := make(map[string]docs.Document)
-	status := make(map[string]string)
+	c.status = make(map[string]string)
+	c.types = make(map[string]templates.DocumentType)
 	var live []docs.Document
 	for _, d := range corpus {
 		all[d.Slug+"."+string(d.Type)] = d
-		status[d.Path] = string(d.Status)
+		c.status[d.Path] = string(d.Status)
+		c.types[d.Path] = d.Type
 		if d.Status != templates.StatusRejected && inCheckScope(d.Path, scope) {
 			d.Content = stripFrontmatter(d.Content)
 			live = append(live, d)
 		}
 	}
 	slices.SortFunc(live, func(a, b docs.Document) int { return cmp.Compare(a.Path, b.Path) })
+	c.out = CorpusCheck{Documents: len(live), Totals: map[CheckKind]int{}}
 
-	c := &checkRun{ctx: ctx, base: baseDir, status: status, out: CorpusCheck{Documents: len(live), Totals: map[CheckKind]int{}}}
-	// Advisory read: without the tracked-file list, each kind that needs it is
-	// reported as skipped with the reason, and the other kinds still run.
-	tracked, err := git.TrackedFiles(ctx, baseDir)
 	c.references(live, tracked)
 	c.duplicates(live)
-	if err != nil {
+	c.machinePaths(live)
+	c.finishedPlans(live)
+	if trackedErr != nil {
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
-			c.skip(k, err.Error())
+			c.skip(k, trackedErr.Error())
 		}
-		return c.finish(), nil
+		return nil
 	}
 	ids, texts, blocks := collectIdentifiers(live), collectStrings(live), collectBlocks(live)
 	var substrings []string
@@ -157,18 +185,22 @@ func CheckCorpusFor(ctx context.Context, baseDir string, scope []string) (Corpus
 	for _, b := range blocks {
 		substrings = append(substrings, b.lines...)
 	}
-	scan := scanCode(baseDir, tracked, ids, substrings)
+	scan := scanCode(c.base, tracked, ids, substrings)
 	c.reportMissing(CheckMissingIdentifier, ids, scan.identifiers)
 	c.reportMissing(CheckMissingString, texts, scan.substrings)
 	c.codeCitations(all, scope, scan.citations, scan.looseCitations)
 	c.restatedCode(blocks, scan.substrings)
-	return c.finish(), nil
+	return nil
 }
 
 type checkRun struct {
-	ctx    context.Context
-	base   string
+	ctx  context.Context
+	base string
+	// head is the working tree when base is an exported merge-base tree, and
+	// empty on the head run itself.
+	head   string
 	status map[string]string
+	types  map[string]templates.DocumentType
 	out    CorpusCheck
 }
 
@@ -185,10 +217,13 @@ func (c *checkRun) skip(kind CheckKind, why string) {
 	c.out.Skipped[kind] = why
 }
 
-// priority orders findings for a reader who stops early: a live claim before
-// history, an accepted document before a draft, a normative line before prose.
+// priority orders findings for a reader who stops early: what the branch added
+// before what it inherited, a live claim before history, an accepted document before a draft, a normative line before prose.
 func priority(f CheckFinding) int {
 	p := 0
+	if !f.New {
+		p += 8
+	}
 	if f.Historical {
 		p += 4
 	}
@@ -267,14 +302,23 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 		_, err := os.Stat(filepath.Join(c.base, filepath.FromSlash(rel)))
 		return err == nil
 	}
+	// An untracked or ignored directory is absent from an exported tree; without
+	// the working tree as a second anchor, an old claim under it reads as new.
+	anchors := func(rel string) bool {
+		if exists(rel) || c.head == "" {
+			return exists(rel)
+		}
+		_, err := os.Stat(filepath.Join(c.head, filepath.FromSlash(rel)))
+		return err == nil
+	}
 	for _, d := range live {
-		if anchors := lineAnchorRe.FindAllString(d.Content, -1); len(anchors) > 0 {
-			c.add(CheckFinding{Kind: CheckLineAnchor, Doc: d.Path, Count: len(anchors), Subject: anchors[0]})
+		if lines := lineAnchorRe.FindAllString(d.Content, -1); len(lines) > 0 {
+			c.add(CheckFinding{Kind: CheckLineAnchor, Doc: d.Path, Count: len(lines), Subject: lines[0]})
 		}
 		if tracked == nil {
 			continue
 		}
-		c.unmatchedGlobs(d, roots, tracked, exists)
+		c.unmatchedGlobs(d, roots, tracked, anchors)
 		seen := map[string]bool{}
 		for _, tok := range refTokenRe.FindAllString(d.Content, -1) {
 			p, ok := citedPath(tok)
@@ -285,7 +329,7 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 			first, _, _ := strings.Cut(p, "/")
 			anchored, found := false, false
 			for _, r := range roots {
-				anchored = anchored || exists(path.Join(r, first))
+				anchored = anchored || anchors(path.Join(r, first))
 				if exists(path.Join(r, p)) {
 					found = true
 					break
@@ -296,13 +340,69 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 			}
 			line := lineNaming(d.Content, p)
 			f := CheckFinding{Kind: CheckUnresolvedPath, Doc: d.Path, Subject: p, Evidence: "never-tracked", Normative: normativeMention(d.Content, p), Historical: historicalRe.MatchString(line), Line: clip(line)}
-			if sha, err := git.LastCommitTouching(c.ctx, c.base, p); err == nil && sha != "" {
+			// The base run needs identities only, and its tree is no repository.
+			if sha, err := c.lastCommit(p); err == nil && sha != "" {
 				f.Evidence = sha[:min(len(sha), 10)]
 				if moved := git.RenamedTo(c.ctx, c.base, sha, p); moved != "" {
 					f.Evidence += " moved to " + moved
 				}
 			}
 			c.add(f)
+		}
+	}
+}
+
+func (c *checkRun) lastCommit(p string) (string, error) {
+	if c.head != "" {
+		return "", nil
+	}
+	return git.LastCommitTouching(c.ctx, c.base, p)
+}
+
+// machinePaths reports cited paths that name one machine's home, temp, or drive.
+func (c *checkRun) machinePaths(live []docs.Document) {
+	for _, d := range live {
+		seen := map[string]bool{}
+		fence := ""
+		for line := range strings.SplitSeq(d.Content, "\n") {
+			if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+				switch {
+				case fence == "":
+					fence = t[:3]
+				case strings.HasPrefix(t, fence):
+					fence = ""
+				}
+				continue
+			}
+			if fence != "" {
+				continue
+			}
+			for _, m := range machineTokenRe.FindAllStringSubmatch(line, -1) {
+				fields := strings.Fields(m[1] + m[2] + m[3])
+				if len(fields) == 0 {
+					continue
+				}
+				p := strings.TrimRight(strings.TrimPrefix(fields[0], "@"), ".,;:)")
+				if seen[p] || !machinePathRe.MatchString(p) || strings.Contains(fields[0], "...") ||
+					strings.Contains(p, "…") || strings.ContainsAny(p, "<{$") {
+					continue
+				}
+				seen[p] = true
+				c.add(CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
+			}
+		}
+	}
+}
+
+// finishedPlans reports a draft plan whose every task is proven. A legacy plan
+// gets no progress reading (proof-tracked-plans.adr).
+func (c *checkRun) finishedPlans(live []docs.Document) {
+	for _, d := range live {
+		if d.Type != templates.TypePlan || d.Status != templates.StatusDraft {
+			continue
+		}
+		if progress, tracked := docs.ParsePlanProgress(d.Content); tracked && progress.Phase == "" {
+			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
 		}
 	}
 }

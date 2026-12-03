@@ -1,0 +1,249 @@
+package advisory
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"archcore-cli/internal/testsupport"
+)
+
+func specDoc(body string) string {
+	return "---\ntitle: A\nstatus: accepted\n---\n\n" + body + "\n"
+}
+
+func checkCorpus(t *testing.T, base string) CorpusCheck {
+	t.Helper()
+	got, err := CheckCorpusFor(context.Background(), base, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func newSubjects(got CorpusCheck) []string {
+	var out []string
+	for _, f := range got.Findings {
+		if f.New {
+			out = append(out, string(f.Kind)+" "+f.Subject+f.Doc)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestCheckCorpus_MachinePath(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc(
+		"The log is in `/Users/example/logs/run.txt`; see [the cache](/home/example/cache).\n"+
+			"Look-alikes: `https://acme.example/Users/example/x`, `~/.acme/config`, `/private/var/…`, `/private/tmp`, `/users/example/x`,\n"+
+			"`/Users/<u>/x`, `/Users/{u}/x`, `/Users/$USER/x`, `/Users/example/.../x`, `/Users/example`.\n\n"+
+			"```sh\ncat `/tmp/fenced/file`\n```\n\n~~~\n@/tmp/fenced/other\n~~~\n\n"+
+			"Also @/var/folders/ab/cd and `C:\\Users\\example`."))
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckMachinePath {
+			got = append(got, f.Subject)
+			if f.Line == "" {
+				t.Errorf("a finding must carry its cited line: %+v", f)
+			}
+		}
+	}
+	slices.Sort(got)
+	want := []string{"/Users/example/logs/run.txt", "/home/example/cache", "/var/folders/ab/cd", `C:\Users\example`}
+	if !slices.Equal(got, want) {
+		t.Errorf("machine paths = %q, want %q", got, want)
+	}
+}
+
+func TestCheckCorpus_FinishedPlan(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(status, tasks string) string {
+		return "---\ntitle: P\nstatus: " + status + "\n---\n\n## Tasks\n\n" + tasks + "\n\n## Acceptance Criteria\n\n- [ ] shipped\n"
+	}
+	done := "1. [x] T1 Do it\n   - proof: go test @ 0123abc"
+	writeArchcoreDoc(t, base, "done.plan.md", plan("draft", done))
+	writeArchcoreDoc(t, base, "accepted.plan.md", plan("accepted", done))
+	writeArchcoreDoc(t, base, "legacy.plan.md", plan("draft", "- [x] did it"))
+	writeArchcoreDoc(t, base, "open.plan.md", plan("draft", done+"\n2. [ ] T2 Do more\n   - proof: —"))
+	writeArchcoreDoc(t, base, "claimed.plan.md", plan("draft", "1. [x] T1 Do it\n   - proof: —"))
+	writeArchcoreDoc(t, base, "fenced.plan.md", plan("draft", "```\n"+done+"\n```"))
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckFinishedPlan {
+			got = append(got, f.Doc)
+		}
+	}
+	if want := []string{".archcore/done.plan.md"}; !slices.Equal(got, want) {
+		t.Errorf("finished plans = %q, want %q", got, want)
+	}
+}
+
+// TestCheckCorpus_NewFindings pins what the branch added: an old finding stays
+// old, a grown count and a deleted cited file are new, and an untracked document
+// counts. The repository index, HEAD, and worktree list stay as they were.
+func TestCheckCorpus_NewFindings(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, ".gitignore", "build/\n")
+	writeAt(t, base, "src/kept.go", "package src\n")
+	writeAt(t, base, "src/doomed.go", "package src\n")
+	writeAt(t, base, "build/out.js", "1\n")
+	writeArchcoreDoc(t, base, "old.spec.md", specDoc("See `src/gone.go`, `build/missing.js`, `src/doomed.go`, and `src/kept.go:1`."))
+	writeArchcoreDoc(t, base, "grow.spec.md", specDoc("See `src/kept.go:1`."))
+	gitCommit(t, base, "seed")
+
+	onMain := checkCorpus(t, base)
+	if got := newSubjects(onMain); len(got) != 0 || onMain.Base.Error != "" || onMain.Base.Commit == "" || len(onMain.Blocking) != 0 {
+		t.Fatalf("clean base branch: new = %q, base = %+v", got, onMain.Base)
+	}
+
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	if err := os.Remove(filepath.Join(base, "src", "doomed.go")); err != nil {
+		t.Fatal(err)
+	}
+	writeArchcoreDoc(t, base, "grow.spec.md", specDoc("See `src/kept.go:1` and `src/kept.go:2`."))
+	gitCommit(t, base, "branch")
+	writeArchcoreDoc(t, base, "untracked.spec.md", specDoc("See `/tmp/acme/log`."))
+	writeAt(t, base, "src/staged.go", "package src\n")
+	testsupport.RunGit(t, base, "add", "src/staged.go")
+	index, err := os.ReadFile(filepath.Join(base, ".git", "index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := checkCorpus(t, base)
+	want := []string{
+		"line_anchor src/kept.go:1.archcore/grow.spec.md",
+		"machine_path /tmp/acme/log.archcore/untracked.spec.md",
+		"unresolved_path src/doomed.go.archcore/old.spec.md",
+	}
+	if subjects := newSubjects(got); !slices.Equal(subjects, want) || got.Base.Error != "" {
+		t.Errorf("new = %q, want %q; base = %+v", subjects, want, got.Base)
+	}
+	if got.Blocking[CheckLineAnchor] != 1 || got.Blocking[CheckMachinePath] != 1 || got.Blocking[CheckUnresolvedPath] != 1 {
+		t.Errorf("blocking = %v", got.Blocking)
+	}
+	after, err := os.ReadFile(filepath.Join(base, ".git", "index"))
+	if err != nil || !bytes.Equal(index, after) {
+		t.Errorf("the repository index changed (err %v)", err)
+	}
+}
+
+// TestCheckCorpus_NewFindingPastTheCap pins that a new finding survives the cap
+// it would miss in check order.
+func TestCheckCorpus_NewFindingPastTheCap(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	var body strings.Builder
+	for i := range MaxFindingsPerKind + 5 {
+		fmt.Fprintf(&body, "See `/tmp/acme/%02d`.\n", i)
+	}
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc(body.String()))
+	gitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "z.idea.md", "---\ntitle: Z\nstatus: draft\n---\n\nSee `/tmp/acme/new`.\n")
+
+	got := checkCorpus(t, base)
+	if len(got.Findings) == 0 || got.Findings[0].Subject != "/tmp/acme/new" || !got.Findings[0].New {
+		t.Fatalf("first finding = %+v, want the new one", got.Findings)
+	}
+	if got.NewTotals[CheckMachinePath] != 1 || got.Omitted[CheckMachinePath] != 6 {
+		t.Errorf("new_totals = %v, omitted = %v", got.NewTotals, got.Omitted)
+	}
+}
+
+// TestCheckCorpus_ClosestBase pins the base choice for a branch off dev while
+// main is ahead of dev by a merge commit, and for a project in a subdirectory.
+func TestCheckCorpus_ClosestBase(t *testing.T) {
+	t.Parallel()
+	root := testsupport.NewGitRepo(t, t.TempDir())
+	base := filepath.Join(root, "sub")
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `src/gone.go`."))
+	writeAt(t, base, "src/a.go", "package src\n")
+	gitCommit(t, root, "seed")
+	testsupport.RunGit(t, root, "checkout", "-b", "dev")
+	writeAt(t, base, "src/b.go", "package src\n")
+	gitCommit(t, root, "dev work")
+	testsupport.RunGit(t, root, "checkout", "main")
+	testsupport.RunGit(t, root, "merge", "--no-ff", "--no-edit", "dev")
+	testsupport.RunGit(t, root, "checkout", "-b", "work", "dev")
+	writeAt(t, base, "src/c.go", "package src\n")
+	gitCommit(t, root, "work")
+
+	got := checkCorpus(t, base)
+	if got.Base.Ref != "refs/heads/dev" || got.Base.Error != "" {
+		t.Errorf("base = %+v, want dev", got.Base)
+	}
+	if subjects := newSubjects(got); len(subjects) != 0 {
+		t.Errorf("new = %q, want none", subjects)
+	}
+}
+
+// TestCheckCorpus_NoBase pins the empty base: every finding is new and the
+// reason is stated.
+func TestCheckCorpus_NoBase(t *testing.T) {
+	t.Parallel()
+	origin := testsupport.NewGitRepo(t, t.TempDir())
+	writeArchcoreDoc(t, origin, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	gitCommit(t, origin, "seed")
+	testsupport.RunGit(t, origin, "checkout", "-b", "work")
+	writeAt(t, origin, "a.txt", "1\n")
+	gitCommit(t, origin, "work")
+	// The remote HEAD names the default branch, not the one under review.
+	testsupport.RunGit(t, origin, "checkout", "main")
+	shallow := filepath.Join(t.TempDir(), "clone")
+	testsupport.RunGit(t, origin, "clone", "--depth", "1", "--no-single-branch", "--branch", "work", "file://"+filepath.ToSlash(origin), shallow)
+
+	lonely := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.RunGit(t, lonely, "checkout", "-b", "trunk")
+	writeArchcoreDoc(t, lonely, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	gitCommit(t, lonely, "seed")
+
+	outside := setupArchcoreDir(t)
+	writeArchcoreDoc(t, outside, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+
+	for name, tc := range map[string]struct{ dir, reason string }{
+		"shallow clone": {shallow, "shallow clone"},
+		"no candidate":  {lonely, "no base candidate"},
+		"outside git":   {outside, "resolving HEAD"},
+	} {
+		got := checkCorpus(t, tc.dir)
+		if !strings.Contains(got.Base.Error, tc.reason) || got.Base.Commit != "" {
+			t.Errorf("%s: base = %+v, want %q", name, got.Base, tc.reason)
+		}
+		if got.Blocking[CheckMachinePath] != 1 {
+			t.Errorf("%s: blocking = %v, want the machine path", name, got.Blocking)
+		}
+	}
+}
+
+// TestCheckCorpus_UnreadableBaseIsEmpty pins that a failed base export hides no
+// finding.
+func TestCheckCorpus_UnreadableBaseIsEmpty(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	writeAt(t, base, "blob.txt", "unique blob\n")
+	gitCommit(t, base, "seed")
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeAt(t, base, "a.txt", "1\n")
+	// The object of blob.txt, removed from the store, fails the export.
+	if err := os.Remove(filepath.Join(base, ".git", "objects", "0e", "95b46f29bcf2d7aaa78cb603f000519bd3fb61")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := checkCorpus(t, base)
+	if got.Base.Error == "" || got.Blocking[CheckMachinePath] != 1 {
+		t.Errorf("base = %+v, blocking = %v, want an empty base", got.Base, got.Blocking)
+	}
+}

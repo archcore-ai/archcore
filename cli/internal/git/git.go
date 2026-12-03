@@ -1,13 +1,14 @@
-// Package git runs the handful of read-only git queries the CLI needs. Every
-// call is bounded: a hook runs inside a one-second budget, and a git invocation
-// that blocks (a credential helper waiting on a tty, a network remote) must
-// never be what spends it.
+// Package git runs the handful of git queries the CLI needs, none of which
+// changes the repository. Every call is bounded: a hook runs inside a
+// one-second budget, and a git invocation that blocks (a credential helper
+// waiting on a tty, a network remote) must never be what spends it.
 package git
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path"
 	"strings"
@@ -270,6 +271,11 @@ const maxBatchOutput = 16 << 20
 var ErrOutputCut = errors.New("git output cut at the size cap")
 
 func runBatch(ctx context.Context, dir string, args ...string) (string, error) {
+	return runBatchEnv(ctx, dir, nil, args...)
+}
+
+// runBatchEnv is runBatch with env added to the process environment.
+func runBatchEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	if _, err := lookPath("git"); err != nil {
 		return "", ErrGitAbsent
 	}
@@ -277,6 +283,9 @@ func runBatch(ctx context.Context, dir string, args ...string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.WaitDelay = waitDelay
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	out := capWriter{limit: maxBatchOutput}
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
@@ -294,7 +303,11 @@ func TrackedFiles(ctx context.Context, dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), nil
+	return splitNames(out), nil
+}
+
+func splitNames(out string) []string {
+	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
 }
 
 // RenamedTo returns the path rel moved to in commit sha, or "" when it did not move.

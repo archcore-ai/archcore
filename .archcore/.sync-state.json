@@ -2632,6 +2632,11 @@
       "source": "document-types/prd-falsification-section.adr.md",
       "target": "plugin/no-frd-type-prd-scope-rule.adr.md",
       "type": "extends"
+    },
+    {
+      "source": "integrations/corpus-check-merge-gate.plan.md",
+      "target": "integrations/corpus-check.spec.md",
+      "type": "implements"
     }
   ]
 }

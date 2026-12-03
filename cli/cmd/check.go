@@ -2,8 +2,12 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 
 	"archcore-cli/internal/advisory"
 
@@ -19,7 +23,12 @@ func newCheckCmd() *cobra.Command {
 			"cited paths that resolve nowhere, line anchors, cited code identifiers and «quoted» interface text " +
 			"that no tracked file holds, drafts that code cites as its contract, citations of missing documents, " +
 			"document pairs that share text, and code blocks that copy a tracked file. A scope is a document or a " +
-			"directory under .archcore/. Each kind holds at most " + strconv.Itoa(advisory.MaxFindingsPerKind) + " findings; omitted counts the rest.",
+			"directory under .archcore/. It also reports machine-specific paths and finished draft plans. " +
+			"Each kind holds at most " + strconv.Itoa(advisory.MaxFindingsPerKind) + " findings; omitted counts the rest.\n\n" +
+			"check is a gate: it compares the working tree with the branch's merge base, marks what the branch added as new, " +
+			"and exits 1 when a new finding blocks: an unresolved path in a claim document, a line anchor, a machine path, " +
+			"or a finished plan. The full report is on stdout either way. IF no base is found, THEN base.error says why " +
+			"and every finding counts as new.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := resolveProjectRoot(projectFlag, os.Getenv("ARCHCORE_PROJECT_ROOT"))
 			if err != nil {
@@ -31,10 +40,31 @@ func newCheckCmd() *cobra.Command {
 			}
 			enc := json.NewEncoder(cmd.OutOrStdout())
 			enc.SetEscapeHTML(false)
-			return enc.Encode(report)
+			if err := enc.Encode(report); err != nil {
+				return err
+			}
+			if len(report.Blocking) == 0 {
+				return nil
+			}
+			cmd.PrintErrln(gateVerdict(report))
+			return ErrAlreadyReported
 		},
 	}
 	cmd.Flags().StringVar(&projectFlag, "project", "",
 		"project root to check (default: current directory; env: ARCHCORE_PROJECT_ROOT)")
 	return cmd
+}
+
+func gateVerdict(report advisory.CorpusCheck) string {
+	total := 0
+	var kinds []string
+	for _, kind := range slices.Sorted(maps.Keys(report.Blocking)) {
+		total += report.Blocking[kind]
+		kinds = append(kinds, fmt.Sprintf("%s %d", kind, report.Blocking[kind]))
+	}
+	verdict := fmt.Sprintf("archcore check: gate failed, %d new blocking finding(s): %s. The full report is on stdout.", total, strings.Join(kinds, ", "))
+	if report.Base.Error != "" {
+		verdict += " Every finding counts as new: " + report.Base.Error + "."
+	}
+	return verdict
 }
