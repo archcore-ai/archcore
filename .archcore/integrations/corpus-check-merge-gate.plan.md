@@ -13,33 +13,43 @@ An orchestrator runs `archcore check`, with no flag, after a stage or before a m
 
 The `findings` list stays the full list of today, because released plugins read it (@plugin/plugins/archcore/skills/_shared/tracks/actualize.md check 4). The exit code changes: exit 1 when the branch added a blocking finding. The owner accepted that change at the plan gate.
 
-Contract: `corpus-check.spec` behaviors 23–33 and failure rules 4–7.
+Contract: `corpus-check.spec` behaviors 23–33 and failure rules 4–8.
 
 ## Tasks
 
 ### Phase 1: Two new kinds
 
-1. [ ] T1 Report machine_path for absolute home, temp, and drive paths outside fenced blocks
+1. [x] T1 Report machine_path for absolute home, temp, and drive paths outside fenced blocks
 
    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go
    - covers: corpus-check#23
    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MachinePath` passes; the test seeds a home path under the user `example` in backticks and as a link target, and look-alikes: a URL, a `~/` path, a fenced path, an elided path, a two-segment temp path, a lowercase `users` route
-   - proof: —
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MachinePath` @ b42ad6c0
 
-2. [ ] T2 Report finished_plan for a draft proof-tracked plan through docs.ParsePlanProgress
+2. [x] T2 Report finished_plan for a draft proof-tracked plan through docs.ParsePlanProgress
 
    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go
    - covers: corpus-check#24-25
    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_FinishedPlan` passes; look-alikes: a legacy `- [x]` plan, one open task, a claimed task without proof, an accepted plan, a checkbox in Acceptance Criteria
-   - proof: —
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_FinishedPlan` @ b42ad6c0
 
 ### Phase 2: Branch base and new findings
 
-Covers: corpus-check#26-31, corpus-check#F4-F7; expand when Phase 1 is proven.
+3. [x] T3 Compare the findings with the closest branch base and mark the new ones before the cap
+
+   - files: @cli/internal/git/base.go @cli/internal/advisory/corpus_delta.go @cli/internal/advisory/corpus_delta_test.go
+   - covers: corpus-check#26-31, corpus-check#F4-F8
+   - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus` passes
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus` @ b42ad6c0
 
 ### Phase 3: Exit on a new blocking finding
 
-Covers: corpus-check#32-33; expand when Phase 2 is proven.
+4. [x] T4 Exit 1 on a new blocking finding and name the count and kinds on stderr
+
+   - files: @cli/cmd/check.go @cli/cmd/check_test.go
+   - covers: corpus-check#32-33
+   - done when: `cd cli && go test ./cmd -run TestCheck_` passes
+   - proof: `cd cli && go test ./cmd -run TestCheck_` @ b42ad6c0
 
 ## Waiting on
 
@@ -61,8 +71,9 @@ Covers: corpus-check#32-33; expand when Phase 2 is proven.
 ## Declared Delta
 
 - adds: `corpus-check.spec` → Surface: exit codes, `new`, `new_totals`, `base`, base candidates and choice, kinds `machine_path` and `finished_plan`, machine path, finding identity, blocking finding.
-- adds: `corpus-check.spec` → behaviors 23–33 and failure rules 4–7.
+- adds: `corpus-check.spec` → behaviors 23–33 and failure rules 4–8.
 - modifies: `corpus-check.spec` → the "never a verdict" invariant: the exit code reflects only new blocking findings.
 - adds: `corpus-check.spec` → invariants on the head side, renamed documents, and the unchanged `findings` list.
 - unchanged: flags, output keys, the cap of 40; the plugin runtime and `bin/check-references`.
-- none: the local `plugin-cli-compatibility.rule` rule 1 omits `check`; the owner decides whether to add it (an accepted rule).
+- modifies: the local `plugin-cli-compatibility.rule` rule 1 → adds `check` (owner decision).
+- adds: the actualize track's check 4 → exit 1 with JSON on stdout is a verdict.
