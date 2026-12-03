@@ -107,6 +107,7 @@ func TestCheckCorpus_NewFindings(t *testing.T) {
 	writeArchcoreDoc(t, base, "old.spec.md", specDoc("See `src/gone.go`, `build/missing.js`, `src/doomed.go`, and `src/kept.go:1`."))
 	writeArchcoreDoc(t, base, "grow.spec.md", specDoc("See `src/kept.go:1`."))
 	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
 
 	onMain := checkCorpus(t, base)
 	if got := newSubjects(onMain); len(got) != 0 || onMain.Base.Error != "" || onMain.Base.Commit == "" || len(onMain.Blocking) != 0 {
@@ -313,11 +314,12 @@ func TestCheckCorpus_IgnoredDocumentOnTheBaseBranch(t *testing.T) {
 	writeAt(t, base, ".gitignore", ".archcore/local.spec.md\n")
 	writeArchcoreDoc(t, base, "a.spec.md", specDoc("Plain."))
 	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
 	writeArchcoreDoc(t, base, "local.spec.md", specDoc("See `/tmp/acme/log`."))
 
 	got := checkCorpus(t, base)
-	if got.Blocking[CheckMachinePath] != 1 {
-		t.Errorf("blocking = %v, want the ignored document's machine path; %s", got.Blocking, state(got))
+	if got.Blocking[CheckMachinePath] != 1 || got.Base.Ref != "refs/remotes/origin/main" {
+		t.Errorf("blocking = %v, want the ignored document's machine path against origin/main; %s", got.Blocking, state(got))
 	}
 }
 
@@ -367,9 +369,9 @@ func TestCheckCorpus_NonBlockingNewFindings(t *testing.T) {
 	}
 }
 
-// TestCheckCorpus_MachinePathFencesAndRoutes pins that a longer fence holds a
-// shorter one, and that a /home/ path the code holds as text is a route.
-func TestCheckCorpus_MachinePathFencesAndRoutes(t *testing.T) {
+// TestCheckCorpus_MachinePathFencesAndHomePaths pins that a longer fence holds a
+// shorter one, and that a /home/ path counts even where code holds it as text.
+func TestCheckCorpus_MachinePathFencesAndHomePaths(t *testing.T) {
 	t.Parallel()
 	base := stalenessRepo(t)
 	writeAt(t, base, "src/routes.ts", "export const feed = \"/home/feed/latest\";\n")
@@ -384,7 +386,7 @@ func TestCheckCorpus_MachinePathFencesAndRoutes(t *testing.T) {
 			got = append(got, f.Subject)
 		}
 	}
-	if want := []string{"/home/example/cache"}; !slices.Equal(got, want) {
+	if want := []string{"/home/feed/latest", "/home/example/cache"}; !slices.Equal(got, want) {
 		t.Errorf("machine paths = %q, want %q", got, want)
 	}
 }
@@ -456,5 +458,58 @@ func TestCheckCorpus_SubmodulePathBrokenOnTheBranch(t *testing.T) {
 	got := checkCorpus(t, base)
 	if want := []string{"unresolved_path vendor/lib/api.go.archcore/a.spec.md"}; !slices.Equal(newSubjects(got), want) || got.Blocking[CheckUnresolvedPath] != 1 {
 		t.Errorf("new = %q, blocking = %v, want %q; %s", newSubjects(got), got.Blocking, want, state(got))
+	}
+}
+
+// TestCheckCorpus_UnpushedCommitOnTheDefaultBranch pins that a branch is no
+// base for itself: a blocking finding committed on main and not pushed is new
+// against origin/main, and without a server copy the base is empty, never main.
+func TestCheckCorpus_UnpushedCommitOnTheDefaultBranch(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "a.spec.md", specDoc("Plain."))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+	if got := checkCorpus(t, base); got.Base.Ref != "refs/remotes/origin/main" || len(newSubjects(got)) != 0 {
+		t.Fatalf("pushed main: new = %q; %s", newSubjects(got), state(got))
+	}
+	writeArchcoreDoc(t, base, "b.spec.md", specDoc("See `/tmp/acme/log`."))
+	gitCommit(t, base, "unpushed")
+
+	got := checkCorpus(t, base)
+	if got.Base.Ref != "refs/remotes/origin/main" || got.Blocking[CheckMachinePath] != 1 {
+		t.Errorf("unpushed commit on main: blocking = %v; %s", got.Blocking, state(got))
+	}
+
+	lonely := stalenessRepo(t)
+	writeArchcoreDoc(t, lonely, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	gitCommit(t, lonely, "seed")
+	got = checkCorpus(t, lonely)
+	if !strings.Contains(got.Base.Error, "no base candidate") || got.Blocking[CheckMachinePath] != 1 {
+		t.Errorf("main without a server copy: blocking = %v; %s", got.Blocking, state(got))
+	}
+}
+
+// TestCheckCorpus_UninitializedSubmodule pins that a cited file in a submodule
+// the clone never checked out is missing on both sides, so it is not new.
+func TestCheckCorpus_UninitializedSubmodule(t *testing.T) {
+	t.Parallel()
+	lib := testsupport.NewGitRepo(t, t.TempDir())
+	writeAt(t, lib, "api.go", "package lib\n")
+	gitCommit(t, lib, "lib")
+	origin := stalenessRepo(t)
+	writeArchcoreDoc(t, origin, "a.spec.md", specDoc("See `vendor/lib/api.go`."))
+	testsupport.RunGit(t, origin, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "file://"+filepath.ToSlash(lib), "vendor/lib")
+	gitCommit(t, origin, "seed")
+
+	clone := filepath.Join(t.TempDir(), "clone")
+	testsupport.RunGit(t, origin, "clone", "-q", "file://"+filepath.ToSlash(origin), clone)
+	testsupport.RunGit(t, clone, "checkout", "-b", "work")
+	writeAt(t, clone, "a.txt", "1\n")
+	gitCommit(t, clone, "unrelated")
+
+	got := checkCorpus(t, clone)
+	if got.Totals[CheckUnresolvedPath] != 1 || len(newSubjects(got)) != 0 || len(got.Blocking) != 0 {
+		t.Errorf("new = %q, blocking = %v, want the old finding only; %s", newSubjects(got), got.Blocking, state(got))
 	}
 }

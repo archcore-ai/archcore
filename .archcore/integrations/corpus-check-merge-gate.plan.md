@@ -21,14 +21,14 @@ Contract: `corpus-check.spec` behaviors 23–33 and failure rules 4–8.
 
 1. [x] T1 Report machine_path for absolute home, temp, and drive paths outside fenced blocks
 
-   - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go
+   - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_delta_test.go
    - covers: corpus-check#23
    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MachinePath` passes; the test seeds a home path under the user `example` in backticks and as a link target, and look-alikes: a URL, a `~/` path, a fenced path, an elided path, a two-segment temp path, a lowercase `users` route
    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MachinePath` @ b42ad6c0
 
 2. [x] T2 Report finished_plan for a draft proof-tracked plan through docs.ParsePlanProgress
 
-   - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go
+   - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_delta_test.go
    - covers: corpus-check#24-25
    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_FinishedPlan` passes; look-alikes: a legacy `- [x]` plan, one open task, a claimed task without proof, an accepted plan, a checkbox in Acceptance Criteria
    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_FinishedPlan` @ b42ad6c0
@@ -66,7 +66,7 @@ Contract: `corpus-check.spec` behaviors 23–33 and failure rules 4–8.
 
 - @cli/internal/docs/plan_progress.go — `ParsePlanProgress` reads the proof-tracked form; `finished_plan` reuses it.
 - `plan-contract` recognition rule 3 — `finished_plan` skips legacy plans to keep that rule.
-- `plugin-cli-compatibility.rule` (global) rule 1 — the invocation and the output keys stay; only the exit code changes, by owner decision.
+- `plugin-cli-compatibility.rule` (local, `.archcore/integrations/`) rule 1 — the invocation and the output keys stay; only the exit code changes, by owner decision.
 
 ## Declared Delta
 

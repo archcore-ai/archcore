@@ -20,10 +20,10 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Output: one JSON object on stdout with `documents`, `totals` per kind, `findings`, `omitted` per kind, `skipped` per kind, `new_totals` per kind, and `base`.
 - `base`: `ref` and `commit` of the chosen merge base, or `error` with the reason no base was found.
 - Finding fields: `kind`, `doc`, `other`, `subject`, `evidence`, `count`, `historical`, `status`, `normative`, `line`, `new`.
-- Base candidates, in this order: the target of `refs/remotes/origin/HEAD`, then `origin/<name>` and the local `<name>` for `main`, `master`, `dev`, `develop`. Missing refs are dropped.
+- Base candidates, in this order: the target of `refs/remotes/origin/HEAD`, then `origin/<name>` and the local `<name>` for `main`, `master`, `dev`, `develop`, except the local branch `HEAD` is on: a branch is no base for itself, so its unpushed commits count as new. Missing refs are dropped.
 - Chosen base: the candidate whose merge base with `HEAD` has the fewest commits up to `HEAD`; a tie goes to the fewest commits up to the candidate, then to candidate order.
 - Kinds: `unresolved_path`, `line_anchor`, `missing_identifier`, `missing_string`, `draft_cited_by_code`, `dangling_code_citation`, `duplicate_text`, `restated_code`, `machine_path`, `finished_plan`.
-- Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`. A fenced block closes only on a bare run of its fence character at least as long as the opening run. A `/home/` path that a scanned file holds as text is a route, not a machine path.
+- Machine path: a backticked, `@`-prefixed, or Markdown link target token outside a fenced block that starts with `/Users/<seg>/`, `/home/<seg>/`, `/var/folders/`, `/private/var/folders/`, `/tmp/`, `/private/tmp/`, or `<drive>:\Users\`, has one more segment, and holds no `…`, `...`, `<`, `{`, or `$`. A fenced block closes only on a bare run of its fence character at least as long as the opening run. A path that code also holds as text is still a machine path; the check makes no exception by shape.
 - Finding identity: `kind`, `doc`, `other`, and `subject`; a `line_anchor` identity omits `subject`. Count-bearing kinds: `line_anchor`, `draft_cited_by_code`, `dangling_code_citation`.
 - Blocking finding: a new finding that is not `historical`, of kind `line_anchor`, `machine_path`, or `finished_plan`, or of kind `unresolved_path` in a claim-type document. The set is fixed.
 - Claim types: `rule`, `cpat`, `adr`, `spec`, `doc`, `guide`, `scenario` — the types whose statements claim present state.
@@ -81,7 +81,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Invariant: a directory of the working tree anchors a cited path in the base run too, so an old claim under an ignored directory is not new.
 - Invariant: a renamed document's findings count as new; the comparison does not follow renames.
 - Invariant: the base export writes only the documents, the scanned files, and the symbolic links; the tracked-file list of the base tree answers whether any other cited path exists.
-- Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree and a path inside a submodule count as existing, so the base reports less and the head's finding stays new.
+- Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree counts as existing, so the base reports less and the head's finding stays new.
+- Invariant: a path inside a submodule exists in the base run only when the working tree holds a checkout of that submodule (`<submodule>/.git` exists); for a submodule the clone never initialized, the base answers "missing", as `os.Stat` does at head.
 - Invariant: within one priority, findings keep the order each check produced them in.
 - Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
 - Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.
@@ -95,14 +96,15 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 3. IF a scanned file cannot be read, THEN the check MUST skip it and keep the other findings.
 4. IF no base candidate has a merge base with `HEAD`, THEN the check MUST compare against an empty base, so every finding is new.
 5. IF the check compares against an empty base, THEN the check MUST write the reason in `base.error`.
-6. IF the repository is shallow and no merge base was found, THEN the check MUST name the shallow clone in `base.error`.
+6. IF the repository is shallow and a base candidate has no merge base with `HEAD`, THEN the check MUST compare against an empty base and name the shallow clone in `base.error`.
 7. IF the project is outside a git repository, THEN the check MUST compare against an empty base.
 8. IF the base tree cannot be read, THEN the check MUST compare against an empty base.
 9. IF the tracked-file list of a project inside a git repository cannot be read, THEN the command MUST exit 1 after the report.
 10. IF the command exits 1 under failure rule 9, THEN the command MUST name each skipped blocking kind and the git error on stderr.
 11. IF a git query on an existing base candidate fails, THEN the check MUST compare against an empty base.
-12. The check MUST NOT drop a base candidate for a reason other than a missing ref or unrelated history.
+12. In a full clone, the check MUST NOT drop a base candidate for a reason other than a missing ref or unrelated history.
+13. IF `HEAD` is on a local candidate branch and no other candidate has a merge base with `HEAD`, THEN the check MUST compare against an empty base.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–12. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike per kind, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go pins a new finding that ranks past the cap without the new-first order, the base choice, and the empty base. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.
+An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–13. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/cmd/check_test.go pins exit 0 on the base branch and exit 1 for a new blocking finding.

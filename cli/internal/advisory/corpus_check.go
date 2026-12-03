@@ -3,6 +3,7 @@ package advisory
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"path"
@@ -176,12 +177,9 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 
 	c.references(live, tracked)
 	c.duplicates(live)
-	machine := machinePaths(live)
+	c.machinePaths(live)
 	c.finishedPlans(live)
 	if trackedErr != nil {
-		for _, f := range machine {
-			c.add(f)
-		}
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
 			c.skip(k, trackedErr.Error())
 		}
@@ -195,15 +193,7 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	for _, b := range blocks {
 		substrings = append(substrings, b.lines...)
 	}
-	for _, f := range machine {
-		substrings = append(substrings, f.Subject)
-	}
 	scan := scanCode(c.base, tracked, ids, substrings)
-	for _, f := range machine {
-		if !homeRoute(f, scan.substrings) {
-			c.add(f)
-		}
-	}
 	c.reportMissing(CheckMissingIdentifier, ids, scan.identifiers)
 	c.reportMissing(CheckMissingString, texts, scan.substrings)
 	c.codeCitations(all, scope, scan.citations, scan.looseCitations)
@@ -391,9 +381,8 @@ func (c *checkRun) lastCommit(p string) (string, error) {
 	return git.LastCommitTouching(c.ctx, c.base, p)
 }
 
-// machinePaths returns the cited paths that name one machine's home, temp, or drive.
-func machinePaths(live []docs.Document) []CheckFinding {
-	var out []CheckFinding
+// machinePaths reports cited paths that name one machine's home, temp, or drive.
+func (c *checkRun) machinePaths(live []docs.Document) {
 	for _, d := range live {
 		seen := map[string]bool{}
 		fence := ""
@@ -423,18 +412,10 @@ func machinePaths(live []docs.Document) []CheckFinding {
 					continue
 				}
 				seen[p] = true
-				out = append(out, CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
+				c.add(CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
 			}
 		}
 	}
-	return out
-}
-
-// homeRoute reports whether a scanned file holds the cited /home/ path as text:
-// an app route such as /home/feed is the same on every machine. Other machine
-// paths take no exception.
-func homeRoute(f CheckFinding, found map[string]bool) bool {
-	return strings.HasPrefix(f.Subject, "/home/") && found[f.Subject]
 }
 
 // finishedPlans reports a draft plan whose every task is proven. A legacy plan
@@ -769,7 +750,8 @@ const maxLinkHops = 40
 type treeLookup struct {
 	entries map[string]bool
 	links   map[string]string
-	// opaque holds the submodules: the base tree has no file below one.
+	// opaque holds the submodules the working tree has checked out: the base
+	// tree has no file below one, and os.Stat sees the checkout.
 	opaque map[string]bool
 	fold   func(string) string
 }
@@ -788,7 +770,12 @@ func newTreeLookup(files []string, links map[string]string, gitlinks []string, h
 		t.links[t.fold(name)] = target
 	}
 	for _, name := range gitlinks {
-		t.opaque[t.fold(name)] = true
+		// An uninitialized submodule is an empty directory at head; the base
+		// answers "missing" for it, as os.Stat does. An unreadable answer counts
+		// as a checkout: the base then reports less.
+		if _, err := os.Lstat(filepath.Join(head, filepath.FromSlash(name), ".git")); !errors.Is(err, os.ErrNotExist) {
+			t.opaque[t.fold(name)] = true
+		}
 	}
 	return t
 }

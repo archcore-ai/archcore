@@ -63,6 +63,16 @@ func GitDetachHead(tb testing.TB, dir string) {
 	RunGit(tb, dir, "checkout", "--detach", "HEAD")
 }
 
+// GitPublish makes dir its own origin and fetches it, so each local branch has
+// a server copy under refs/remotes/origin at its current commit.
+func GitPublish(tb testing.TB, dir string) {
+	tb.Helper()
+	if err := exec.Command("git", "-C", dir, "remote", "get-url", "origin").Run(); err != nil {
+		RunGit(tb, dir, "remote", "add", "origin", dir)
+	}
+	RunGit(tb, dir, "fetch", "-q", "origin")
+}
+
 // RunGit runs one git command against dir and fails the test on a non-zero exit.
 // The environment is built per command rather than with t.Setenv, so callers
 // stay safe under t.Parallel().

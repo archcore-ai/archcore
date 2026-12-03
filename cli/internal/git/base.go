@@ -32,6 +32,16 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 	if err != nil {
 		return Base{}, fmt.Errorf("resolving HEAD: %w", err)
 	}
+	shallow, err := query(ctx, dir, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return Base{}, err
+	}
+	// The branch HEAD is on is no base for itself: its unpushed commits would
+	// count as old. Detached HEAD (exit 1) names no branch.
+	current, err := query(ctx, dir, "symbolic-ref", "-q", "HEAD")
+	if err != nil && exitCode(err) != 1 {
+		return Base{}, err
+	}
 	var refs []string
 	// A repository without origin/HEAD is ordinary (exit 1); the named branches remain.
 	switch target, err := query(ctx, dir, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"); {
@@ -41,7 +51,10 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 		return Base{}, err
 	}
 	for _, name := range []string{"main", "master", "dev", "develop"} {
-		refs = append(refs, "refs/remotes/origin/"+name, "refs/heads/"+name)
+		refs = append(refs, "refs/remotes/origin/"+name)
+		if local := "refs/heads/" + name; local != current {
+			refs = append(refs, local)
+		}
 	}
 	best := Base{Head: head}
 	var bestAhead, bestBehind int
@@ -56,10 +69,14 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 			return Base{}, err
 		}
 		mergeBase, err := query(ctx, dir, "merge-base", ref, head)
-		if err != nil {
-			if exitCode(err) == 1 {
-				continue
-			}
+		switch {
+		// In a shallow clone, exit 1 may only mean the merge base lies past the
+		// fetched depth; a farther candidate would then be chosen.
+		case err != nil && exitCode(err) == 1 && shallow == "true":
+			return Base{}, fmt.Errorf("%w: the repository is a shallow clone and %s has no merge base in its history, fetch its full history", ErrNoBase, ref)
+		case err != nil && exitCode(err) == 1:
+			continue
+		case err != nil:
 			return Base{}, err
 		}
 		ahead, err := countCommits(ctx, dir, mergeBase+".."+head)
@@ -77,7 +94,7 @@ func BranchBase(ctx context.Context, dir string) (Base, error) {
 	if best.Commit != "" {
 		return best, nil
 	}
-	if shallow, err := query(ctx, dir, "rev-parse", "--is-shallow-repository"); err == nil && shallow == "true" {
+	if shallow == "true" {
 		return Base{}, fmt.Errorf("%w: the repository is a shallow clone, fetch its full history", ErrNoBase)
 	}
 	return Base{}, ErrNoBase

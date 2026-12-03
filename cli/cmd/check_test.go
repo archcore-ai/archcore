@@ -17,6 +17,7 @@ func TestCheck_GatesOnNewBlockingFindings(t *testing.T) {
 	doc := "---\ntitle: A\nstatus: accepted\n---\n\nSee `/tmp/acme/old`.\n"
 	testsupport.WriteFile(t, base, ".archcore/a.spec.md", doc)
 	testsupport.GitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
 
 	check := func() (map[string]json.RawMessage, string, error) {
 		t.Helper()

@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -128,5 +129,60 @@ func TestBranchBase_RefusesWhenACandidateFails(t *testing.T) {
 	wrapGit(t, `*" merge-base refs/heads/dev "*) echo "fatal: injected" >&2; exit 128 ;;`)
 	if base, err := BranchBase(context.Background(), dir); err == nil {
 		t.Errorf("base = %+v, want a refusal", base)
+	}
+}
+
+// TestBranchBase_ShallowRefusesAMissingMergeBase pins that in a shallow clone a
+// candidate with no merge base in the fetched history refuses the base instead
+// of yielding to a farther candidate.
+func TestBranchBase_ShallowRefusesAMissingMergeBase(t *testing.T) {
+	t.Parallel()
+	dir := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, dir, "a.go", "package a\n")
+	testsupport.GitCommit(t, dir, "A")
+	testsupport.RunGit(t, dir, "checkout", "-b", "dev")
+	testsupport.WriteFile(t, dir, "x.go", "package a\n")
+	testsupport.GitCommit(t, dir, "X")
+	testsupport.RunGit(t, dir, "checkout", "-b", "work")
+	testsupport.WriteFile(t, dir, "w.go", "package a\n")
+	testsupport.GitCommit(t, dir, "W")
+	testsupport.RunGit(t, dir, "checkout", "dev")
+	testsupport.WriteFile(t, dir, "y.go", "package a\n")
+	testsupport.GitCommit(t, dir, "Y")
+	testsupport.RunGit(t, dir, "checkout", "main")
+	testsupport.WriteFile(t, dir, "b.go", "package a\n")
+	testsupport.GitCommit(t, dir, "B")
+	testsupport.RunGit(t, dir, "checkout", "work")
+
+	if base, err := BranchBase(context.Background(), dir); err != nil || base.Ref != "refs/heads/dev" {
+		t.Fatalf("full history: base = %+v, err = %v; want dev", base, err)
+	}
+	// Cut the history below dev's tip, as a shallow fetch of dev would.
+	tip, err := exec.Command("git", "-C", dir, "rev-parse", "dev").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "shallow"), tip, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	base, err := BranchBase(context.Background(), dir)
+	if !errors.Is(err, ErrNoBase) || !strings.Contains(err.Error(), "shallow") {
+		t.Errorf("shallow: base = %+v, err = %v; want a shallow-clone refusal", base, err)
+	}
+}
+
+// TestBranchBase_SkipsTheBranchHEADIsOn pins that the local branch HEAD is on
+// is no candidate, and that a detached HEAD keeps every candidate.
+func TestBranchBase_SkipsTheBranchHEADIsOn(t *testing.T) {
+	t.Parallel()
+	dir := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, dir, "a.go", "package a\n")
+	testsupport.GitCommit(t, dir, "seed")
+	if _, err := BranchBase(context.Background(), dir); !errors.Is(err, ErrNoBase) {
+		t.Errorf("on main with no other candidate: err = %v, want ErrNoBase", err)
+	}
+	testsupport.GitDetachHead(t, dir)
+	if base, err := BranchBase(context.Background(), dir); err != nil || base.Ref != "refs/heads/main" {
+		t.Errorf("detached: base = %+v, err = %v; want main", base, err)
 	}
 }
