@@ -156,25 +156,27 @@ func TestSearchDocuments_CandidatesAreByteIdentical(t *testing.T) {
 
 func TestSearchDocuments_CandidatesNeverCostARow(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		titleBytes, limit, wantRows int
-		wantTruncated               bool
-	}{
-		// wantRows is the row count of the same call with no candidates at all
-		{titleBytes: 670, limit: 20, wantRows: 11, wantTruncated: true},
-		{titleBytes: 200, limit: 20, wantRows: 19, wantTruncated: true},
-		{titleBytes: 670, limit: 3, wantRows: 3},
+	for _, tc := range []struct{ titleBytes, limit int }{
+		{titleBytes: 670, limit: 20},
+		{titleBytes: 200, limit: 20},
+		{titleBytes: 670, limit: 3},
 	} {
 		t.Run(fmt.Sprintf("title %d limit %d", tc.titleBytes, tc.limit), func(t *testing.T) {
 			t.Parallel()
+			// the oracle holds only the page's worth of documents, so it has no candidates;
+			// computing it here keeps the row count free of byte-tuned constants
+			want := searchCandidates(t, longTitleFixture(t, tc.limit, tc.titleBytes), map[string]any{"content": "needle", "mode": "full", "limit": tc.limit})
+			if want.Candidates != nil || want.CandidatesMore != 0 {
+				t.Fatalf("the oracle carries candidates: %v + %d", want.Candidates, want.CandidatesMore)
+			}
 			base := longTitleFixture(t, 60, tc.titleBytes)
 			text := searchText(t, callSearch(t, base, map[string]any{"content": "needle", "mode": "full", "limit": tc.limit}))
 			var env candidatesEnvelope
 			if err := json.Unmarshal([]byte(text), &env); err != nil {
 				t.Fatal(err)
 			}
-			if len(env.Results) != tc.wantRows || env.Truncated != tc.wantTruncated {
-				t.Errorf("results %d truncated %v, want %d %v", len(env.Results), env.Truncated, tc.wantRows, tc.wantTruncated)
+			if len(env.Results) != len(want.Results) || env.Truncated != want.Truncated {
+				t.Errorf("results %d truncated %v, want %d %v as without candidates", len(env.Results), env.Truncated, len(want.Results), want.Truncated)
 			}
 			if got := len(env.Candidates) + env.CandidatesMore; got != 60-tc.limit {
 				t.Errorf("candidates + more = %d, want %d", got, 60-tc.limit)

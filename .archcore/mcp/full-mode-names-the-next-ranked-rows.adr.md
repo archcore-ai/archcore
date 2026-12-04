@@ -30,5 +30,5 @@ The contract is `search-documents.spec` §14. The code is @cli/internal/mcp/tool
 
 - Bench evidence: turns −0.50 (95% CI −0.77 to −0.25); cost −$0.0036 (95% CI −0.0085 to +0.0014), not significant.
 - An agent wrote the paraphrase set. [assumption: the set represents real questions]
-- The `search_documents` description has 4 of 2,048 units of headroom left.
+- The `search_documents` description has 4 of 2,048 units of headroom left. To make room for the candidates sentence, the description drops "path_ref matches @-notation and qualified bare paths. source scopes to \"local\", \"global\", or a declared source id." The `path_ref` and `source` parameter descriptions still carry both facts.
 - Candidates may take body bytes above the 1,024-byte floor. A candidate never removes a row and never cuts a body below its floor.

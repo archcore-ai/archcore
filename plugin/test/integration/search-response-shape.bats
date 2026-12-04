@@ -119,8 +119,11 @@ seed_global_source() {
 }
 
 @test "full mode names the ranked rows after its page before results" {
-  # [assumption] candidates ship in the first release after 0.15.12
-  require_cli 0.15.13
+  # CI stamps the source build 0.15.0-dev, which carries candidates; a release
+  # carries them from 0.15.13 [assumption: the first release after 0.15.12]
+  if ! "${ARCHCORE_BIN:-archcore}" --version 2>/dev/null | grep -q -- '-dev'; then
+    require_cli 0.15.13
+  fi
   mcp_tool search_documents '{"content":"postgres","mode":"full","limit":1}'
   mcp_assert 'keys_unsorted as $k | ($k | index("candidates")) < ($k | index("results"))'
   mcp_assert '(.results | length) == 1 and (.candidates | length) == 1'
