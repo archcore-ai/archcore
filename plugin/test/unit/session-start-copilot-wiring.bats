@@ -284,7 +284,7 @@ stamp_name_for() {
 }
 
 @test "wiring advisory: independent of the other advisory stamps, both directions" {
-  mock_archcore_with_update v9.9.9 v0.5.7
+  mock_archcore_with_update v9.9.9 v0.15.0
   local d
   d="$(make_unwired_project stamps)"
   cd "$d"
@@ -447,4 +447,16 @@ stamp_name_for() {
     *"$ADVISORY_MARKER"*) ;;
     *) fail "the advisory is not inside the document: '$ctx'" ;;
   esac
+}
+
+@test "copilot: pre-move CLI reinstall notice stays inside one document" {
+  command -v jq >/dev/null 2>&1 || skip "jq not installed"
+  mock_archcore_with_update v9.9.9 v0.8.7
+  cd "$(make_unwired_project pre-move)"
+
+  run_copilot_session_start
+  assert_success
+  printf '%s' "$output" | jq -s -e 'length == 1' > /dev/null \
+    || fail "copilot output is not one JSON document: '$output'"
+  assert_output --partial "predates the move"
 }

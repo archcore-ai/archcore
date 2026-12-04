@@ -146,7 +146,10 @@ describe("CLI gate", () => {
 
   test("spawns no launcher when the CLI is older than 0.10.0", async () => {
     behave("cli-gte", "echo no; exit 0\n")
-    const h = await hooks()
+    let h!: Awaited<ReturnType<typeof hooks>>
+    const lines = await stderrOf(async () => void (h = await hooks()))
+    expect(lines.join("")).toContain("https://archcore.ai/install.sh")
+    expect(lines.join("")).toContain("https://archcore.ai/install.ps1")
     await h["tool.execute.before"]({ tool: "write", sessionID: "s", callID: "c" }, { args: {} })
     await h["tool.execute.after"]({ tool: "archcore_update_document", sessionID: "s", callID: "c" }, { content: [] })
     await h["experimental.chat.system.transform"]({ sessionID: "s" }, { system: [] })
@@ -524,7 +527,9 @@ describe("OpenCode 2.x setup", () => {
 
   test("spawns no launcher when the CLI is older than the gate", async () => {
     behave("cli-gte", "echo no; exit 0\n")
-    const { hooks } = await setupV2()
+    let hooks!: Awaited<ReturnType<typeof setupV2>>["hooks"]
+    const lines = await stderrOf(async () => void ({ hooks } = await setupV2()))
+    expect(lines.join("")).toContain("https://archcore.ai/install.sh")
     await hooks["execute.before"]({ tool: "write", sessionID: "s", id: "c", input: {} })
     await hooks.context({ sessionID: "s", system: [] })
     expect(count("pre-tool-use") + count("session-start")).toBe(0)

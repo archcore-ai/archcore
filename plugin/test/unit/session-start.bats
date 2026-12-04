@@ -584,7 +584,7 @@ run_session_start_in_project() {
 }
 
 @test "update advisory: emitted when update --check reports a newer version" {
-  mock_archcore_with_update v9.9.9 v0.5.7
+  mock_archcore_with_update v9.9.9 v0.15.0
   export CLAUDE_PLUGIN_DATA="$BATS_TEST_TMPDIR/data"
 
   run_session_start_in_project
@@ -598,7 +598,7 @@ run_session_start_in_project() {
 @test "update advisory: names the available and installed versions" {
   # Pins the `${_ac_update#update available: }` prefix-stripping — a format
   # regression would echo the raw CLI line instead of the bare version.
-  mock_archcore_with_update v9.9.9 v0.5.7
+  mock_archcore_with_update v9.9.9 v0.15.0
   export CLAUDE_PLUGIN_DATA="$BATS_TEST_TMPDIR/data"
 
   run_session_start_in_project
@@ -607,7 +607,7 @@ run_session_start_in_project() {
     || fail "expected stripped latest version 'v9.9.9' after '(', got: '$output'"
   [[ "$output" != *"update available: v9.9.9"* ]] \
     || fail "raw CLI prefix must be stripped from the advisory, got: '$output'"
-  [[ "$output" == *"installed: v0.5.7"* ]] \
+  [[ "$output" == *"installed: v0.15.0"* ]] \
     || fail "expected installed version in advisory, got: '$output'"
 }
 
@@ -720,4 +720,44 @@ run_session_start_in_project() {
   [[ "$output" == *"CLI update available"* ]] || fail "advisory expected, got: '$output'"
   [ -f "$XDG_DATA_HOME/archcore-plugin/last-update-advisory" ] \
     || fail "stamp must land in \$XDG_DATA_HOME/archcore-plugin/, found: $(find "$XDG_DATA_HOME" -type f 2>/dev/null)"
+}
+
+# --- pre-move CLI (below 0.10.2): the installer replaces the update advisory --
+
+@test "pre-move CLI: names the installer, skips update --check" {
+  export MOCK_ARCHCORE_LOG="$BATS_TEST_TMPDIR/archcore.log"
+  mock_archcore_with_update v9.9.9 v0.8.7
+  export CLAUDE_PLUGIN_DATA="$BATS_TEST_TMPDIR/data"
+
+  run_session_start_in_project
+  assert_success
+  assert_output --partial "installed archcore CLI (v0.8.7) predates the move"
+  assert_output --partial "curl -fsSL https://archcore.ai/install.sh | bash"
+  assert_output --partial "irm https://archcore.ai/install.ps1 | iex"
+  refute_output --partial "CLI update available"
+  ! grep -q "^update" "$MOCK_ARCHCORE_LOG" \
+    || fail "update was invoked: $(cat "$MOCK_ARCHCORE_LOG")"
+
+  run sh -c "printf '%s' '{}' | '${PLUGIN_ROOT}/bin/session-start'"
+  assert_success
+  refute_output --partial "predates the move"
+}
+
+@test "pre-move CLI: v0.10.1 gets the reinstall notice" {
+  mock_archcore_with_update v9.9.9 v0.10.1
+  export CLAUDE_PLUGIN_DATA="$BATS_TEST_TMPDIR/data"
+
+  run_session_start_in_project
+  assert_success
+  assert_output --partial "predates the move"
+}
+
+@test "pre-move CLI boundary: v0.10.2 keeps the update advisory" {
+  mock_archcore_with_update v9.9.9 v0.10.2
+  export CLAUDE_PLUGIN_DATA="$BATS_TEST_TMPDIR/data"
+
+  run_session_start_in_project
+  assert_success
+  assert_output --partial "CLI update available (v9.9.9 — installed: v0.10.2). Run: archcore update"
+  refute_output --partial "predates the move"
 }

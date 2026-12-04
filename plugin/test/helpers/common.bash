@@ -87,13 +87,13 @@ MOCK
 }
 
 # Mock archcore whose `update --check` reports a pending update ($1, default
-# v9.9.9) and whose --version prints $2 (default v0.5.7); everything else
+# v9.9.9) and whose --version prints $2 (default v0.15.0); everything else
 # (hooks, doctor, ...) answers quietly with exit 0. A bare `update` (a REAL
 # self-update — forbidden from hooks) exits 1 so any regression that drops
 # `--check` surfaces in both the log and the advisory output.
 mock_archcore_with_update() {
   local latest="${1:-v9.9.9}"
-  local installed="${2:-v0.5.7}"
+  local installed="${2:-v0.15.0}"
   cat > "$MOCK_BIN/archcore" <<MOCK
 #!/bin/sh
 [ -n "\$MOCK_ARCHCORE_LOG" ] && printf '%s\n' "\$*" >> "\$MOCK_ARCHCORE_LOG"

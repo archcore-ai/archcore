@@ -69,7 +69,7 @@ case "$1" in
   hooks)  cat > /dev/null; printf '%s\n' "$MOCK_HOOKS_OUTPUT"; exit 0 ;;
   update) [ "$2" = "--check" ] && [ -n "$MOCK_UPDATE_AVAILABLE" ] \
             && echo "update available: $MOCK_UPDATE_AVAILABLE"; exit 0 ;;
-  --version) echo "v0.7.2"; exit 0 ;;
+  --version) echo "${MOCK_CLI_VERSION:-v0.14.0}"; exit 0 ;;
   *) exit 0 ;;
 esac
 MOCK
@@ -229,4 +229,17 @@ _run_codex_session_start() {
   assert_codex_single_document "$output"
   printf '%s' "$output" | jq -e '.hookSpecificOutput.additionalContext | contains("CLI not found on PATH")' > /dev/null \
     || fail "expected the install advisory inside additionalContext, got: '$output'"
+}
+
+@test "codex: pre-move CLI reinstall notice stays inside one document" {
+  _mock_hooks_and_update
+  export MOCK_HOOKS_OUTPUT="$CLI_DOC"
+  export MOCK_CLI_VERSION="v0.8.7"
+  cd "$(_seeded_project)"
+
+  _run_codex_session_start
+  assert_success
+  assert_codex_single_document "$output"
+  printf '%s' "$output" | jq -e '.hookSpecificOutput.additionalContext | contains("predates the move") and contains("install.ps1")' > /dev/null \
+    || fail "reinstall notice is not inside additionalContext: '$output'"
 }

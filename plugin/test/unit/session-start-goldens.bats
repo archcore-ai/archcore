@@ -77,7 +77,7 @@ expected_update_advisory() {
   cat <<'EOF'
 
 
-[Archcore] CLI update available (v9.9.9 — installed: v0.5.7). Run: archcore update
+[Archcore] CLI update available (v9.9.9 — installed: v0.15.0). Run: archcore update
 EOF
 }
 
@@ -199,7 +199,7 @@ seed_substantial_doc() {
 # --- update-advisory arm (host-agnostic echo; claude-code representative) -------
 
 @test "golden: update advisory line is byte-stable" {
-  mock_archcore_with_update v9.9.9 v0.5.7
+  mock_archcore_with_update v9.9.9 v0.15.0
   local d="$BATS_TEST_TMPDIR/update-golden"
   mkdir -p "$d"
   cd "$d"

@@ -53,7 +53,7 @@ A retired word at the head of a request is plain topic text: the command reads i
 
 ### Another project
 
-A path in the request selects its own project: the nearest directory above the path that holds `.archcore/`. The commands pass that root as the `project` argument of the Archcore tools; the contract is `skills/_shared/target-project.md`. A command never creates `.archcore/` before the user answers which project to use. The `project` argument needs archcore CLI 0.15.0 or later; with an older CLI a command stops before it writes and names `archcore update`.
+A path in the request selects its own project: the nearest directory above the path that holds `.archcore/`. The commands pass that root as the `project` argument of the Archcore tools; the contract is `skills/_shared/target-project.md`. A command never creates `.archcore/` before the user answers which project to use. The `project` argument needs archcore CLI 0.15.0 or later; with an older CLI a command stops before it writes and names `archcore update`; a CLI older than v0.10.2 cannot self-update and needs a reinstall: `curl -fsSL https://archcore.ai/install.sh | bash` (Windows: `irm https://archcore.ai/install.ps1 | iex`).
 
 ## Hosts
 

@@ -345,7 +345,10 @@ if [ ! -d ".archcore" ]; then
     exit 0
   fi
   if [ "$("$SCRIPT_DIR/cli-gte" 0.15.0)" != "yes" ]; then
-    _archcore_emit_info "[Archcore] no .archcore/ directory in this folder. Before any Archcore operation, ask the user which project to use. Do NOT write to .archcore/ directly — hooks will block it. Reaching another project with the project argument needs archcore CLI 0.15.0 or newer; run: archcore update"
+    _ac_fix="run: archcore update"
+    # A CLI below 0.10.2 asks the pre-move repository, so it cannot self-update.
+    [ "$("$SCRIPT_DIR/cli-gte" 0.10.2)" = "no" ] && _ac_fix="this CLI cannot self-update; reinstall: curl -fsSL https://archcore.ai/install.sh | bash (Windows PowerShell: irm https://archcore.ai/install.ps1 | iex)"
+    _archcore_emit_info "[Archcore] no .archcore/ directory in this folder. Before any Archcore operation, ask the user which project to use. Do NOT write to .archcore/ directly — hooks will block it. Reaching another project with the project argument needs archcore CLI 0.15.0 or newer; ${_ac_fix}"
     exit 0
   fi
 fi
@@ -467,11 +470,21 @@ fi
 # additionally rate-limited by its own 24h stamp so a pending update nudges
 # once a day, not every session. Plain text after the JSON slot, same pattern
 # as the staleness/empty-state lines above.
+# A CLI below 0.10.2 asks the repository the project moved from: its
+# `update --check` stays silent or fails, so the installer is named instead.
 if _archcore_due last-update-advisory; then
-  _ac_update=$(archcore update --check 2>/dev/null) || _ac_update=""
-  if [ -n "$_ac_update" ]; then
-    _archcore_note "[Archcore] CLI update available (${_ac_update#update available: } — installed: $(archcore --version 2>/dev/null || echo '?')). Run: archcore update"
+  if [ "$("$SCRIPT_DIR/cli-gte" 0.10.2)" = "no" ]; then
+    _archcore_note "[Archcore] The installed archcore CLI ($(archcore --version 2>/dev/null || echo '?')) predates the move to github.com/archcore-ai/archcore, so \`archcore update\` cannot find newer releases. Reinstall once:
+  macOS/Linux/WSL: curl -fsSL https://archcore.ai/install.sh | bash
+  Windows (PowerShell): irm https://archcore.ai/install.ps1 | iex
+  Then verify: archcore --version"
     _archcore_stamp_now last-update-advisory
+  else
+    _ac_update=$(archcore update --check 2>/dev/null) || _ac_update=""
+    if [ -n "$_ac_update" ]; then
+      _archcore_note "[Archcore] CLI update available (${_ac_update#update available: } — installed: $(archcore --version 2>/dev/null || echo '?')). Run: archcore update"
+      _archcore_stamp_now last-update-advisory
+    fi
   fi
 fi
 
