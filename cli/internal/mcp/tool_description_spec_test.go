@@ -95,6 +95,7 @@ func TestSearchDocumentsDescription_CarriesTheReadingRules(t *testing.T) {
 		"never write back a shortened body",
 		"the local one is authoritative",
 		"hits and index at its start",
+		"candidates",
 	} {
 		if !strings.Contains(visible, phrase) {
 			t.Errorf("the host-visible search_documents description lacks %q: a rule past the cap never reaches the model", phrase)

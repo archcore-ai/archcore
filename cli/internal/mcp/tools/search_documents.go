@@ -66,6 +66,9 @@ const (
 	// enough to name the closest documents without turning an empty answer into
 	// a result page (search-documents.spec §13.4).
 	searchNearMissCap = 3
+	// searchCandidateCap bounds the ranked rows full mode names after its page
+	// (full-mode-names-the-next-ranked-rows.adr, search-documents.spec §14.1).
+	searchCandidateCap = 20
 )
 
 // searchMode is the output-detail vocabulary of the mode parameter (§G typed
@@ -92,22 +95,45 @@ const (
 // hit (bounded-and-deterministic-output.rule).
 const contentFreqCap = 20
 
-const searchDocumentsDescription = `Search .archcore/ documents of the local project and every mounted global source. Prefer it to list_documents + get_document.
+const searchDocumentsDescriptionTemplate = `Search .archcore/ documents of the local project and every mounted global source. Prefer it to list_documents + get_document.
 
 Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents that name the file or its directories, then the accepted rules that name no path. for_path combines with types, status, and source only.
 
-Otherwise give at least one filter (path_ref, content, types, status); filters combine as AND. content matches every word by default, in any order; match="exact" takes one literal substring, match="any" at least one word. path_ref matches @-notation and qualified bare paths. source scopes to "local", "global", or a declared source id.
+Otherwise give at least one filter (path_ref, content, types, status); filters combine as AND. content matches every word by default, in any order; match="exact" takes one literal substring, match="any" at least one word.
 
 Returns JSON, summary first:
 - coverage: documents scanned per source. Empty results under match="all" mean no document passing the filters holds every word; near_misses then lists up to 3 that hold at least half, and missing names the words each lacks. Open those documents before you broaden the words or conclude absence.
 - hits: matches per source before the cut; truncated: true when the byte budget cut rows.
-- index: path, title, source_id of every admitted row.
+- index: path, title, source_id of every admitted row; under mode="full", candidates names the next %d, candidates_more the rest. Open one with get_document, not a new search.
 - results: at most 5 matches and 5 relations per direction per row; matches_total and the relation totals count the rest. Under for_path a row's reason says why it applies to the file; omitted counts the matched and general rows the caps cut, and more_matched and more_general name the calls that return them.
 Read source_kind and source_root per row; the top-level source names the call's project. A global row is part of the answer; on a conflict the local one is authoritative.
 
 mode="full" adds each body inline, default limit 3; a long body arrives shortened with body_truncated: true and body_bytes. Call get_document for the rest and before update_document — never write back a shortened body.
 
 IF the host shows only part of this result, THEN hits and index at its start still name every source that matched. Read those documents before you answer.`
+
+var searchDocumentsDescription = fmt.Sprintf(searchDocumentsDescriptionTemplate, searchCandidateCap)
+
+// fullModeCandidates returns up to searchCandidateCap ranked rows that are not on
+// the page, in rank order, and how many ranked rows remain after them.
+func fullModeCandidates(ranked, page []searchResult) ([]searchIndexEntry, int) {
+	onPage := make(map[string]bool, len(page))
+	for _, r := range page {
+		onPage[r.SourceID+"\x00"+r.Path] = true
+	}
+	var out []searchIndexEntry
+	more := 0
+	for _, r := range ranked {
+		switch {
+		case onPage[r.SourceID+"\x00"+r.Path]:
+		case len(out) == searchCandidateCap:
+			more++
+		default:
+			out = append(out, searchIndexEntry{Path: r.Path, Title: r.Title, SourceID: r.SourceID})
+		}
+	}
+	return out, more
+}
 
 // matchKind is the match-evidence vocabulary carried on the wire in
 // searchMatch.Kind (§G typed enum; a typed string alias marshals identically,
@@ -147,6 +173,10 @@ type searchDocumentsResult struct {
 	// entries in Index than the limit admitted, or fewer near misses than the cap kept.
 	Truncated bool               `json:"truncated"`
 	Index     []searchIndexEntry `json:"index"`
+	// Candidates is the §7 ranking continued past a full-mode page (search-documents.spec §14).
+	Candidates []searchIndexEntry `json:"candidates,omitempty"`
+	// CandidatesMore counts the ranked rows past Candidates (caps-decompose-over-truncate.rule, clause 6).
+	CandidatesMore int `json:"candidates_more,omitempty"`
 	// NearMisses is present only while search-documents.spec §13.1 holds, and []
 	// there when nothing qualifies, so its absence identifies an older CLI.
 	NearMisses []searchNearMiss `json:"near_misses,omitzero"`
@@ -274,6 +304,7 @@ func NewSearchDocumentsTool() mcp.Tool {
 		),
 		mcp.WithTitleAnnotation("Search Documents"),
 		mcp.WithReadOnlyHintAnnotation(true),
+		alwaysLoad(),
 	)
 }
 
@@ -545,6 +576,14 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 			return nil, err
 		}
 		response := searchDocumentsResult{Coverage: coverage, Hits: hits, Index: index, Results: []searchResult{}}
+		if mode == searchModeFull && len(results) > 0 {
+			var candidatesCut int
+			response.Candidates, response.CandidatesMore = fullModeCandidates(ranked, results)
+			if response.Candidates, candidatesCut, err = capCandidates(response.Candidates); err != nil {
+				return nil, err
+			}
+			response.CandidatesMore += candidatesCut
+		}
 		if nearMissesPossible && len(results) == 0 {
 			response.NearMisses = rankNearMisses(nearMissCandidates)
 		}
@@ -560,6 +599,12 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 			nearMissCut = true
 			if head, err = json.Marshal(response); err != nil {
 				return nil, fmt.Errorf("marshaling result head: %w", err)
+			}
+		}
+		// Candidates leave before any row does (search-documents.spec §14.4).
+		if len(response.Candidates) > 0 {
+			if head, err = fitCandidates(&response, ranked, len(results), projectFieldBytes(ctx, baseDir), sortMode); err != nil {
+				return nil, err
 			}
 		}
 		response.Results, response.Truncated, err = fitSearchPage(ranked, len(results), len(head)+projectFieldBytes(ctx, baseDir), sortMode)

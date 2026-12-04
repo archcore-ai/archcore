@@ -89,23 +89,26 @@ func TestSearchDocuments_EnvelopeKeyOrder(t *testing.T) {
 	t.Parallel()
 	base := envelopeFixture(t)
 	want := []string{"coverage", "hits", "truncated", "index", "results"}
+	// full mode names the rows after its page right after index, still ahead of any row
+	wantFull := []string{"coverage", "hits", "truncated", "index", "candidates", "results"}
 
 	tests := []struct {
 		name string
 		args map[string]any
+		want []string
 	}{
-		{"verified absence", map[string]any{"content": "zephyrite"}},
-		{"metadata only", map[string]any{"types": []string{"rule"}}},
-		{"snippets", map[string]any{"content": "needle"}},
-		{"full", map[string]any{"content": "needle", "mode": "full"}},
-		{"path_ref in one source", map[string]any{"path_ref": "src/payments/", "source": "local"}},
+		{"verified absence", map[string]any{"content": "zephyrite"}, want},
+		{"metadata only", map[string]any{"types": []string{"rule"}}, want},
+		{"snippets", map[string]any{"content": "needle"}, want},
+		{"full", map[string]any{"content": "needle", "mode": "full", "limit": 1}, wantFull},
+		{"path_ref in one source", map[string]any{"path_ref": "src/payments/", "source": "local"}, want},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			text := searchText(t, callSearch(t, base, tt.args))
-			if got := topLevelKeys(t, text); !slices.Equal(got, want) {
-				t.Errorf("keys arrive as %v, want %v; a host preview must reach hits and index before any row", got, want)
+			if got := topLevelKeys(t, text); !slices.Equal(got, tt.want) {
+				t.Errorf("keys arrive as %v, want %v; a host preview must reach hits and index before any row", got, tt.want)
 			}
 		})
 	}

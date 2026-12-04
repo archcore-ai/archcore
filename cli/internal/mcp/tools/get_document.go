@@ -31,6 +31,7 @@ Use this tool when you need to:
 		),
 		mcp.WithTitleAnnotation("Get Document"),
 		mcp.WithReadOnlyHintAnnotation(true),
+		alwaysLoad(),
 	)
 }
 

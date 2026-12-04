@@ -244,3 +244,11 @@ func guardRelationEndpoints(baseDir, source, target string) (string, string, *mc
 	}
 	return endpoints[0], endpoints[1], nil
 }
+
+// alwaysLoad asks Claude Code to keep the tool schema out of tool search
+// (read-tools-load-upfront-in-claude-code.adr).
+func alwaysLoad() mcp.ToolOption {
+	return func(t *mcp.Tool) {
+		t.Meta = &mcp.Meta{AdditionalFields: map[string]any{"anthropic/alwaysLoad": true}}
+	}
+}

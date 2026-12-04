@@ -1,0 +1,249 @@
+package tools
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mark3labs/mcp-go/mcp"
+)
+
+type candidatesEnvelope struct {
+	Truncated      bool               `json:"truncated"`
+	Index          []searchIndexEntry `json:"index"`
+	Candidates     []searchIndexEntry `json:"candidates"`
+	CandidatesMore int                `json:"candidates_more"`
+	Results        []struct {
+		Path string `json:"path"`
+	} `json:"results"`
+}
+
+func searchCandidates(t *testing.T, base string, args map[string]any) candidatesEnvelope {
+	t.Helper()
+	var env candidatesEnvelope
+	if err := json.Unmarshal([]byte(searchText(t, callSearch(t, base, args))), &env); err != nil {
+		t.Fatal(err)
+	}
+	return env
+}
+
+func TestSearchDocuments_FullModeNamesRankedRowsAfterThePage(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	for i := range 25 {
+		writeDoc(t, base, "knowledge", fmt.Sprintf("doc-%02d.rule.md", i),
+			fmt.Sprintf("---\ntitle: Doc %02d\nstatus: accepted\n---\n\nneedle %d\n", i, i))
+	}
+	// the oracle is the handler's own ranking, read through snippets mode
+	ranked := searchCandidates(t, base, map[string]any{"content": "needle", "limit": 50}).Index
+	if len(ranked) != 25 {
+		t.Fatalf("snippets ranked %d rows, want 25", len(ranked))
+	}
+
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 2})
+	if len(env.Results) != 2 || len(env.Index) != 2 {
+		t.Fatalf("page holds %d results and %d index rows, want 2 and 2", len(env.Results), len(env.Index))
+	}
+	for i, c := range env.Candidates {
+		if want := ranked[i+2].Path; c.Path != want {
+			t.Errorf("candidate %d is %s, want %s: candidates are the ranked rows after the page", i, c.Path, want)
+		}
+	}
+	if len(env.Candidates) != searchCandidateCap || env.CandidatesMore != 25-2-searchCandidateCap {
+		t.Errorf("candidates %d + more %d, want %d + %d", len(env.Candidates), env.CandidatesMore, searchCandidateCap, 25-2-searchCandidateCap)
+	}
+
+	if env := searchCandidates(t, base, map[string]any{"content": "needle"}); env.Candidates != nil {
+		t.Errorf("snippets mode carries %d candidates, want none", len(env.Candidates))
+	}
+}
+
+// longTitleFixture holds n "needle" documents with titles of titleBytes and
+// 2,000-byte bodies, so that full-mode rows compete with candidates for bytes.
+func longTitleFixture(t *testing.T, n, titleBytes int) string {
+	t.Helper()
+	base := setupTestArchcore(t)
+	for i := range n {
+		writeDoc(t, base, "knowledge", fmt.Sprintf("doc-%02d.rule.md", i),
+			fmt.Sprintf("---\ntitle: T%02d %s\nstatus: accepted\n---\n\nneedle %s\n", i, strings.Repeat("t", titleBytes), strings.Repeat("b", 2000)))
+	}
+	return base
+}
+
+func TestSearchDocuments_CandidatesCountEveryRankedRowOffThePage(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	for i := range 45 {
+		writeDoc(t, base, "knowledge", fmt.Sprintf("doc-%02d.rule.md", i),
+			fmt.Sprintf("---\ntitle: Doc %02d\nstatus: accepted\n---\n\nneedle\n", i))
+	}
+	ranked := searchCandidates(t, base, map[string]any{"content": "needle", "limit": 50}).Index
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 20})
+	if len(env.Results) != 20 || len(env.Candidates) != 20 || env.CandidatesMore != 5 {
+		t.Fatalf("results %d, candidates %d, more %d; want 20, 20, 5", len(env.Results), len(env.Candidates), env.CandidatesMore)
+	}
+	if !slices.Equal(env.Candidates, ranked[20:40]) {
+		t.Errorf("candidates are not ranks 21-40: %v", env.Candidates)
+	}
+}
+
+func TestSearchDocuments_CandidatesLeaveThePageToSourceRepresentation(t *testing.T) {
+	t.Parallel()
+	base, localArch, globalArch := twoSourceFixture(t)
+	for i := range 5 {
+		writeFixtureDoc(t, localArch, fmt.Sprintf("local-%d.rule.md", i), fmt.Sprintf("Local %d", i), "needle needle needle\n")
+	}
+	// same file name in both sources: the on-page key must include source_id
+	writeFixtureDoc(t, globalArch, "local-0.rule.md", "Org Copy", "needle\n")
+
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 2})
+	onPage := map[searchIndexEntry]bool{}
+	for _, e := range env.Index {
+		onPage[e] = true
+	}
+	if !slices.ContainsFunc(env.Index, func(e searchIndexEntry) bool { return e.SourceID == "org" }) {
+		t.Fatalf("the global row was not swapped onto the page: %v", env.Index)
+	}
+	for _, c := range env.Candidates {
+		if onPage[c] {
+			t.Errorf("candidate %v repeats a page row", c)
+		}
+	}
+	if got := len(env.Candidates) + env.CandidatesMore; got != 6-2 {
+		t.Errorf("candidates + more = %d, want 4: the displaced local row and the rest", got)
+	}
+	if !slices.ContainsFunc(env.Candidates, func(e searchIndexEntry) bool { return e.Path == ".archcore/local-0.rule.md" && e.SourceID == "local" }) {
+		t.Errorf("the local twin of the page's global row is missing from candidates: %v", env.Candidates)
+	}
+}
+
+func TestSearchDocuments_CandidatesAbsentWithoutRowsPastThePage(t *testing.T) {
+	t.Parallel()
+	base := envelopeFixture(t)
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"page holds every match", map[string]any{"content": "needle", "mode": "full", "limit": 20}},
+		{"empty page with near misses", map[string]any{"content": "needle zephyrite", "mode": "full"}},
+		{"snippets", map[string]any{"content": "needle", "limit": 1}},
+		{"for_path", map[string]any{"for_path": "src/payments/x.go", "mode": "full"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			text := searchText(t, callSearch(t, base, tc.args))
+			for _, key := range topLevelKeys(t, text) {
+				if key == "candidates" || key == "candidates_more" {
+					t.Errorf("response carries %s: %s", key, text)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchDocuments_CandidatesAreByteIdentical(t *testing.T) {
+	t.Parallel()
+	base := longTitleFixture(t, 30, 200)
+	args := map[string]any{"content": "needle", "mode": "full", "limit": 5}
+	if a, b := searchText(t, callSearch(t, base, args)), searchText(t, callSearch(t, base, args)); a != b {
+		t.Error("two identical calls returned different bytes")
+	}
+}
+
+func TestSearchDocuments_CandidatesNeverCostARow(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		titleBytes, limit, wantRows int
+		wantTruncated               bool
+	}{
+		// wantRows is the row count of the same call with no candidates at all
+		{titleBytes: 670, limit: 20, wantRows: 11, wantTruncated: true},
+		{titleBytes: 200, limit: 20, wantRows: 19, wantTruncated: true},
+		{titleBytes: 670, limit: 3, wantRows: 3},
+	} {
+		t.Run(fmt.Sprintf("title %d limit %d", tc.titleBytes, tc.limit), func(t *testing.T) {
+			t.Parallel()
+			base := longTitleFixture(t, 60, tc.titleBytes)
+			text := searchText(t, callSearch(t, base, map[string]any{"content": "needle", "mode": "full", "limit": tc.limit}))
+			var env candidatesEnvelope
+			if err := json.Unmarshal([]byte(text), &env); err != nil {
+				t.Fatal(err)
+			}
+			if len(env.Results) != tc.wantRows || env.Truncated != tc.wantTruncated {
+				t.Errorf("results %d truncated %v, want %d %v", len(env.Results), env.Truncated, tc.wantRows, tc.wantTruncated)
+			}
+			if got := len(env.Candidates) + env.CandidatesMore; got != 60-tc.limit {
+				t.Errorf("candidates + more = %d, want %d", got, 60-tc.limit)
+			}
+			if len(text) > searchResponseByteBudget {
+				t.Errorf("response is %d bytes, over the budget", len(text))
+			}
+			raw, err := json.Marshal(env.Candidates)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(raw) > searchCandidateByteBudget {
+				t.Errorf("candidates take %d bytes, over %d", len(raw), searchCandidateByteBudget)
+			}
+		})
+	}
+}
+
+func TestSearchDocuments_CandidateCutLeavesTruncatedFalse(t *testing.T) {
+	t.Parallel()
+	base := longTitleFixture(t, 30, 670)
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 3})
+	if env.Truncated || len(env.Candidates) == searchCandidateCap {
+		t.Fatalf("truncated %v with %d candidates; want false and a byte cut below %d", env.Truncated, len(env.Candidates), searchCandidateCap)
+	}
+	if got := len(env.Candidates) + env.CandidatesMore; got != 27 {
+		t.Errorf("candidates + more = %d, want 27", got)
+	}
+}
+
+func TestSearchDocuments_CandidatesMoreFollowsCandidates(t *testing.T) {
+	t.Parallel()
+	base := longTitleFixture(t, 30, 10)
+	text := searchText(t, callSearch(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 3}))
+	want := []string{"coverage", "hits", "truncated", "index", "candidates", "candidates_more", "results"}
+	if got := topLevelKeys(t, text); !slices.Equal(got, want) {
+		t.Errorf("keys arrive as %v, want %v", got, want)
+	}
+}
+
+func TestReadToolsAskToStayLoaded(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		want bool
+		meta map[string]any
+	}{
+		{"search_documents", true, metaOf(NewSearchDocumentsTool().Meta)},
+		{"get_document", true, metaOf(NewGetDocumentTool().Meta)},
+		{"create_document", false, metaOf(NewCreateDocumentTool().Meta)},
+		{"list_documents", false, metaOf(NewListDocumentsTool().Meta)},
+	} {
+		if got := tc.meta["anthropic/alwaysLoad"] == true; got != tc.want {
+			t.Errorf("%s: anthropic/alwaysLoad = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	raw, err := json.Marshal(NewSearchDocumentsTool())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Meta map[string]any `json:"_meta"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil || wire.Meta["anthropic/alwaysLoad"] != true {
+		t.Errorf("search_documents on the wire carries _meta %v, want anthropic/alwaysLoad: true", wire.Meta)
+	}
+}
+
+func metaOf(m *mcp.Meta) map[string]any {
+	if m == nil {
+		return nil
+	}
+	return m.AdditionalFields
+}

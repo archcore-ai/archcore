@@ -33,6 +33,7 @@ Later additions each land on the matching side of this line. The current shape i
 - `coverage`, `hits`, `index`, `match`, `source`, and per-source representation are matching metadata and search controls. They key on `source_id` and `path`, a matching-layer fact, not on a product taxonomy (@.archcore/mcp/global-recall-guarantees.rfc.md).
 - The byte budget shortens a `body` to a raw prefix. The tool adds no marker text, no ellipsis, no summary; `body_truncated` and `body_bytes` sit beside the body so the cut stays machine-checkable. The caps on `matches` and relation arrays are cut concerns, like `limit`. The key order of the envelope is a wire property: one host showed the caller only the first 2 KB of a stored result.
 - `near_misses` is matching data. It applies one deterministic rule, at least half of the distinct query words, to documents that pass the filters, and reports the words each row lacks. It carries no prose, retry instruction, grouping, or excerpt, and it never enters `results`. The threshold and the cap are contract values, not presentation settings (@.archcore/mcp/empty-all-words-search-partial-matches.rfc.md).
+- `candidates` is the §7 ranking continued past a full-mode page, keyed by `path` and `source_id`. It carries no body, no grouping, and no prose. The cap of 20 rows and 4,096 bytes keeps it from becoming a bulk-export surface (@.archcore/mcp/full-mode-names-the-next-ranked-rows.adr.md).
 
 ## Rationale
 

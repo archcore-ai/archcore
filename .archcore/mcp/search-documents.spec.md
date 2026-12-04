@@ -46,12 +46,14 @@ Annotated `ReadOnlyHint: true`. At least one of `path_ref`, `content`, `types`, 
 
 ### Outputs
 
-A JSON object whose keys serialize in this order: `coverage`, `hits`, `truncated`, `index`, `near_misses`, `results`. The summary comes first because a host that stores an oversized result shows the caller only its first bytes.
+A JSON object whose keys serialize in this order: `coverage`, `hits`, `truncated`, `index`, `candidates`, `candidates_more`, `near_misses`, `results`. The summary comes first because a host that stores an oversized result shows the caller only its first bytes.
 
 - `coverage` maps each searched source id to its scanned document count, computed after the `source` scope and before the query filters. An empty `results` next to a populated `coverage` is a verified absence: under `all`, no passing document holds every query word.
 - `hits` maps each searched source id to its matched count before the `limit` cut.
 - `truncated` is `true` when the byte budget returned fewer rows, `index` entries, or near misses than were admitted.
 - `index` lists `path`, `title`, and `source_id` of the admitted rows in §7 order, inside its own byte ceiling (§8.10).
+- `candidates` lists `path`, `title`, and `source_id` of the ranked rows after a full-mode page (§14).
+- `candidates_more` counts the ranked rows that are neither on the page nor in `candidates` (§14.5).
 - `near_misses` lists up to 3 documents with the words each lacks (§13). Present only under §13.1.
 - `project` is the absolute root the call resolved (@.archcore/mcp/call-root-resolution.spec.md).
 - `omitted` appears only under `for_path` when a cap cut rows, with `more_matched` and `more_general` naming the call that returns them.
@@ -168,6 +170,20 @@ In this section, n is the number of distinct folded query words.
 6. Each near miss MUST carry only `path`, `title`, `source_id`, and `missing`. It MUST NOT count toward `hits` or `index`.
 7. IF the response exceeds the budget, THEN the handler MUST remove near misses from the tail and set `truncated`.
 
+### §14 Full-mode candidates
+
+Decided in @.archcore/mcp/full-mode-names-the-next-ranked-rows.adr.md.
+
+1. WHEN `mode` is `full` and `for_path` is absent, the handler MUST list in `candidates` the §7-ordered rows not on the page, at most 20 (`searchCandidateCap`).
+2. The handler MUST key "on the page" by `source_id` and `path`.
+3. WHEN encoded candidates exceed 4,096 bytes (`searchCandidateByteBudget`), the handler MUST drop candidates from the tail.
+4. WHEN the rows do not fit with each body at its floor, the handler MUST remove candidates from the tail before §8.6 removes any row.
+5. The handler MUST set `candidates_more` to the count of ranked rows not on the page and not in `candidates`.
+6. A candidate cut MUST NOT set `truncated`.
+7. WHEN `mode` is `snippets` or `for_path` is set, the handler MUST omit both fields.
+8. WHEN `candidates` is empty, the handler MUST omit the field.
+9. WHEN `candidates_more` is 0, the handler MUST omit the field.
+
 ## Constraints & Invariants
 
 | Constraint | Value | Rationale |
@@ -178,12 +194,15 @@ In this section, n is the number of distinct folded query words.
 | Relation cap | 5 per direction | A hub document's row otherwise grows with its degree. |
 | Path-ref score | maximum specificity | Repeating a path is not a relevance signal. |
 | Occurrence cap | 20 | A term-stuffed body must not outrank a structural hit. |
+| Candidate cap | 20 | Names the rows an agent opens next without a new search. |
+| Candidate ceiling | 4,096 bytes | Keeps candidates a short title list beside the rows. |
 | Near-miss threshold | ⌈n/2⌉ of n words | Equals "every word except one" at two and three words and still admits long queries. |
 
 - The handler is read-only: no filesystem writes, no manifest mutations.
 - Two identical calls against an unchanged tree MUST produce identical output.
 - The response MUST NOT exceed the byte budget, except the single-row case of §8.8.
 - `near_misses` appears only beside an empty `results`.
+- `candidates` never repeats a `results` row.
 - One document yields at most one row; several candidates collapse into `matches`.
 - WHEN a source has a matching document, the truncated page MUST carry at least that source's top match, within the §8.3 slot rule.
 - Consumers MUST tell local from global by `source_id` and `source_kind`, not by path.
@@ -194,6 +213,6 @@ Each failure below is an MCP error that holds no absolute path: a missing filter
 
 ## Conformance
 
-An implementation conforms when it satisfies every MUST in §§1–13, the invariants, and the failure rows, and passes @cli/internal/mcp/tools/search_documents_test.go, @cli/internal/mcp/tools/search_recall_test.go, @cli/internal/mcp/tools/response_budget_test.go, and @cli/internal/mcp/tools/search_near_misses_spec_test.go.
+An implementation conforms when it satisfies every MUST in §§1–14, the invariants, and the failure rows, and passes @cli/internal/mcp/tools/search_documents_test.go, @cli/internal/mcp/tools/search_recall_test.go, @cli/internal/mcp/tools/response_budget_test.go, @cli/internal/mcp/tools/search_near_misses_spec_test.go, and @cli/internal/mcp/tools/search_candidates_test.go.
 
 Example: given `content: "plugin compatibility"`, a document that holds both words in any order and any distance matches. `match="exact"` returns zero rows because the phrase appears in no title.

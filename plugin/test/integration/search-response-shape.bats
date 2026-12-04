@@ -117,3 +117,12 @@ seed_global_source() {
   [ "$seen" -eq "$total" ] || fail "paging by returned reached $seen of $total documents"
   [ "$pages" -gt 1 ] || fail "corpus fit one page; the byte budget was not exercised"
 }
+
+@test "full mode names the ranked rows after its page before results" {
+  # [assumption] candidates ship in the first release after 0.15.12
+  require_cli 0.15.13
+  mcp_tool search_documents '{"content":"postgres","mode":"full","limit":1}'
+  mcp_assert 'keys_unsorted as $k | ($k | index("candidates")) < ($k | index("results"))'
+  mcp_assert '(.results | length) == 1 and (.candidates | length) == 1'
+  mcp_assert '[.candidates[].path] - [.results[].path] == [.candidates[].path]'
+}

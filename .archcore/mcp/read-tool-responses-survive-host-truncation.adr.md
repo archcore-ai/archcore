@@ -32,6 +32,7 @@ Positive:
 - The replayed incident call returns 39,564 bytes instead of 70,058 and keeps 6 of 6 rows, 5 of them with a shortened body; its first 2,048 bytes carry `hits` for both sources and all six `index` entries (measured 2026-09-18 on the branch build).
 - A recorded `path_ref` overflow in this repository falls from 130,138 to 39,313 bytes. The caps alone reach 90,979 bytes, because a bare row weighs about 1.8 KB; the budget then keeps 18 of the 50 admitted rows in `results`, and `index` still lists all 50.
 - A row is never removed to make room for a body; tail rows leave `results` only when bare rows alone exceed the budget. The envelope then carries `truncated: true`, `index` keeps every admitted row, and every matching source keeps its top row.
+- Full-mode `candidates` sit inside the budget and leave before any row. A candidate never removes a row or cuts a body below its floor (search-documents.spec §14.4).
 - The static tool description shrinks from 2,342 to about 1,615 characters [expected].
 
 Negative:

@@ -26,7 +26,60 @@ const (
 	// searchIndexByteBudget protects the rows from the index: 200 admitted rows
 	// with long titles otherwise fill the whole response budget by themselves.
 	searchIndexByteBudget = searchResponseByteBudget / 2
+	// searchCandidateByteBudget keeps full-mode candidates a short list of
+	// titles (search-documents.spec §14.3).
+	searchCandidateByteBudget = 4096
 )
+
+// capCandidates keeps the leading candidates that fit searchCandidateByteBudget,
+// measured as capIndex measures, and returns how many it cut.
+func capCandidates(candidates []searchIndexEntry) (kept []searchIndexEntry, cut int, err error) {
+	used := 0
+	for i, entry := range candidates {
+		data, mErr := json.Marshal(entry)
+		if mErr != nil {
+			return nil, 0, fmt.Errorf("measuring candidate %s: %w", entry.Path, mErr)
+		}
+		used += len(data) + len(",")
+		if used > searchCandidateByteBudget {
+			return candidates[:i], len(candidates) - i, nil
+		}
+	}
+	return candidates, 0, nil
+}
+
+// fitCandidates drops candidates from the tail while they cost the page a row,
+// counts each one in CandidatesMore, and returns the re-marshaled head
+// (search-documents.spec §14.4). A candidate cut leaves Truncated alone (§14.6).
+func fitCandidates(response *searchDocumentsResult, ranked []searchResult, pageLen, extraBytes int, sortMode string) ([]byte, error) {
+	all, more := response.Candidates, response.CandidatesMore
+	try := func(n int) (fit bool, head []byte, err error) {
+		response.Candidates, response.CandidatesMore = all[:n], more+len(all)-n
+		if n == 0 {
+			response.Candidates = nil
+		}
+		if head, err = json.Marshal(response); err != nil {
+			return false, nil, fmt.Errorf("marshaling result head: %w", err)
+		}
+		page, _, err := fitSearchPage(ranked, pageLen, len(head)+extraBytes, sortMode)
+		return len(page) == pageLen, head, err
+	}
+	fit, head, err := try(len(all))
+	if err != nil || fit {
+		return head, err
+	}
+	// Rows cut even without candidates: drop them all at once instead of refitting each.
+	if fit, head, err = try(0); err != nil || !fit {
+		return head, err
+	}
+	for n := len(all) - 1; n > 0; n-- {
+		if fit, nHead, err := try(n); err != nil || fit {
+			return nHead, err
+		}
+	}
+	_, head, err = try(0)
+	return head, err
+}
 
 // capIndex keeps the leading entries of index that fit searchIndexByteBudget,
 // and at least one. The entries are in rank order, so the cut drops the
