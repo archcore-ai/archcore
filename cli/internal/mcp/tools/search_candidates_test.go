@@ -94,7 +94,9 @@ func TestSearchDocuments_CandidatesCountEveryRankedRowOffThePage(t *testing.T) {
 func TestSearchDocuments_CandidatesLeaveThePageToSourceRepresentation(t *testing.T) {
 	t.Parallel()
 	base, localArch, globalArch := twoSourceFixture(t)
-	for i := range 5 {
+	// the score fixes local-0 below its local peers: a tie would fall to mtime, which two writes can share on Linux
+	writeFixtureDoc(t, localArch, "local-0.rule.md", "Local 0", "needle needle\n")
+	for i := 1; i < 5; i++ {
 		writeFixtureDoc(t, localArch, fmt.Sprintf("local-%d.rule.md", i), fmt.Sprintf("Local %d", i), "needle needle needle\n")
 	}
 	// same file name in both sources: the local twin is a candidate while the global copy is on the page
