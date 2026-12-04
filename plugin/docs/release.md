@@ -114,7 +114,9 @@ plain-language replacement in the GitHub release notes. The forms retired on
 - `git show origin/main:plugins/archcore/.claude-plugin/plugin.json | jq -r .version`
   prints `X.Y.Z`.
 - `ARCHCORE_VERSION=vX.Y.Z bash cli/install.sh` from the checkout installs the
-  tag, and `archcore --version` prints `archcore X.Y.Z (commit: <sha>)`.
+  tag, and `archcore --version` prints `vX.Y.Z`.
+- `go version -m "$(command -v archcore)"` shows `main.version=X.Y.Z` in the
+  `-ldflags` line and the release commit in the `vcs.revision` line.
 
 ## Local verification
 

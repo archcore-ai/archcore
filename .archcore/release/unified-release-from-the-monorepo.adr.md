@@ -26,6 +26,8 @@ Publish the exported plugin tree and the GoReleaser-built CLI archives from one 
 
 ## Amendment 2026-12-04
 
+The owner accepted this amendment on 2026-12-04.
+
 On 2026-12-04 the owner reversed the decline of alternative 4 and published one bridge release in `archcore-ai/cli`. The release carries the tag `v0.15.11`, the latest `archcore-ai/archcore` release at publication time, and its 9 assets. The repository is archived again. `reach-cli-installs-that-cannot-self-update.plan` records the procedure and the verification. The Decision section is unchanged: later releases are published from this repository only.
 
 ## Consequences

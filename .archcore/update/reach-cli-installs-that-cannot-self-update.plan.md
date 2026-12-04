@@ -50,7 +50,7 @@ After this plan, the plugin tells every CLI older than v0.10.2 to run `archcore 
    - files: none
    - covers: none
    - done when: `make -C plugin test-unit test-structure test-opencode` passes, and fails with the T1 gate removed
-   - proof: `make -C plugin test-unit test-opencode` and a mutation probe of the `cli-gte 0.10.2` gates (`bats -f pre-move`: 6/6 pass, the mutated gates fail the tests) @ f47477e3
+   - proof: `make -C plugin test-unit test-structure test-opencode` and a mutation probe of the `cli-gte 0.10.2` gates (`bats -f pre-move`: 6/6 pass, the mutated gates fail the tests) @ f47477e3
 
 ## Bridge release
 
@@ -129,5 +129,5 @@ Expected result of `gh release view`: `true` and `9`.
 
 - amend: hooks-validation-system.spec #13 — the `update --check` advisory applies to a CLI at v0.10.2 or newer.
 - add: hooks-validation-system.spec #28 — a CLI below v0.10.2 gets `archcore update` with the installer as the fallback.
-- amend: hooks-validation-system.spec #F3 — the recovery channel for a CLI below v0.7.0 is the reinstall notice.
+- amend: hooks-validation-system.spec #F3 — the recovery channel for a CLI below v0.7.0 is the update notice.
 - amend: unified-release-from-the-monorepo.adr — Amendment 2026-12-04 reverses declined alternative 4.
