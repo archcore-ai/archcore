@@ -95,7 +95,7 @@ func TestSearchDocuments_CandidatesLeaveThePageToSourceRepresentation(t *testing
 	for i := range 5 {
 		writeFixtureDoc(t, localArch, fmt.Sprintf("local-%d.rule.md", i), fmt.Sprintf("Local %d", i), "needle needle needle\n")
 	}
-	// same file name in both sources: the on-page key must include source_id
+	// same file name in both sources: the local twin is a candidate while the global copy is on the page
 	writeFixtureDoc(t, globalArch, "local-0.rule.md", "Org Copy", "needle\n")
 
 	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 2})
@@ -188,6 +188,74 @@ func TestSearchDocuments_CandidatesNeverCostARow(t *testing.T) {
 				t.Errorf("candidates take %d bytes, over %d", len(raw), searchCandidateByteBudget)
 			}
 		})
+	}
+}
+
+// TestSearchDocuments_CandidatesLeaveOneByOneBeforeARow: the rows fit alone
+// but not beside every candidate, so fitCandidates drops candidates from the
+// tail and keeps the rest (search-documents.spec §14.4, §14.6).
+func TestSearchDocuments_CandidatesLeaveOneByOneBeforeARow(t *testing.T) {
+	t.Parallel()
+	base := longTitleFixture(t, 40, 250)
+	byteCapped := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 12})
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 18})
+	if len(env.Results) != 18 || env.Truncated {
+		t.Fatalf("results %d truncated %v, want 18 false: a candidate must leave before a row", len(env.Results), env.Truncated)
+	}
+	if n := len(env.Candidates); n == 0 || n >= len(byteCapped.Candidates) {
+		t.Errorf("kept %d candidates, want between 1 and %d: the budget drops them one at a time", n, len(byteCapped.Candidates)-1)
+	}
+	if got := len(env.Candidates) + env.CandidatesMore; got != 40-18 {
+		t.Errorf("candidates + more = %d, want %d", got, 40-18)
+	}
+}
+
+// TestSearchDocuments_CandidatesKeepTheSingleRowBodyFloor: a one-row page is
+// kept by force, so the row count alone cannot show that candidates cost its
+// body the floor (search-documents.spec §14.4).
+func TestSearchDocuments_CandidatesKeepTheSingleRowBodyFloor(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	writeDoc(t, base, "knowledge", "big.rule.md", fmt.Sprintf("---\ntitle: Big %s\nstatus: accepted\n---\n\n%s %s\n",
+		strings.Repeat("t", 18600), strings.Repeat("needle ", 30), strings.Repeat("b", 3000)))
+	for i := range 20 {
+		writeDoc(t, base, "knowledge", fmt.Sprintf("doc-%02d.rule.md", i),
+			fmt.Sprintf("---\ntitle: Doc %02d\nstatus: accepted\n---\n\nneedle\n", i))
+	}
+	text := searchText(t, callSearch(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 1}))
+	var env struct {
+		Candidates     []searchIndexEntry `json:"candidates"`
+		CandidatesMore int                `json:"candidates_more"`
+		Results        []struct {
+			Body string `json:"body"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(text), &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Results) != 1 || len(env.Results[0].Body) < searchBodyFloorBytes {
+		t.Fatalf("the single row's body is %d bytes, want at least the %d-byte floor", len(env.Results[0].Body), searchBodyFloorBytes)
+	}
+	if len(env.Candidates) == searchCandidateCap || len(env.Candidates)+env.CandidatesMore != 20 {
+		t.Errorf("candidates %d + more %d, want a cut below %d that still counts 20", len(env.Candidates), env.CandidatesMore, searchCandidateCap)
+	}
+	if len(text) > searchResponseByteBudget {
+		t.Errorf("response is %d bytes, over the budget", len(text))
+	}
+}
+
+// TestSearchDocuments_CandidatesMoreStandsAlone: a first candidate wider than
+// the candidate ceiling empties candidates, and only the count remains (§14.8).
+func TestSearchDocuments_CandidatesMoreStandsAlone(t *testing.T) {
+	t.Parallel()
+	base := longTitleFixture(t, 4, searchCandidateByteBudget+100)
+	text := searchText(t, callSearch(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 1}))
+	want := []string{"coverage", "hits", "truncated", "index", "candidates_more", "results"}
+	if got := topLevelKeys(t, text); !slices.Equal(got, want) {
+		t.Errorf("keys arrive as %v, want %v", got, want)
+	}
+	if env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 1}); env.CandidatesMore != 3 {
+		t.Errorf("candidates_more = %d, want 3", env.CandidatesMore)
 	}
 }
 

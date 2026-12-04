@@ -34,7 +34,8 @@ const (
 // capCandidates keeps the leading candidates that fit searchCandidateByteBudget,
 // measured as capIndex measures, and returns how many it cut.
 func capCandidates(candidates []searchIndexEntry) (kept []searchIndexEntry, cut int, err error) {
-	used := 0
+	// The brackets cost one byte more than the last entry's comma.
+	used := len("[]") - len(",")
 	for i, entry := range candidates {
 		data, mErr := json.Marshal(entry)
 		if mErr != nil {
@@ -48,7 +49,8 @@ func capCandidates(candidates []searchIndexEntry) (kept []searchIndexEntry, cut 
 	return candidates, 0, nil
 }
 
-// fitCandidates drops candidates from the tail while they cost the page a row,
+// fitCandidates drops candidates from the tail while they cost the page a row
+// or the forced single row its body floor,
 // counts each one in CandidatesMore, and returns the re-marshaled head
 // (search-documents.spec §14.4). A candidate cut leaves Truncated alone (§14.6).
 func fitCandidates(response *searchDocumentsResult, ranked []searchResult, pageLen, extraBytes int, sortMode string) ([]byte, error) {
@@ -61,8 +63,8 @@ func fitCandidates(response *searchDocumentsResult, ranked []searchResult, pageL
 		if head, err = json.Marshal(response); err != nil {
 			return false, nil, fmt.Errorf("marshaling result head: %w", err)
 		}
-		page, _, err := fitSearchPage(ranked, pageLen, len(head)+extraBytes, sortMode)
-		return len(page) == pageLen, head, err
+		page, _, over, err := fitSearchPageOver(ranked, pageLen, len(head)+extraBytes, sortMode)
+		return len(page) == pageLen && !over, head, err
 	}
 	fit, head, err := try(len(all))
 	if err != nil || fit {
@@ -106,8 +108,15 @@ func capIndex(index []searchIndexEntry) (kept []searchIndexEntry, cut bool, err 
 // its floor before the response gives up the budget. The rows of ranked are
 // never modified.
 func fitSearchPage(ranked []searchResult, pageLen, headBytes int, sortMode string) (page []searchResult, truncated bool, err error) {
+	page, truncated, _, err = fitSearchPageOver(ranked, pageLen, headBytes, sortMode)
+	return page, truncated, err
+}
+
+// fitSearchPageOver is fitSearchPage that also reports over: the one row kept
+// by force does not fit with its body at the floor.
+func fitSearchPageOver(ranked []searchResult, pageLen, headBytes int, sortMode string) (page []searchResult, truncated, over bool, err error) {
 	if pageLen == 0 {
-		return []searchResult{}, false, nil
+		return []searchResult{}, false, false, nil
 	}
 	bareBytes := make(map[string]int, pageLen)
 	bodyBytes := make(map[string]int, pageLen)
@@ -140,16 +149,16 @@ func fitSearchPage(ranked []searchResult, pageLen, headBytes int, sortMode strin
 		for _, r := range page {
 			size, sErr := sizeOf(r)
 			if sErr != nil {
-				return nil, false, sErr
+				return nil, false, false, sErr
 			}
 			total += size
 		}
 		if total <= searchResponseByteBudget || k == 1 {
 			shareBodies(page, bodyBytes, searchResponseByteBudget-total)
-			return page, k < pageLen, nil
+			return page, k < pageLen, total > searchResponseByteBudget, nil
 		}
 	}
-	return []searchResult{}, false, nil
+	return []searchResult{}, false, false, nil
 }
 
 // shareBodies shortens the bodies of page to fit spare bytes beyond the floor
