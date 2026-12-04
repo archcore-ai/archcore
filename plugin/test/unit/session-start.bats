@@ -731,7 +731,8 @@ run_session_start_in_project() {
 
   run_session_start_in_project
   assert_success
-  assert_output --partial "installed archcore CLI (v0.8.7) predates the move"
+  assert_output --partial "installed archcore CLI (v0.8.7) predates the move to github.com/archcore-ai/archcore. Run: archcore update. If the version does not change, reinstall:"
+  refute_output --partial "cannot"
   assert_output --partial "curl -fsSL https://archcore.ai/install.sh | bash"
   assert_output --partial "irm https://archcore.ai/install.ps1 | iex"
   refute_output --partial "CLI update available"

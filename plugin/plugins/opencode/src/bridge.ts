@@ -104,7 +104,7 @@ export async function checkGate(file: string, directory: string): Promise<Gate> 
   const result = await run(file, [MIN_CLI], directory, "", BUDGET_MS.gate)
   const token = result.stdout.trim()
   if (result.code === 0 && (token === "yes" || token === "__NO_CLI__")) return token
-  if (result.code === 0 && token === "no") warn(`archcore CLI older than ${MIN_CLI}; the OpenCode hooks are off. It cannot self-update; reinstall: curl -fsSL https://archcore.ai/install.sh | bash (Windows PowerShell: irm https://archcore.ai/install.ps1 | iex)`)
+  if (result.code === 0 && token === "no") warn(`archcore CLI older than ${MIN_CLI}; the OpenCode hooks are off. Run: archcore update; if the version does not change, reinstall: curl -fsSL https://archcore.ai/install.sh | bash (Windows PowerShell: irm https://archcore.ai/install.ps1 | iex)`)
   else if (result !== MISSING) warn("the CLI version check did not run; the OpenCode hooks are off")
   return "no"
 }

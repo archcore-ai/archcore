@@ -11,7 +11,7 @@ tags:
 
 A CLI at v0.8.7 or older asks `archcore-ai/cli` for its latest release. Before 2026-12-04 the archived repository made it report "Already up to date (v0.8.7)". A v0.10.1 CLI asks `archcore-ai/plugin`, gets a 301 without `/releases/tag/`, and fails with "unexpected redirect" (`curl -sI https://github.com/archcore-ai/plugin/releases/latest`, 2026-12-04). Before this plan nothing told these users to run the installer: the session-start advisory trusted `archcore update --check` (@plugin/plugins/archcore/bin/session-start), and the hint texts named `archcore update`.
 
-After this plan, the plugin names the installer to every CLI older than v0.10.2 through the plugin's own update channel, and one bridge release in `archcore-ai/cli` moves installs at or below v0.8.7 through `archcore update`.
+After this plan, the plugin tells every CLI older than v0.10.2 to run `archcore update` and names the installer as the fallback, through the plugin's own update channel. One bridge release in `archcore-ai/cli` moves installs at or below v0.8.7 through `archcore update`; v0.10.1 still needs the installer.
 
 ## Tasks
 
@@ -45,12 +45,12 @@ After this plan, the plugin names the installer to every CLI older than v0.10.2 
    - done when: `cd plugin/plugins/opencode && bun test src/bridge.test.ts` passes "spawns no launcher when the CLI is older than 0.10.0"
    - proof: `make -C plugin test-opencode` @ a72d2a95
 
-5. [ ] T5 Run the plugin suites and a mutation probe on the version gate
+5. [x] T5 Run the plugin suites and a mutation probe on the version gate
 
    - files: none
    - covers: none
    - done when: `make -C plugin test-unit test-structure test-opencode` passes, and fails with the T1 gate removed
-   - proof: —
+   - proof: `make -C plugin test-unit test-opencode` and a mutation probe of the `cli-gte 0.10.2` gates (`bats -f pre-move`: 6/6 pass, the mutated gates fail the tests) @ f47477e3
 
 ## Bridge release
 
@@ -73,7 +73,17 @@ This procedure records a completed publication. Publishing to `archcore-ai/cli` 
 
 Prerequisites: owner access to `archcore-ai/cli`, and an authenticated `gh`.
 
-The tag is the latest `archcore-ai/archcore` release at publication time. A tag at v0.10.1 points the updated binary at the wrong repository. The `release.yml` workflow in `archcore-ai/cli` is disabled before the tag is created, because a `v*` tag would run GoReleaser on the old code.
+The tag is the latest `archcore-ai/archcore` release at publication time. A tag at v0.10.1 points the updated binary at the wrong repository.
+
+The task coordinator reported these steps of the 2026-12-04 publication:
+
+1. The `release.yml` workflow in `archcore-ai/cli` was disabled before the tag was created, because a `v*` tag would run GoReleaser on the old code.
+2. After the release was published, `main` of `archcore-ai/cli` was reduced to `README`, `LICENSE`, and `NOTICE`. This removed `release.yml` with the rest of the tree.
+3. The repository was archived again.
+
+On 2026-12-04, `gh workflow list -R archcore-ai/cli --all` showed only Dependency Graph and CodeQL, and `.github/workflows` returned 404. Step 1 was not verified from GitHub after the fact.
+
+WARNING: `main` holds no `release.yml` now. IF the procedure runs again, THEN skip the `gh workflow disable` line, because the command fails on a missing workflow. The listing below is the 2026-12-04 procedure without step 2.
 
 ```sh
 TAG=v0.15.11
@@ -96,7 +106,7 @@ Expected result of `gh release view`: `true` and `9`.
 ### Limits
 
 - A v0.10.1 binary asks `archcore-ai/plugin`, so the bridge does not reach it.
-- Windows binaries v0.1.x to v0.3.x request `archcore_windows_<arch>.tar.gz`, which the bridge does not ship `[assumption: read from the old source, not run on Windows]`.
+- The oldest Windows builds fail on the bridge; the limit is recorded in the Costs and boundaries of `unified-release-from-the-monorepo.adr`.
 
 ## Waiting on
 
@@ -118,6 +128,6 @@ Expected result of `gh release view`: `true` and `9`.
 ## Declared Delta
 
 - amend: hooks-validation-system.spec #13 — the `update --check` advisory applies to a CLI at v0.10.2 or newer.
-- amend: hooks-validation-system.spec #28 — a CLI below v0.10.2 gets the installer instead.
+- add: hooks-validation-system.spec #28 — a CLI below v0.10.2 gets `archcore update` with the installer as the fallback.
 - amend: hooks-validation-system.spec #F3 — the recovery channel for a CLI below v0.7.0 is the reinstall notice.
 - amend: unified-release-from-the-monorepo.adr — Amendment 2026-12-04 reverses declined alternative 4.

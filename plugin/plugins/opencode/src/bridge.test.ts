@@ -150,6 +150,7 @@ describe("CLI gate", () => {
     const lines = await stderrOf(async () => void (h = await hooks()))
     expect(lines.join("")).toContain("https://archcore.ai/install.sh")
     expect(lines.join("")).toContain("https://archcore.ai/install.ps1")
+    expect(lines.join("")).toContain("Run: archcore update; if the version does not change, reinstall:")
     await h["tool.execute.before"]({ tool: "write", sessionID: "s", callID: "c" }, { args: {} })
     await h["tool.execute.after"]({ tool: "archcore_update_document", sessionID: "s", callID: "c" }, { content: [] })
     await h["experimental.chat.system.transform"]({ sessionID: "s" }, { system: [] })

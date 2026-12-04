@@ -141,11 +141,11 @@ MOCK
   refute_output --partial ".archcore/ is empty"
 }
 
-@test "pre-move CLI outside a project: names the installer, not archcore update" {
+@test "pre-move CLI outside a project: names archcore update, then the installer" {
   mock_cli_version 0.8.7
   cd "$BATS_TEST_TMPDIR"
   run sh -c "printf '%s' '{}' | '${PLUGIN_ROOT}/bin/session-start'"
   assert_success
-  assert_output --partial "curl -fsSL https://archcore.ai/install.sh | bash"
-  refute_output --partial "run: archcore update"
+  assert_output --partial "run: archcore update; if the version stays below 0.15.0, reinstall: curl -fsSL https://archcore.ai/install.sh | bash"
+  refute_output --partial "cannot self-update"
 }

@@ -16,7 +16,6 @@ Finish the cutover to one `vX.Y.Z` tag on `archcore-ai/archcore` that publishes 
 
 19. Store `LANDING_DISPATCH_TOKEN` in this repository and add a root `notify-landing.yml` chained to a successful `CLI Install Smoke` run on `dev`. Until then, run the landing deploy by hand after an installer change.
 21. On Windows, run `irm https://archcore.ai/install.ps1 | iex`; expect the latest release. The dev copy of the script passed the smoke run on PowerShell 5.1 and 7; a run against archcore.ai is still open.
-23. Archive `archcore-ai/cli` after task 21 passes. The archived repository is the only place older installers still resolve.
 27. Decide the landing `fetch-github-stars.mts` sources: it still sums stars of `archcore-ai/cli` and the redirected `archcore-ai/plugin`; changing it changes the displayed count.
 29. Teach `CheckLatest` in @cli/internal/update/update.go and both installers to follow one same-path 301 before reading the tag redirect, with tests.
 30. Release the resolver change from task 29 so binaries survive a future rename. The rename happened first, so v0.10.1 binaries cannot self-update and move through the installer. Binaries at v0.8.7 and older update through the bridge release of 2026-12-04 in `archcore-ai/cli`.
@@ -30,5 +29,4 @@ Finish the cutover to one `vX.Y.Z` tag on `archcore-ai/archcore` that publishes 
 ## Dependencies
 
 - Task 19 needs the owner's token in this repository's secrets.
-- Task 23 waits for task 21.
 - Task 30 depends on task 29. The resolver stops at the first 3xx (redirect ADR), so a rename without it breaks self-update for older binaries.

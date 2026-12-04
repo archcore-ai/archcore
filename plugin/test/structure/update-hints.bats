@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# Structure test: a CLI below 0.10.2 cannot self-update, so no skill or README
-# line may offer `archcore update` without the installer beside it.
+# Structure test: `archcore update` may not reach the new releases from a CLI
+# below 0.10.2, so no skill or README line may offer it without the installer.
 
 setup() {
   load '../helpers/common'
