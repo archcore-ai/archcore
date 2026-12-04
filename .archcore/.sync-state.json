@@ -2637,16 +2637,6 @@
       "source": "integrations/corpus-check-merge-gate.plan.md",
       "target": "integrations/corpus-check.spec.md",
       "type": "implements"
-    },
-    {
-      "source": "update/reach-cli-installs-that-cannot-self-update.plan.md",
-      "target": "release/unified-release-from-the-monorepo.adr.md",
-      "type": "depends_on"
-    },
-    {
-      "source": "update/reach-cli-installs-that-cannot-self-update.plan.md",
-      "target": "plugin/hooks-validation-system.spec.md",
-      "type": "related"
     }
   ]
 }

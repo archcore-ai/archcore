@@ -89,6 +89,37 @@ The installers live at @cli/install.sh and @cli/install.ps1 on `dev`. They resol
 3. Trigger the landing deploy by hand. This repository has no dispatcher for it yet (open task in `unified-release-cutover.plan`).
 4. The landing deploy re-fetches both installers, substitutes the PostHog key, and republishes them.
 
+## Republishing the bridge release in archcore-ai/cli
+
+The bridge release `v0.15.11` in `archcore-ai/cli` moves CLI installs at or below v0.8.7 to this repository through `archcore update`. The installs the bridge does not reach are listed in the Amendment 2026-12-04 and the Costs and boundaries of `unified-release-from-the-monorepo.adr`.
+
+WARNING: a new release in `archcore-ai/cli` needs the repository owner's approval.
+
+Prerequisites: owner access to `archcore-ai/cli`, and an authenticated `gh`.
+
+Input: `TAG`, the latest `archcore-ai/archcore` release. A tag at v0.10.1 points the updated binary at the wrong repository.
+
+State after the 2026-12-04 publication: `main` of `archcore-ai/cli` holds only `README`, `LICENSE`, and `NOTICE`, so no `release.yml` runs on a new tag. The task coordinator reported that `release.yml` was disabled before the tag and that `main` was reduced after the release; GitHub showed no `release.yml` and a 404 for `.github/workflows` on 2026-12-04.
+
+```sh
+TAG=v0.15.11
+D=$(mktemp -d)
+gh release download "$TAG" -R archcore-ai/archcore -D "$D"
+(cd "$D" && shasum -a 256 -c checksums.txt)
+
+gh repo unarchive archcore-ai/cli --yes
+gh release create "$TAG" -R archcore-ai/cli --target main \
+  --title "$TAG (moved to archcore-ai/archcore)" \
+  --notes "Archcore moved to https://github.com/archcore-ai/archcore. This release moves older installs there. Future updates come from the new repository." \
+  "$D"/archcore_*.tar.gz "$D"/archcore_*.zip "$D"/checksums.txt "$D"/install.sh "$D"/install.ps1
+gh release view "$TAG" -R archcore-ai/cli --json isLatest,assets -q '.isLatest, (.assets|length)'
+gh repo archive archcore-ai/cli --yes
+```
+
+Expected result of `gh release view`: `true` and `9`.
+
+The task coordinator reported on 2026-12-04 that a released v0.8.7 darwin_arm64 binary ran `archcore update` to v0.15.11, and that the updater code of v0.1.0, v0.3.0, v0.4.0, v0.6.0, v0.7.0, and v0.8.7 passed a local rehearsal.
+
 ## Verification
 
 - The GitHub Release page shows 6 archives (4 `.tar.gz` for darwin and linux on amd64 and arm64, 2 `.zip` for windows on amd64 and arm64), `checksums.txt`, `install.sh`, and `install.ps1`.
