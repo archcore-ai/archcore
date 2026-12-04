@@ -19,7 +19,7 @@ Finish the cutover to one `vX.Y.Z` tag on `archcore-ai/archcore` that publishes 
 23. Archive `archcore-ai/cli` after task 21 passes. The archived repository is the only place older installers still resolve.
 27. Decide the landing `fetch-github-stars.mts` sources: it still sums stars of `archcore-ai/cli` and the redirected `archcore-ai/plugin`; changing it changes the displayed count.
 29. Teach `CheckLatest` in @cli/internal/update/update.go and both installers to follow one same-path 301 before reading the tag redirect, with tests.
-30. Release the resolver change from task 29 so binaries survive a future rename. The rename happened first, so v0.10.1 and older binaries cannot self-update and move through the installer.
+30. Release the resolver change from task 29 so binaries survive a future rename. The rename happened first, so v0.10.1 binaries cannot self-update and move through the installer. Binaries at v0.8.7 and older update through the bridge release of 2026-12-04 in `archcore-ai/cli`.
 31. Verify the plugin update from the legacy source to the canonical one on Codex, Cursor, and Copilot, per the remaining gate in `plugin-source-migration.spec`. Claude Code is verified: `archcore update` from the v0.10.2 binary rewrote the marketplace source to `archcore-ai/archcore`, kept `autoUpdate` and the enabled state, and left a mode-600 backup.
 
 ## Acceptance Criteria

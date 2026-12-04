@@ -10,7 +10,7 @@ tags:
 
 Publish one release of the plugin and the CLI from one git tag on `archcore-ai/archcore`. The tag is the only version source: the release writes it into the four published plugin manifests and into the CLI binary.
 
-The former `archcore-ai/cli` channel receives no further releases, and this repository was renamed from `archcore-ai/plugin` on 2026-09-22; GitHub redirects the old address for git and web traffic. The workflows live in the root `.github/workflows/`.
+The former `archcore-ai/cli` channel receives no regular releases (one bridge release, 2026-12-04), and this repository was renamed from `archcore-ai/plugin` on 2026-09-22; GitHub redirects the old address for git and web traffic. The workflows live in the root `.github/workflows/`.
 
 ## Prerequisites
 

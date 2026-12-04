@@ -10,7 +10,7 @@ tags:
 
 The Archcore CLI and the Archcore plugin share one tag-driven release pipeline in `archcore-ai/archcore`. Pushing a `v*` tag triggers @.github/workflows/release.yml, which checks that the tag is the next release version (@scripts/check-release-tag.sh), runs both test suites, regenerates the plugin distribution on `main` with the tag's version in the four plugin manifests (@scripts/export-plugin.sh), publishes `@archcore/opencode-plugin` to npm with the same version, and invokes GoReleaser from `cli/` to build cross-platform binaries and publish the GitHub Release. The tag is the only version source; the manifests on `dev` carry the placeholder `0.0.0`. The jobs run in the order `verify-version`, `test-plugin` and `test-cli`, `publish-plugin`, `publish-opencode`, `publish-cli`. `publish-opencode` skips a version npm already has, so recovery is a re-run of the tag's run.
 
-Two former names remain in circulation. `archcore-ai/cli` published CLI releases up to v0.8.7 and receives no further releases. `archcore-ai/plugin` was this repository's name until 2026-09-22; GitHub redirects git and web traffic from it, and a new repository under that name would disable the redirect.
+Two former names remain in circulation. `archcore-ai/cli` published CLI releases up to v0.8.7. It is archived and holds one bridge release, v0.15.11, published on 2026-12-04; it receives no regular releases. `archcore-ai/plugin` was this repository's name until 2026-09-22; GitHub redirects git and web traffic from it, and a new repository under that name would disable the redirect.
 
 ## Content
 
