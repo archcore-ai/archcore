@@ -3,6 +3,8 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -314,4 +316,69 @@ func metaOf(m *mcp.Meta) map[string]any {
 		return nil
 	}
 	return m.AdditionalFields
+}
+
+// TestCapCandidates pins the 4,096-byte ceiling on the encoded array
+// (search-documents.spec §14.3).
+func TestCapCandidates(t *testing.T) {
+	t.Parallel()
+	exact := make([]searchIndexEntry, 4)
+	for i := range exact {
+		exact[i] = searchIndexEntry{Path: fmt.Sprintf(".archcore/c-%d.doc.md", i), Title: strings.Repeat("t", 900), SourceID: "local"}
+	}
+	raw, err := json.Marshal(exact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exact[3].Title += strings.Repeat("t", searchCandidateByteBudget-len(raw))
+	over := slices.Clone(exact)
+	over[3].Title += "t"
+	for _, tc := range []struct {
+		name     string
+		in       []searchIndexEntry
+		wantKept int
+	}{
+		{"fits to the byte", exact, 4},
+		{"one byte over drops the last", over, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			kept, cut, err := capCandidates(tc.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(kept) != tc.wantKept || cut != len(tc.in)-tc.wantKept {
+				t.Errorf("kept %d cut %d, want %d %d", len(kept), cut, tc.wantKept, len(tc.in)-tc.wantKept)
+			}
+			if raw, _ := json.Marshal(kept); len(raw) > searchCandidateByteBudget {
+				t.Errorf("kept candidates encode to %d bytes", len(raw))
+			}
+		})
+	}
+}
+
+// TestSearchDocuments_CandidatesKeyThePageBySource: two nested global
+// sources mount one file under one path; the twin off the page is still a
+// candidate (search-documents.spec §14.2).
+func TestSearchDocuments_CandidatesKeyThePageBySource(t *testing.T) {
+	t.Parallel()
+	base, _, globalArchs := manySourceFixture(t, "org")
+	nested := filepath.Join(globalArchs["org"], "team")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := `{"sync":"none","globals":[{"id":"org","path":"../org/.archcore"},{"id":"team","path":"../org/.archcore/team"}]}`
+	if err := os.WriteFile(filepath.Join(base, ".archcore", "settings.json"), []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureDoc(t, nested, "shared.adr.md", "Shared", "needle\n")
+
+	env := searchCandidates(t, base, map[string]any{"content": "needle", "mode": "full", "limit": 1})
+	if len(env.Index) != 1 || len(env.Candidates) != 1 {
+		t.Fatalf("page %v, candidates %v; want one row each", env.Index, env.Candidates)
+	}
+	page, twin := env.Index[0], env.Candidates[0]
+	if twin.Path != page.Path || twin.SourceID == page.SourceID {
+		t.Errorf("candidate %v is not the other source's twin of page row %v", twin, page)
+	}
 }
