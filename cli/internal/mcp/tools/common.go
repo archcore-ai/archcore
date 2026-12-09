@@ -252,3 +252,61 @@ func alwaysLoad() mcp.ToolOption {
 		t.Meta = &mcp.Meta{AdditionalFields: map[string]any{"anthropic/alwaysLoad": true}}
 	}
 }
+
+// writeWarningCode names one advisory a write tool attaches to a successful
+// response. A warning never blocks the write — spec-surface-and-legacy-types.spec.
+type writeWarningCode string
+
+const (
+	warningMissingSurface writeWarningCode = "missing_surface"
+	warningSurfaceIgnored writeWarningCode = "surface_ignored"
+	warningInvalidSurface writeWarningCode = "invalid_surface"
+	warningLegacyType     writeWarningCode = "legacy_type"
+	warningSizeCap        writeWarningCode = "size_cap"
+)
+
+// writeWarning has the shape of the add_relation warnings, so a host reads both
+// the same way.
+type writeWarning struct {
+	Code    writeWarningCode `json:"code"`
+	Message string           `json:"message"`
+}
+
+var surfaceParameterDescription = "Optional, spec only. The main surface of the spec: " +
+	strings.Join(templates.SpecSurfaces(), ", ") +
+	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning. A value outside these five is ignored with an invalid_surface warning; the write proceeds as if surface were absent."
+
+// surfaceArgument returns the surface argument, "" when absent. A supplied
+// value that is not exactly one of SpecSurfaces — empty, padded, null, or not a
+// string — reads as absent and returns an invalid_surface warning, so a call the
+// old server accepted still writes — spec-surface-and-legacy-types.spec. The
+// warning does not echo the rejected value, which bounds the response.
+func surfaceArgument(request mcp.CallToolRequest) (string, *writeWarning) {
+	raw, supplied := request.GetArguments()["surface"]
+	if !supplied {
+		return "", nil
+	}
+	if surface, ok := raw.(string); ok && templates.IsValidSurface(surface) {
+		return surface, nil
+	}
+	return "", &writeWarning{Code: warningInvalidSurface, Message: fmt.Sprintf(
+		"surface argument ignored; valid values are %s", strings.Join(templates.SpecSurfaces(), ", "))}
+}
+
+// sizeCapWarning reports a body over the cap of its type; ok is false when the
+// type has no cap or the body fits.
+func sizeCapWarning(docType, body string) (writeWarning, bool) {
+	limit, capped := templates.MaxBodyLines[templates.DocumentType(docType)]
+	if !capped {
+		return writeWarning{}, false
+	}
+	n := templates.BodyLines(body)
+	if n <= limit {
+		return writeWarning{}, false
+	}
+	return writeWarning{Code: warningSizeCap, Message: fmt.Sprintf("%s body is %d lines (cap %d); split the document by sub-surface or by actor", docType, n, limit)}, true
+}
+
+func surfaceIgnoredWarning() writeWarning {
+	return writeWarning{Code: warningSurfaceIgnored, Message: "surface applies to spec only; the argument was ignored"}
+}

@@ -1,6 +1,7 @@
 package advisory
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -537,6 +538,160 @@ func TestPrecisionFindings_GeneratedTemplatesAreClean(t *testing.T) {
 	}
 }
 
+// TestPrecisionFindings_GeneratedSurfaceTemplatesAreClean extends the invariant
+// above to every spec surface profile, read with its surface key set so the
+// profile checks run.
+func TestPrecisionFindings_GeneratedSurfaceTemplatesAreClean(t *testing.T) {
+	t.Parallel()
+	for _, surface := range templates.SpecSurfaces() {
+		t.Run(surface, func(t *testing.T) {
+			t.Parallel()
+			var findings []string
+			for _, f := range PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, surface), templates.GenerateSpecTemplate(surface)) {
+				if !strings.Contains(f, "likely a placeholder") {
+					findings = append(findings, f)
+				}
+			}
+			if len(findings) > 0 {
+				t.Errorf("generated spec %s profile produces findings:\n  %s", surface, strings.Join(findings, "\n  "))
+			}
+		})
+	}
+}
+
+func surfaceFrontmatter(t *testing.T, surface string) templates.Frontmatter {
+	t.Helper()
+	fm, _, err := templates.SplitDocument([]byte("---\ntitle: T\nstatus: draft\nsurface: " + surface + "\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fm
+}
+
+func surfaceSpecBody(surfaceSection, constraints, conformance string) string {
+	return "## Purpose & Scope\n\n" + strings.Repeat("The subject is the export queue of the reporting service. ", 4) +
+		"\n\n## Surface\n\n" + surfaceSection +
+		"\n## Normative Behavior\n\n1. The queue MUST accept a job.\n2. WHEN a job fails, the queue MUST retry it.\n" +
+		"\n## Constraints & Invariants\n\n" + constraints +
+		"\n## Failure Behavior\n\n1. IF the store is down, THEN the queue MUST reject the job.\n" +
+		"\n## Conformance\n\n" + conformance
+}
+
+const fullCheckMap = "Check map:\n\n- 1–2: TestQueue\n- F1: TestQueueStoreDown\n"
+
+func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, surface, section, constraints string
+		wantHit                             bool
+	}{
+		{name: "runtime without the heading", surface: "runtime", section: "### Configuration\n\n- k: v\n", wantHit: true},
+		{name: "protocol without the heading", surface: "protocol", section: "### Parties\n\n- a\n", wantHit: true},
+		{name: "runtime with the heading", surface: "runtime", section: "### Modes and States\n\n- idle → busy\n"},
+		{name: "look-alike in prose is not a heading", surface: "runtime", section: "Modes and States are listed elsewhere.\n", wantHit: true},
+		{name: "schema needs no modes", surface: "schema", section: "### Entities and Fields\n\n- job\n"},
+		{name: "fenced example is not a heading", surface: "runtime", section: "```\n### Modes and States\n```\n", wantHit: true},
+		{name: "tilde-fenced example is not a heading", surface: "runtime", section: "~~~\n### Modes and States\n~~~\n", wantHit: true},
+		{name: "a backtick line inside a tilde fence does not close it", surface: "runtime", section: "~~~\n```\n### Modes and States\n~~~\n", wantHit: true},
+		{name: "a shorter tilde run does not close a longer fence", surface: "runtime", section: "~~~~\n~~~\n### Modes and States\n~~~~\n", wantHit: true},
+		{name: "an unclosed fence runs to the end", surface: "runtime", section: "~~~\n### Modes and States\n", wantHit: true},
+		{name: "a tilde block with a level-2 heading does not end Surface", surface: "runtime", section: "~~~\n## Example\n~~~\n\n### Modes and States\n\n- idle\n"},
+		{name: "heading outside Surface", surface: "runtime", section: "### Configuration\n\n- k: v\n", constraints: "### Modes and States\n\n- idle\n", wantHit: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, tt.surface),
+				surfaceSpecBody(tt.section, tt.constraints+"- Constraint: 10 jobs\n", fullCheckMap)), "\n")
+			if got := strings.Contains(joined, "without a Modes and States heading"); got != tt.wantHit {
+				t.Errorf("finding = %v, want %v:\n%s", got, tt.wantHit, joined)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, conformance, want string
+	}{
+		{name: "every clause mapped", conformance: fullCheckMap},
+		{name: "a normative clause left out", conformance: "Check map:\n\n- 1: TestQueue\n- F1: TestStore\n", want: "omits clause(s) 2 "},
+		{name: "a failure clause left out", conformance: "Check map:\n\n- 1-2: TestQueue\n", want: "omits clause(s) F1 "},
+		{name: "F1 does not cover clause 1", conformance: "Check map:\n\n- F1, 2: TestQueue\n", want: "omits clause(s) 1 "},
+		{name: "no check map is not a finding", conformance: "An implementation conforms when it passes TestQueue.\n"},
+		{name: "fenced entries map nothing", conformance: "Check map:\n\n```\n- 1-2: TestQueue\n- F1: TestStore\n```\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "tilde-fenced entries map nothing", conformance: "Check map:\n\n~~~\n- 1-2: TestQueue\n- F1: TestStore\n~~~\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "a backtick line inside a tilde fence maps nothing", conformance: "Check map:\n\n~~~\n```\n- 1-2: TestQueue\n- F1: TestStore\n~~~\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "an empty mapping names no check", conformance: "Check map:\n\n- 1-2: TestQueue\n- F1:\n", want: "omits clause(s) F1 "},
+		{name: "a bullet without a colon maps nothing", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2\n- F1: TestStore\n", want: "omits clause(s) 2 "},
+		{name: "a test name is not a clause list", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2: proves it\n- F1: TestStore\n", want: "omits clause(s) 2 "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"),
+				surfaceSpecBody("### Entities and Fields\n\n- job\n", "- Constraint: 10 jobs\n", tt.conformance)), "\n")
+			hit := strings.Contains(joined, "check map omits")
+			if tt.want == "" && hit || tt.want != "" && !strings.Contains(joined, tt.want) {
+				t.Errorf("want %q, got:\n%s", tt.want, joined)
+			}
+		})
+	}
+}
+
+func TestCheckMapOmissions_WideRange(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	b.WriteString("## Normative Behavior\n\n")
+	for i := 1; i <= 101; i++ {
+		fmt.Fprintf(&b, "%d. The queue MUST accept job %d.\n", i, i)
+	}
+	b.WriteString("\n## Conformance\n\nCheck map:\n\n- 1–101: TestQueue\n")
+	if got := checkMapOmissions(strings.Split(b.String(), "\n")); len(got) != 0 {
+		t.Errorf("a range over 101 clauses omits %v", got)
+	}
+}
+
+func TestPrecisionFindings_SpecSurfaceQualityWords(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, constraints string
+		wantHit           bool
+	}{
+		{name: "latency without a number", constraints: "- Constraint: latency stays low\n", wantHit: true},
+		{name: "case-insensitive CPU", constraints: "- Constraint: cpu use stays bounded\n", wantHit: true},
+		{name: "latency with a number", constraints: "- Constraint: p99 latency under 200 ms\n"},
+		{name: "fenced quality line is an example", constraints: "~~~\n- Constraint: latency stays low\n~~~\n"},
+		{name: "look-alike word is not a quality", constraints: "- Constraint: memorynotes are kept\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"),
+				surfaceSpecBody("### Entities and Fields\n\n- job\n", tt.constraints, fullCheckMap)), "\n")
+			if got := strings.Contains(joined, "quality without a number"); got != tt.wantHit {
+				t.Errorf("finding = %v, want %v:\n%s", got, tt.wantHit, joined)
+			}
+		})
+	}
+}
+
+// TestPrecisionFindings_SpecSurfaceAbsentKeepsFindings pins that a spec without
+// surface gets none of the profile findings, whatever its body holds.
+func TestPrecisionFindings_SpecSurfaceAbsentKeepsFindings(t *testing.T) {
+	t.Parallel()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	body := surfaceSpecBody("- k\n", "- Constraint: latency stays low\n", "Check map:\n\n- 1: TestQueue\n")
+	for _, f := range PrecisionFindings(templates.TypeSpec, fm, body) {
+		for _, profile := range []string{"Modes and States", "check map omits", "quality without a number"} {
+			if strings.Contains(f, profile) {
+				t.Errorf("a spec without surface reports a profile finding: %s", f)
+			}
+		}
+	}
+}
+
 // TestPrecisionFindings_PRDTemplateNeedsFalsification guards the other side of
 // the exemption above: an unfilled prd skeleton must report its Falsification
 // placeholders.
@@ -599,6 +754,15 @@ func TestSectionTables_MatchTemplates(t *testing.T) {
 				if items := sectionItems(lines, rules); len(items) == 0 {
 					t.Errorf("%s[%q] yields no item from the %s template — the table names a form the template does not emit",
 						label, docType, docType)
+				}
+				if docType != templates.TypeSpec {
+					return
+				}
+				for _, surface := range templates.SpecSurfaces() {
+					profile := strings.Split(templates.GenerateSpecTemplate(surface), "\n")
+					if items := sectionItems(profile, rules); len(items) == 0 {
+						t.Errorf("%s[spec] yields no item from the %s profile", label, surface)
+					}
 				}
 			})
 		}
@@ -680,5 +844,133 @@ func TestSectionHelpers_IgnoreFencedHeadings(t *testing.T) {
 	}
 	if body := sectionBody(lines, templates.SectionEnforcement); !strings.Contains(body, "CI runs") {
 		t.Errorf("a fenced heading closed the section early: %q", body)
+	}
+}
+
+func journalFindings(t *testing.T, docType templates.DocumentType, body string) string {
+	t.Helper()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	for _, f := range PrecisionFindings(docType, fm, body) {
+		if strings.HasPrefix(f, "journal (") {
+			return f
+		}
+	}
+	return ""
+}
+
+func TestPrecisionFindings_JournalPatterns(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, body, want string
+	}{
+		{name: "revision heading", body: "## Revision 3\n\nText.\n", want: "line 1: revision or dated decision"},
+		{name: "Russian revision paragraph", body: "Intro.\n\nРедакция 2: поле добавлено.\n", want: "line 3: revision or dated decision"},
+		{name: "dated decision", body: "## Context\n\n**Decision of 2026-11-02:** the cache moved.\n", want: "line 3: revision or dated decision"},
+		{name: "Russian dated decision", body: "Решение от 02.11.2026: кэш перенесён.\n", want: "line 1: revision or dated decision"},
+		{name: "bare date heading", body: "## 2026-12-09\n\nShipped.\n", want: "line 1: heading is a bare date"},
+		{name: "struck-through item", body: "- ~~use Redis~~ use the file cache\n", want: "line 1: struck-through item"},
+		{name: "seven struck items cap with a count", body: strings.Repeat("- ~~a~~ b\n", 7), want: "+2 more"},
+		{name: "repeated number after a nested fence", body: "1. First.\n\n   ```\n   code\n   ```\n2. Second.\n2. Second again.\n", want: "number 2 repeated in one list"},
+		{name: "repeated number in one list", body: "1. First.\n2. Second.\n2. Second again.\n", want: "line 3: number 2 repeated in one list"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := journalFindings(t, templates.TypeDoc, tt.body); !strings.Contains(got, tt.want) {
+				t.Errorf("want %q, got %q", tt.want, got)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_JournalLookAlikes(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, body string }{
+		{name: "Revisions as a plural word", body: "Revisions are stored by git.\n"},
+		{name: "revision inside a sentence", body: "Each revision is a commit.\n"},
+		{name: "revision in a wrapped paragraph line", body: "The tool keeps one row per\nRevision of the schema.\n"},
+		{name: "decision of without a date", body: "Decision of the board is pending.\n"},
+		{name: "dated heading with words", body: "## 2026-12-09 release notes\n\nText.\n"},
+		{name: "strike-through in prose", body: "The old name ~~foo~~ is gone.\n"},
+		{name: "two lists separated by a paragraph", body: "1. One.\n2. Two.\n\nThen:\n\n1. One again.\n"},
+		{name: "two lists under two headings", body: "## A\n\n1. One.\n\n## B\n\n1. One.\n"},
+		{name: "lazy numbering of one number", body: "1. a\n1. b\n1. c\n"},
+		{name: "nested list numbers", body: "1. One.\n   1. Sub.\n   2. Sub.\n2. Two.\n"},
+		{name: "repeated number inside a fence", body: "```\n1. a\n1. b\n```\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := journalFindings(t, templates.TypeDoc, tt.body); got != "" {
+				t.Errorf("look-alike reported: %s", got)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_JournalSkipsSpecWithoutSurface(t *testing.T) {
+	t.Parallel()
+	body := "## Revision 3\n\nText.\n"
+	if got := journalFindings(t, templates.TypeSpec, body); got != "" {
+		t.Errorf("a spec without surface reports a journal finding: %s", got)
+	}
+	fm := surfaceFrontmatter(t, "schema")
+	joined := strings.Join(PrecisionFindings(templates.TypeSpec, fm, body), "\n")
+	if !strings.Contains(joined, "journal (line 1") {
+		t.Errorf("a spec with surface lacks the journal finding:\n%s", joined)
+	}
+}
+
+// TestPrecisionFindings_SpecSurfaceFindingsAreBounded pins that a long spec
+// cannot grow one finding without bound: clause lists and constraint lines are
+// capped, each line is clipped, and the rest is counted.
+func TestPrecisionFindings_SpecSurfaceFindingsAreBounded(t *testing.T) {
+	t.Parallel()
+	var normative, constraints strings.Builder
+	for n := 1; n <= 30; n++ {
+		fmt.Fprintf(&normative, "%d. The queue MUST accept job %d.\n", n, n)
+		constraints.WriteString("- Constraint: latency stays low " + strings.Repeat("and steady ", 40) + "\n")
+	}
+	body := strings.Replace(surfaceSpecBody("### Entities and Fields\n\n- job\n", constraints.String(), "Check map:\n\n- F1: TestStore\n"),
+		"1. The queue MUST accept a job.\n2. WHEN a job fails, the queue MUST retry it.\n", normative.String(), 1)
+	for _, f := range PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"), body) {
+		if !strings.Contains(f, "check map omits") && !strings.Contains(f, "quality without a number") {
+			continue
+		}
+		if !strings.Contains(f, "+25 more") || utf8.RuneCountInString(f) > 1200 {
+			t.Errorf("unbounded finding (%d runes): %s", utf8.RuneCountInString(f), f)
+		}
+	}
+}
+
+// TestPrecisionFindings_LongClauseNumberIsBounded pins bounded-and-deterministic-output
+// rule 1 for a clause identifier and a repeated journal number.
+func TestPrecisionFindings_LongClauseNumberIsBounded(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("7", 5000)
+	body := strings.Replace(surfaceSpecBody("### Entities and Fields\n\n- job\n", "- Constraint: 10 jobs\n", "Check map:\n\n- F1: TestStore\n"),
+		"1. The queue MUST accept a job.\n", long+". The queue MUST accept a job.\n", 1)
+	joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"), body), "\n")
+	if !strings.Contains(joined, "check map omits") || strings.Contains(joined, long[:50]) {
+		t.Errorf("long clause number unbounded or missing:\n%.300s", joined)
+	}
+	hits := strings.Join(journalHits([]string{long + ". a", long + ". b", "1. c"}), "\n")
+	if !strings.Contains(hits, "repeated") || strings.Contains(hits, long[:50]) {
+		t.Errorf("long repeated number unbounded or missing: %.300s", hits)
+	}
+}
+
+// TestPrecisionFindings_NoSurfaceKeepsLegacyFences pins the release baseline: a
+// spec without surface reads a tilde-fenced "## Surface" sample as v0.15.13 did,
+// where only backtick fences hide a heading, so no new missing-section finding
+// appears for the same bytes.
+func TestPrecisionFindings_NoSurfaceKeepsLegacyFences(t *testing.T) {
+	t.Parallel()
+	body := strings.Replace(surfaceSpecBody("", "- Constraint: 10 jobs\n", fullCheckMap), "## Surface\n\n", "~~~\n## Surface\n~~~\n\n", 1)
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	for _, f := range PrecisionFindings(templates.TypeSpec, fm, body) {
+		if strings.Contains(f, "missing section: ## Surface") {
+			t.Errorf("a legacy spec gained a finding: %s", f)
+		}
 	}
 }

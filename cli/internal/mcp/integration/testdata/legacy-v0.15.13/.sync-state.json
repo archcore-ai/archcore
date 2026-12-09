@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "files": {},
+  "relations": [
+    {
+      "source": "acme-spec.spec.md",
+      "target": "acme-adr.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "acme-rfc.rfc.md",
+      "target": "acme-adr.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "acme-plan.plan.md",
+      "target": "acme-spec.spec.md",
+      "type": "depends_on"
+    },
+    {
+      "source": "acme-evidence.evidence.md",
+      "target": "acme-research.research.md",
+      "type": "supports"
+    },
+    {
+      "source": "acme-cpat.cpat.md",
+      "target": "acme-rule.rule.md",
+      "type": "contradicts"
+    },
+    {
+      "source": "acme-prd.prd.md",
+      "target": "acme-idea.idea.md",
+      "type": "supersedes"
+    },
+    {
+      "source": "acme-doc.doc.md",
+      "target": "acme-guide.guide.md",
+      "type": "related"
+    }
+  ]
+}

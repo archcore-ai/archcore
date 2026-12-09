@@ -34,7 +34,7 @@ FIXTURES = {"cases": "matrix-bench.tsv", "holdout": "matrix-holdout.tsv", "fresh
 CONTRACTS = {
     "plan": ["plan/SKILL.md", "_shared/gate-contract.md", "_shared/delta-routing.md",
              "_shared/capability-granularity.md", "_shared/elicitation-contract.md", "_shared/tracks/sdd.md",
-             "_shared/tracks/decision.md", "_shared/tracks/research.md", "_shared/tracks/requirements-cascade.md"],
+             "_shared/tracks/decision.md", "_shared/tracks/research.md", "_shared/prd-contract.md"],
     "document": ["document/SKILL.md", "_shared/gate-contract.md", "_shared/elicitation-contract.md",
                  "_shared/tracks/decision.md", "_shared/tracks/describe.md", "_shared/tracks/research.md"],
     "review": ["review/SKILL.md", "_shared/gate-contract.md", "_shared/durable-context-selection.md",

@@ -94,7 +94,7 @@ setup() {
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
 | Settled choice with alternatives and reasons named in the request or evidence | `adr` |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
-| A formal traceability obligation named in the request or accepted canon | only the `brs`, `strs`, `syrs`, or `srs` levels that obligation names |
+| A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
 | A repeatable human operation the work introduces | `guide` |
 ROWS
   [ -z "$missing" ] || fail "owner rows missing from delta-routing.md:$missing"
@@ -105,9 +105,9 @@ ROWS
   c=$(flat "$CONTRACT")
   [[ "$c" == *'A `plan` needs no `spec` or `prd`'* ]] || fail "plan-alone rule missing"
   [[ "$c" == *'MUST NOT create an `idea` beside a `prd` in one invocation'* ]] || fail "no idea beside prd rule missing"
-  [[ "$c" == *'It engages requirement documents only under a named traceability obligation.'* ]] || fail "security-without-traceability rule missing"
+  [[ "$c" == *'It engages requirement documents only under a named compliance obligation.'* ]] || fail "security-without-compliance rule missing"
   [[ "$c" == *'the conductor MUST create an `adr` through the decision instrument'* ]] || fail "adr on named alternatives rule missing"
-  [[ "$c" == *'The result can be zero documents.'* ]] || fail "zero-document result missing"
+  [[ "$c" == *'WHEN no need passes, the conductor creates no document and reports one line.'* ]] || fail "zero-document result missing"
 }
 
 @test "unknown table maps the four kinds" {

@@ -1,7 +1,10 @@
 package testsupport
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,4 +52,45 @@ func corpusDoc(i int) string {
 		fmt.Fprintf(&b, "Paragraph %d describes a constraint that applies to the module.\n", b.Len())
 	}
 	return b.String()
+}
+
+// CopyLegacyCorpus copies the corpus the v0.15.13 binary generated from src into
+// dst, plus a copy of its spec that carries a surface value outside the five, so
+// a read meets one (spec-surface-and-legacy-types.spec F3).
+func CopyLegacyCorpus(tb testing.TB, src, dst string) {
+	tb.Helper()
+	if err := os.CopyFS(dst, os.DirFS(src)); err != nil {
+		tb.Fatalf("copy legacy corpus: %v", err)
+	}
+	spec, err := os.ReadFile(filepath.Join(src, "acme-spec.spec.md"))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	unknown := strings.Replace(string(spec), "status: draft\n", "status: draft\nsurface: cli\n", 1)
+	if err := os.WriteFile(filepath.Join(dst, "acme-spec-unknown-surface.spec.md"), []byte(unknown), 0o644); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// HashTree returns the sha256 of every file under root, keyed by its relative path.
+func HashTree(tb testing.TB, root string) map[string]string {
+	tb.Helper()
+	sums := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		rel, _ := filepath.Rel(root, path)
+		sums[rel] = hex.EncodeToString(sum[:])
+		return nil
+	})
+	if err != nil {
+		tb.Fatalf("hash %s: %v", root, err)
+	}
+	return sums
 }

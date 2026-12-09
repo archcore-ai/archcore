@@ -129,3 +129,12 @@ has_section() {
   grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills/review/SKILL.md" \
     || fail "review/SKILL.md grounding does not load the actor-subject compatibility file"
 }
+
+@test "plain review offers each covered journey no closeout run offered, after capture" {
+  local review capture discharge
+  review=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/review/SKILL.md" | tr -s ' ')
+  capture='none reached `closeout.capture`'
+  discharge='Run `closeout.discharge` once for each covered `journey` that no earlier'
+  [[ "$review" == *"$capture"*"$discharge"* ]] || fail "review runs the journey discharge before the capture step"
+  [[ "$review" == *"$discharge"*"including each journey of a matched plan whose discharge was skipped"* ]] || fail "review discharge omits the journeys of unfinished plans"
+}

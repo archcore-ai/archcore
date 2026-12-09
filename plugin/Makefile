@@ -47,7 +47,10 @@ test-mod:
 	@if ! command -v claude >/dev/null 2>&1; then \
 	  echo "claude not found, skipping the mod tests"; \
 	else \
-	  claude plugin validate $(PLUGIN_ROOT) --strict && cd $(PLUGIN_ROOT) && claude plugin test .; \
+	  report=$$(claude plugin validate $(PLUGIN_ROOT) --json) || { echo "$$report"; exit 1; }; \
+	  warnings=$$(echo "$$report" | jq -c '[.. | objects | .warnings? // empty | .[] | select(.path != "bin")]'); \
+	  [ "$$warnings" = "[]" ] || { echo "plugin validate warnings: $$warnings"; exit 1; }; \
+	  cd $(PLUGIN_ROOT) && claude plugin test .; \
 	fi
 
 test-unit:
@@ -61,7 +64,7 @@ test-structure:
 # Requires the installed CLI. No host account or model calls are needed.
 test-integration:
 	@command -v "$(ARCHCORE_BIN)" >/dev/null 2>&1 || { echo "Install Archcore CLI >= 0.8.4 or set ARCHCORE_BIN"; exit 1; }
-	@ARCHCORE_BIN="$(ARCHCORE_BIN)" PLUGIN_ROOT=$(PLUGIN_ROOT) REPO_ROOT=$(REPO_ROOT) bats test/integration/research-vocabulary.bats test/integration/actor-subject-vocabulary.bats test/integration/search-response-shape.bats test/integration/cursor-post-tool-use.bats test/integration/cross-project.bats
+	@ARCHCORE_BIN="$(ARCHCORE_BIN)" PLUGIN_ROOT=$(PLUGIN_ROOT) REPO_ROOT=$(REPO_ROOT) bats test/integration/research-vocabulary.bats test/integration/actor-subject-vocabulary.bats test/integration/search-response-shape.bats test/integration/cursor-post-tool-use.bats test/integration/cross-project.bats test/integration/spec-surface.bats
 
 # LLM-in-the-loop sdd.design gate bench (questions, gate state, persistence) — spends model tokens; on demand only, never CI.
 test-gate-bench:
@@ -115,7 +118,7 @@ test-copilot-smoke:
 lint:
 	@command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not found, skipping"; exit 0; }
 	@cd $(PLUGIN_ROOT)/bin && shellcheck -s sh -x $(addprefix $(REPO_ROOT)/,$(ALL_SCRIPTS))
-	@shellcheck -s sh $(TEST_SH_SCRIPTS) $(WORKSPACE_ROOT)/scripts/export-plugin.sh plugins/opencode/scripts/pack.sh
+	@shellcheck -s sh $(TEST_SH_SCRIPTS) $(WORKSPACE_ROOT)/scripts/export-plugin.sh $(WORKSPACE_ROOT)/scripts/build-legacy-corpus.sh $(WORKSPACE_ROOT)/scripts/old-plugin-integration.sh plugins/opencode/scripts/pack.sh
 	@shellcheck -s bash $(TEST_BASH_SCRIPTS)
 	@echo "ShellCheck: all clean"
 

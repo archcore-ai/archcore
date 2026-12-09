@@ -2662,6 +2662,31 @@
       "source": "mcp/read-tool-cost.plan.md",
       "target": "mcp/full-mode-names-the-next-ranked-rows.adr.md",
       "type": "depends_on"
+    },
+    {
+      "source": "document-types/spec-surface-selects-a-template-profile.adr.md",
+      "target": "plugin/spec-single-narrative-ears-bcp14.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "document-types/spec-surface-and-legacy-types.spec.md",
+      "target": "document-types/spec-surface-selects-a-template-profile.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "document-types/spec-surface-and-legacy-types.spec.md",
+      "target": "document-types/requirement-types-leave-generation.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "document-types/requirement-types-leave-generation.adr.md",
+      "target": "document-types/prd-spec-plan-content-ownership.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "code-quality/mask-code-examples-before-checking-markdown.cpat.md",
+      "target": "cli/new-markdown-checks-use-goldmark.adr.md",
+      "type": "related"
     }
   ]
 }

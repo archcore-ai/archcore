@@ -130,8 +130,12 @@ gate_text() {
   grep -Fq 'The research instrument fixes its product by the closing test' "$conductor" || { fail "missing phrase: the closing test fixes the research product"; return 1; }
   grep -Fq 'A request that
 leads with the slug `research` asks for the type `research`.' "$conductor" || [[ "$(tr '\n' ' ' < "$conductor")" == *'A request that leads with the slug `research` asks for the type `research`.'* ]] || { fail "missing phrase: a leading research slug asks for the type"; return 1; }
-  ! grep -Fq '| `rnd` |' "$conductor" || { fail "the conductor exposes an rnd entry"; return 1; }
-  ! grep -Fq '| `evidence` |' "$conductor" || { fail "the conductor exposes an evidence entry"; return 1; }
+  # The balance table lists every type; only the instrument registry holds entries.
+  local registry
+  registry=$(awk '/^## Instrument registry/{on=1; next} /^## /{on=0} on' "$conductor")
+  ! grep -Fq '| `rnd` |' <<< "$registry" || { fail "the conductor exposes an rnd entry"; return 1; }
+  ! grep -Fq '| `evidence` |' <<< "$registry" || { fail "the conductor exposes an evidence entry"; return 1; }
+  grep -Fq '| research |' <<< "$registry" || { fail "the instrument registry section was not found"; return 1; }
   grep -Fq 'enters gather directly' "$conductor" || { fail "missing phrase: one external material enters gather directly"; return 1; }
 }
 

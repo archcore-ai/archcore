@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"archcore-cli/internal/docs"
 	"archcore-cli/internal/testsupport"
+	"archcore-cli/templates"
 )
 
 func specDoc(body string) string {
@@ -79,6 +81,10 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 	writeArchcoreDoc(t, base, "done.plan.md", plan("draft", done))
 	writeArchcoreDoc(t, base, "accepted.plan.md", plan("accepted", done))
 	writeArchcoreDoc(t, base, "legacy.plan.md", plan("draft", "- [x] did it"))
+	writeArchcoreDoc(t, base, "legacy-half.plan.md", plan("draft", "- [x] did it\n- [ ] not yet"))
+	writeArchcoreDoc(t, base, "legacy-none.plan.md", plan("draft", "Do things."))
+	writeArchcoreDoc(t, base, "legacy-fenced.plan.md", plan("draft", "```\n- [x] did it\n```"))
+	writeArchcoreDoc(t, base, "legacy-accepted.plan.md", plan("accepted", "- [x] did it"))
 	writeArchcoreDoc(t, base, "open.plan.md", plan("draft", done+"\n2. [ ] T2 Do more\n   - proof: —"))
 	writeArchcoreDoc(t, base, "claimed.plan.md", plan("draft", "1. [x] T1 Do it\n   - proof: —"))
 	writeArchcoreDoc(t, base, "fenced.plan.md", plan("draft", "```\n"+done+"\n```"))
@@ -89,8 +95,161 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 			got = append(got, f.Doc)
 		}
 	}
-	if want := []string{".archcore/done.plan.md"}; !slices.Equal(got, want) {
+	if want := []string{".archcore/done.plan.md", ".archcore/legacy.plan.md"}; !slices.Equal(got, want) {
 		t.Errorf("finished plans = %q, want %q", got, want)
+	}
+}
+
+// TestCheckCorpus_FinishedPlanLanded pins corpus-check.spec#25: a legacy plan
+// whose Declared Delta targets all exist is reported only when the merge base
+// holds the plan too, so it is never new, and a branch that adds a plan with
+// its targets, or revises a landed plan to add targets, is not reported.
+func TestCheckCorpus_FinishedPlanLanded(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(delta string) string {
+		return "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n" + delta + "\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("- create: `made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "pending.plan.md", plan("- create: `never-made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "mixed.plan.md", plan("- create: `made.spec` → x.\n- adds: `never-made.spec` → y."))
+	writeArchcoreDoc(t, base, "amends.plan.md", plan("- amend: `made.spec` → clause 1."))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+
+	landed := func(got CorpusCheck) []string {
+		var docs []string
+		for _, f := range got.Findings {
+			if f.Kind == CheckFinishedPlan {
+				docs = append(docs, f.Doc+fmt.Sprint(f.New))
+			}
+		}
+		return docs
+	}
+	if got := checkCorpus(t, base); !slices.Equal(landed(got), []string{".archcore/landed.plan.mdfalse"}) || got.Totals[CheckFinishedPlan] != 1 {
+		t.Fatalf("base branch: %v, %s", landed(got), state(got))
+	}
+
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "same-branch.plan.md", plan("- create: `same-branch-made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "same-branch-made.spec.md", specDoc("Made together."))
+	gitCommit(t, base, "branch")
+	got := checkCorpus(t, base)
+	if want := []string{".archcore/landed.plan.mdfalse"}; !slices.Equal(landed(got), want) || got.Totals[CheckFinishedPlan] != 1 {
+		t.Errorf("work branch: %v, want %v; %s", landed(got), want, state(got))
+	}
+	if len(got.Blocking) != 0 {
+		t.Errorf("a landed plan blocked the gate: %v", got.Blocking)
+	}
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("- create: `made.spec` → the contract.\n- create: `revised-made.spec` → more."))
+	writeArchcoreDoc(t, base, "revised-made.spec.md", specDoc("Made on the branch."))
+	gitCommit(t, base, "revise")
+	if got := checkCorpus(t, base); len(landed(got)) != 0 || got.Totals[CheckFinishedPlan] != 0 {
+		t.Errorf("revised plan: %v, want none; %s", landed(got), state(got))
+	}
+}
+
+// TestCheckCorpus_FinishedPlanLandedInventory pins corpus-check.spec#25a for the
+// plan bytes and the target inventory: a frontmatter-only revision on the branch
+// is a revised plan, and a bare or unreadable target withholds completion.
+func TestCheckCorpus_FinishedPlanLandedInventory(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(title, delta string) string {
+		return "---\ntitle: " + title + "\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n" + delta + "\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("P", "- create: `made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "bare.plan.md", plan("P", "- create: `made.spec` → x.\n- adds: never-made.spec → y."))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+
+	count := func() int { return checkCorpus(t, base).Totals[CheckFinishedPlan] }
+	if got := count(); got != 1 {
+		t.Fatalf("base state: %d landed findings, want 1 (the bare-name plan must stay pending)", got)
+	}
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("Retitled", "- create: `made.spec` → the contract."))
+	gitCommit(t, base, "retitle")
+	if got := count(); got != 0 {
+		t.Errorf("frontmatter-only revision: %d landed findings, want 0", got)
+	}
+}
+
+// TestCheckCorpus_FinishedPlanFenceAndTargets pins that a plan example inside a
+// longer or other-character fence is not a task, and that a target list names
+// every document.
+func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
+	t.Parallel()
+	example := "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n```\n~~~\n- [x] example\n```\n"
+	if allTasksChecked(stripFrontmatter(example)) {
+		t.Error("a checked box in an example after a tilde line counts as a task")
+	}
+	// A delimiter indented 4+ spaces is fence content: the example box stays an example
+	// and the real unchecked task after it keeps the plan unfinished.
+	indented := "## Tasks\n\n```\n    ```\n- [x] example\n```\n\n- [ ] real task\n"
+	if allTasksChecked(indented) {
+		t.Error("an indented delimiter closed the fence and the example box counted")
+	}
+	// A fenced example nested in a list item is not a task, and neither is one in a block quote.
+	if allTasksChecked("## Tasks\n\n1. Write the plan.\n\n   ```\n   - [x] example\n   ```\n") {
+		t.Error("a fenced example nested in a list item counted as a task")
+	}
+	mask := fenceMask(strings.Split("> ```\n> - [x] example\n> ```\nafter", "\n"))
+	if !mask[1] || mask[3] {
+		t.Errorf("block quote fence mask = %v, want the example line inside and the line after outside", mask)
+	}
+	all := map[string]docs.Document{"made.spec": {}}
+	plan := func(delta string) docs.Document {
+		return docs.Document{Slug: "p", Type: templates.TypePlan, Content: "## Declared Delta\n\n" + delta + "\n"}
+	}
+	if !deltaTargetsExist(plan("- create: made.spec"), all) {
+		t.Error("a single bare target that exists was not read")
+	}
+	if deltaTargetsExist(plan("- create: made.spec,missing.spec"), all) {
+		t.Error("a target list with a missing document completed")
+	}
+	for _, delta := range []string{"- create: made.spec, missing.spec", "- create: made.spec; missing.spec"} {
+		if deltaTargetsExist(plan(delta), all) {
+			t.Errorf("a spaced target list with a missing document completed: %s", delta)
+		}
+	}
+	if deltaTargetsExist(plan("- create: `made.spec`, `missing.spec` → x"), all) {
+		t.Error("a backticked target list with a missing document completed")
+	}
+	if !deltaTargetsExist(plan("- create: `made.spec` → also `x.go`"), all) {
+		t.Error("a code reference in the description counted as a target")
+	}
+	if deltaTargetsExist(plan("```\n~~~\n- create: made.spec\n```"), all) {
+		t.Error("a fenced example counted as a target")
+	}
+}
+
+// TestCheckCorpus_FinishedPlanLandedSamePlanName pins that the plan bytes are
+// read by document path, so two plans with one basename compare separately.
+func TestCheckCorpus_FinishedPlanLandedSamePlanName(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(title string) string {
+		return "---\ntitle: " + title + "\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n- create: `made.spec` → x.\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "a/release.plan.md", plan("A"))
+	writeArchcoreDoc(t, base, "b/release.plan.md", plan("B"))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "b/release.plan.md", plan("B retitled"))
+	gitCommit(t, base, "retitle b")
+	var landed []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckFinishedPlan {
+			landed = append(landed, f.Doc)
+		}
+	}
+	if want := []string{".archcore/a/release.plan.md"}; !slices.Equal(landed, want) {
+		t.Errorf("landed plans = %v, want %v", landed, want)
 	}
 }
 
@@ -218,6 +377,8 @@ func TestCheckCorpus_NoBase(t *testing.T) {
 
 	outside := setupArchcoreDir(t)
 	writeArchcoreDoc(t, outside, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	writeArchcoreDoc(t, outside, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, outside, "landed.plan.md", "---\ntitle: P\nstatus: draft\n---\n\n## Declared Delta\n\n- create: `made.spec` → the contract.\n")
 
 	for name, tc := range map[string]struct{ dir, reason string }{
 		"shallow clone": {shallow, "shallow clone"},
@@ -230,6 +391,9 @@ func TestCheckCorpus_NoBase(t *testing.T) {
 		}
 		if got.Blocking[CheckMachinePath] != 1 {
 			t.Errorf("%s: blocking = %v, want the machine path", name, got.Blocking)
+		}
+		if got.Totals[CheckFinishedPlan] != 0 {
+			t.Errorf("%s: a landed plan without a base was reported: %v", name, got.Totals)
 		}
 	}
 }

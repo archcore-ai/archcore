@@ -60,7 +60,9 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 22. WHEN the first line that names an unresolved path narrates a removal, the check MUST set `historical: true` on its `unresolved_path` finding.
 23. WHEN a document cites a machine path, the check MUST report `machine_path` with the path as `subject` and its line in `line`.
 24. WHEN a `draft` proof-tracked plan has no frontier phase, the check MUST report `finished_plan`.
-25. The check MUST NOT report `finished_plan` for a legacy plan.
+25. WHEN every checkbox under `## Tasks` in a `draft` legacy plan is checked and at least one exists, the check MUST report `finished_plan`.
+25a. WHEN a `draft` legacy plan's `## Declared Delta` names one or more documents on `create` or `adds` lines, the merge base holds the same plan bytes, and every named document exists in both trees, the check MUST report `finished_plan`.
+25b. WHEN the base tree cannot be read, the check MUST NOT report a `finished_plan` of behavior 25a, so a landed plan is never new.
 26. The check MUST read the base tree without changing the index, the worktree list, or `HEAD`.
 27. WHEN the base findings lack the identity of a head finding, the check MUST set `new: true` on it.
 28. WHEN the base holds the identity of a count-bearing finding with a smaller `count`, the check MUST set `new: true` on the head finding.
@@ -110,4 +112,4 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–34, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.
+An implementation is conformant when it satisfies behaviors 1–34, including 25a and 25b, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.

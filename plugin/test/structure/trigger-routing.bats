@@ -75,10 +75,11 @@ gate_budget() {
   [ -z "$bad" ] || fail "schema violations in $ROUTING_TSV:$bad"
 }
 
-@test "fixture corpus meets minimum per-skill coverage and hits both cascade modes" {
+@test "fixture corpus meets minimum per-skill coverage and routes market and traceability requests" {
   # Guards the corpus itself against erosion: plan-task 25 requires 3+ plan,
-  # 4+ document, 3+ review, 1+ init fixtures, with sources-mode (mrd) and
-  # iso-mode (brs) cascade entries both represented.
+  # 4+ document, 3+ review, 1+ init fixtures. Market research and traced
+  # requirements route to research and to the prd since
+  # requirement-types-leave-generation.adr.
   local n_plan n_document n_review n_init
   n_plan=$(tsv_rows | awk -F'\t' '$2 == "plan"' | wc -l | tr -d ' ')
   n_document=$(tsv_rows | awk -F'\t' '$2 == "document"' | wc -l | tr -d ' ')
@@ -88,10 +89,30 @@ gate_budget() {
   [ "$n_document" -ge 4 ] || fail "need 4+ document fixtures, found $n_document"
   [ "$n_review" -ge 3 ] || fail "need 3+ review fixtures, found $n_review"
   [ "$n_init" -ge 1 ] || fail "need 1+ init fixtures, found $n_init"
-  tsv_rows | grep -F -q ':requirements-cascade.mrd' \
-    || fail "no fixture routes to sources-mode entry requirements-cascade.mrd"
-  tsv_rows | grep -F -q ':requirements-cascade.brs' \
-    || fail "no fixture routes to iso-mode entry requirements-cascade.brs"
+  tsv_rows | grep -F -q 'market research before we plan	plan	skills/_shared/tracks/research.md:research.frame' \
+    || fail "market research no longer routes to research.frame"
+  tsv_rows | grep -F -q 'trace the requirements	plan	skills/_shared/tracks/sdd.md:sdd.require' \
+    || fail "traced requirements no longer route to sdd.require"
+  ! tsv_rows | grep -F -q 'requirements-cascade' \
+    || fail "a fixture still routes to the retired requirements-cascade track"
+}
+
+@test "retired plan wording sources and iso routes to the prd with one notice, apart from market research" {
+  # Brief §11: the former `plan sources` and `plan iso` wording keeps working
+  # through context resolution, with no mode handling (command-grammar.bats); an ordinary market-research request still routes
+  # to research (fixture above).
+  local skill="$PLUGIN_ROOT/skills/plan/SKILL.md" readme="$REPO_ROOT/README.md" row
+  row=$(grep -F -- '- Former wording `sources <topic>` or `iso <topic>`' "$skill") \
+    || fail "plan/SKILL.md does not read the former sources and iso wording by context"
+  printf '%s' "$row" | grep -F -q 'sdd.require' || fail "former wording does not route to sdd.require: $row"
+  printf '%s' "$row" | grep -F -q '`sources` fills the `prd` sections Stakeholders and Operational Concept; `iso` fills Constraints and Compliance and adds a `spec` per capability' \
+    || fail "former wording does not map each form to its destination: $row"
+  printf '%s' "$row" | grep -F -q 'One report line names the `prd` sections that received the requirements.' \
+    || fail "former wording has no one-line notice: $row"
+  grep -F '| `/archcore:plan sources <topic>` |' "$readme" | grep -F -q 'product requirements of <topic>' \
+    || fail "README replacement for plan sources does not name the prd route"
+  ! grep -F '| `/archcore:plan sources <topic>` | `/archcore:plan market research' "$readme" \
+    || fail "README still maps plan sources to the market-research (research) wording"
 }
 
 @test "every fixture phrase appears in its expected skill's description" {

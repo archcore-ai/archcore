@@ -9,6 +9,7 @@ require (
 	github.com/mark3labs/mcp-go v1.5.0 // under 30 days: v1.2.0-v1.5.0 fix the stdio server (panic recovery, serialized writes, queued calls)
 	github.com/spf13/cobra v1.10.2
 	github.com/wk8/go-ordered-map/v2 v2.1.8
+	github.com/yuin/goldmark v1.8.7
 	go.yaml.in/yaml/v3 v3.0.4
 	golang.org/x/sys v0.49.0
 )

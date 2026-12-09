@@ -58,9 +58,11 @@ From the repository root, `make build` writes `bin/archcore` and `make test-inte
 
 11 tools: `list_documents`, `search_documents`, `get_document`, `create_document`, `update_document`, `remove_document`, `add_relation`, `remove_relation`, `list_relations`, `init_project`, `install_host_config`. The server starts in an empty repository; an agent bootstraps `.archcore/` through `init_project`.
 
+`create_document` and `update_document` take an optional `surface` for a `spec` (`behavior`, `interface`, `schema`, `protocol`, `runtime`). The value is written as a frontmatter key. On create without `content`, the value selects a template profile: `###` subsections under `## Surface` and a Conformance check map. A spec without `surface` gets the same template and the same post-write findings as before. Both tools can return `warnings` (`{code, message}`, the shape `add_relation` uses). A warning never blocks the write. `create_document` adds `legacy_type` for the seven legacy requirement types (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`): they stay valid and readable, and the warning names `prd` or `spec` as the type for new content. Both tools add `size_cap` when the body passes the line cap of its type (`spec`, `scenario`, `journey`: 120).
+
 ### Hooks
 
-Three events. `session-start` injects the recap of decisions and work in progress. `pre-tool-use` refuses direct writes to `.archcore/` documents and injects the documents that name the edited path. `post-tool-use` reports precision findings on a written document. Each host has a dialect for its payload and its deny shape; the plugin's `bin/` launchers call `archcore hooks <host> <event>`.
+Three events. `session-start` injects the recap of decisions and work in progress. `pre-tool-use` refuses direct writes to `.archcore/` documents and injects the documents that name the edited path. `post-tool-use` reports precision findings on a written document, including a `journal` finding for a line that records history (a revision opener, a dated decision, a bare-date heading, a struck-through item, a repeated list number). Each host has a dialect for its payload and its deny shape; the plugin's `bin/` launchers call `archcore hooks <host> <event>`.
 
 ### Configuration
 

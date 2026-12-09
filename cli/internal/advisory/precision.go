@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -24,6 +25,7 @@ import (
 const (
 	// maxPrecisionHits caps how many examples one finding lists.
 	maxPrecisionHits = 5
+	maxNumberDigits  = 9
 	// maxCrossDocHits caps the cross-document reference finding.
 	maxCrossDocHits = 3
 	// maxPassiveHits caps the subjectless-passive finding.
@@ -241,17 +243,22 @@ func Precision(baseDir, tool, docPath string) string {
 	}
 
 	docType := templates.DocumentType(templates.ExtractDocType(filepath.Base(rel)))
+	fm, body, _ := templates.SplitDocument(data)
+	var findings []string
 	// A plan is a work order that leaves the corpus when it ships; the updates it
 	// gets tick tasks during a review or a closeout, and wording advice on them
-	// costs tokens on text about to be removed. Its creation is still checked.
+	// costs tokens on text about to be removed. A journal paragraph is still
+	// reported, and its creation is still checked in full.
 	if docType == templates.TypePlan && strings.HasSuffix(tool, "update_document") {
-		return ""
+		if f := journalFinding(strings.Split(body, "\n")); f != "" {
+			findings = append(findings, f)
+		}
+	} else {
+		findings = PrecisionFindings(docType, fm, body)
+		// Kept out of PrecisionFindings: that function judges one document from
+		// its own text, and this one needs the relation graph and the store.
+		findings = append(findings, Restatement(baseDir, rel, body)...)
 	}
-	fm, body, _ := templates.SplitDocument(data)
-	findings := PrecisionFindings(docType, fm, body)
-	// Kept out of PrecisionFindings: that function judges one document from its
-	// own text, and this one needs the relation graph and the store.
-	findings = append(findings, Restatement(baseDir, rel, body)...)
 	if len(findings) == 0 {
 		return ""
 	}
@@ -330,7 +337,7 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	}
 
 	if limit, capped := templates.MaxBodyLines[docType]; capped {
-		if n := strings.Count(strings.TrimSpace(body), "\n") + 1; n > limit {
+		if n := templates.BodyLines(body); n > limit {
 			out = append(out, fmt.Sprintf("%s body is %d lines (cap %d) — %s", docType, n, limit, overCapRemedies[docType]))
 		}
 	}
@@ -346,6 +353,9 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	switch docType {
 	case templates.TypeSpec:
 		out = append(out, specFindings(body, clauses)...)
+		if surface := fm.Surface(); surface != "" {
+			out = append(out, surfaceFindings(surface, lines)...)
+		}
 	case templates.TypePRD:
 		out = append(out, prdFindings(lines)...)
 		out = append(out, falsificationFindings(lines)...)
@@ -360,7 +370,23 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	case templates.TypeScenario, templates.TypeJourney:
 		out = append(out, actorSubjectFindings(docType, lines)...)
 	}
+	// A spec without surface keeps exactly the findings of v0.15.13 —
+	// spec-surface-and-legacy-types.spec, Constraints.
+	if docType != templates.TypeSpec || fm.Surface() != "" {
+		if f := journalFinding(lines); f != "" {
+			out = append(out, f)
+		}
+	}
 	return out
+}
+
+// journalFinding reports the lines that record history, or "" when none does.
+func journalFinding(lines []string) string {
+	hits := journalHits(lines)
+	if len(hits) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("journal (%s) — state the current truth; git keeps the history", joinCapped(hits, "; "))
 }
 
 // overCapRemedies is what a finding tells the author to do past the body cap,
@@ -723,6 +749,210 @@ func specFindings(body string, clauses []string) []string {
 	}
 
 	return out
+}
+
+var (
+	sectionNormative   = templates.SectionRule{Name: "Normative Behavior"}
+	sectionFailure     = templates.SectionRule{Name: "Failure Behavior", Aliases: []string{"Error Handling"}}
+	sectionConstraints = templates.SectionRule{Name: "Constraints"}
+	sectionConformance = templates.SectionRule{Name: "Conformance"}
+	sectionSurface     = templates.SectionRule{Name: "Surface"}
+	modesHeadingRe     = regexp.MustCompile(`^#{3,6}[ \t]+Modes and States\b`)
+	checkMapRefRe      = regexp.MustCompile(`(F?)([0-9]+)(?:\s*[–-]\s*F?([0-9]+))?`)
+	checkMapRefsRe     = regexp.MustCompile(`^\s*F?[0-9]+(?:\s*[–-]\s*F?[0-9]+)?(?:\s*,\s*F?[0-9]+(?:\s*[–-]\s*F?[0-9]+)?)*\s*$`)
+	clauseNumberRe     = regexp.MustCompile(`^\s*([0-9]+)\.`)
+	digitRe            = regexp.MustCompile(`[0-9]`)
+	qualityWordRe      = buildLexiconRe(templates.QualityWords)
+)
+
+// surfaceFindings are the checks a surface profile adds to a spec. A spec
+// without surface never reaches them, so it keeps the findings of v0.15.13 —
+// spec-surface-selects-a-template-profile.adr.
+func surfaceFindings(surface string, lines []string) []string {
+	// One CommonMark pass blanks every code line, so the section readers below
+	// (which keep v0.15.13's fence scan) never see a fenced heading or item.
+	lines = slices.Clone(lines)
+	for i, fenced := range fenceMask(lines) {
+		if fenced {
+			lines[i] = ""
+		}
+	}
+	var out []string
+	if (surface == "runtime" || surface == "protocol") && !hasModesHeading(lines) {
+		out = append(out, fmt.Sprintf("surface %s without a Modes and States heading — add ### Modes and States under ## Surface", surface))
+	}
+	if missing := checkMapOmissions(lines); len(missing) > 0 {
+		out = append(out, fmt.Sprintf("Conformance check map omits clause(s) %s — map each clause to the test or check that proves it",
+			joinCapped(missing, ", ")))
+	}
+	if hits := unmeasuredConstraints(lines); len(hits) > 0 {
+		out = append(out, fmt.Sprintf("constraint names a quality without a number (%s) — state the limit with a unit",
+			joinCapped(hits, "; ")))
+	}
+	return out
+}
+
+// shortNumber bounds a displayed clause number, so one long digit run cannot
+// grow a finding without bound.
+func shortNumber(n string) string {
+	if len(n) > maxNumberDigits {
+		return n[:maxNumberDigits] + "…"
+	}
+	return n
+}
+
+// joinCapped joins the first maxPrecisionHits items and counts the rest, so a
+// long spec cannot grow one finding without bound.
+func joinCapped(items []string, sep string) string {
+	joined := strings.Join(items[:min(len(items), maxPrecisionHits)], sep)
+	if rest := len(items) - maxPrecisionHits; rest > 0 {
+		joined += fmt.Sprintf("%s+%d more", sep, rest)
+	}
+	return joined
+}
+
+// hasModesHeading reports whether ## Surface holds a Modes and States heading.
+func hasModesHeading(lines []string) bool {
+	for line := range strings.SplitSeq(sectionBody(lines, sectionSurface), "\n") {
+		if modesHeadingRe.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// checkMapOmissions returns the clause numbers a Conformance check map leaves
+// out: N for a Normative Behavior clause, FN for a Failure Behavior clause. A
+// Conformance section without a check map has nothing to compare.
+func checkMapOmissions(lines []string) []string {
+	type interval struct {
+		prefix      string
+		first, last int
+	}
+	var mapped []interval
+	inMap := false
+	for line := range strings.SplitSeq(sectionBody(lines, sectionConformance), "\n") {
+		if strings.Contains(strings.ToLower(line), "check map") {
+			inMap = true
+			continue
+		}
+		item, isItem := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !inMap || !isItem {
+			continue
+		}
+		refs, check, entry := strings.Cut(item, ":")
+		if !entry || strings.TrimSpace(check) == "" || !checkMapRefsRe.MatchString(refs) {
+			continue
+		}
+		for _, m := range checkMapRefRe.FindAllStringSubmatch(refs, -1) {
+			first, err := strconv.Atoi(m[2])
+			last := first
+			if m[3] != "" && err == nil {
+				last, err = strconv.Atoi(m[3])
+			}
+			if err == nil {
+				mapped = append(mapped, interval{m[1], first, last})
+			}
+		}
+	}
+	if !inMap {
+		return nil
+	}
+	isMapped := func(prefix, number string) bool {
+		n, err := strconv.Atoi(number)
+		return err == nil && slices.ContainsFunc(mapped, func(r interval) bool {
+			return r.prefix == prefix && r.first <= n && n <= r.last
+		})
+	}
+	var missing []string
+	for _, part := range []struct {
+		prefix string
+		rule   templates.SectionRule
+	}{{"", sectionNormative}, {"F", sectionFailure}} {
+		for _, clause := range sectionItems(lines, []templates.SectionRule{part.rule}) {
+			if m := clauseNumberRe.FindStringSubmatch(clause); m != nil && !isMapped(part.prefix, m[1]) {
+				missing = append(missing, part.prefix+shortNumber(m[1]))
+			}
+		}
+	}
+	return missing
+}
+
+// unmeasuredConstraints returns the Constraints lines that name a quality and
+// carry no digit.
+func unmeasuredConstraints(lines []string) []string {
+	var hits []string
+	for line := range strings.SplitSeq(sectionBody(lines, sectionConstraints), "\n") {
+		line = strings.TrimSpace(line)
+		if qualityWordRe.MatchString(line) && !digitRe.MatchString(line) {
+			hits = append(hits, quote(strings.TrimPrefix(line, "- ")))
+		}
+	}
+	return hits
+}
+
+var (
+	journalOpenerRe     = regexp.MustCompile(`^(?:(?:Revision|Редакция)(?:[^\p{L}]|$)|(?:Decision of|Решение от)\s+[0-9]{1,4}[-./][0-9]{1,2}[-./][0-9]{1,4})`)
+	bareDateHeadingRe   = regexp.MustCompile(`^#{1,6}[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}[ \t]*$`)
+	struckItemRe        = regexp.MustCompile(`^\s*(?:[-*+]|[0-9]+\.)\s+~~.+~~`)
+	topLevelNumberRe    = regexp.MustCompile(`^([0-9]+)\.(?:\s|$)`)
+	leadingEmphasisRe   = regexp.MustCompile(`^[*_]+`)
+	journalHeadingMarks = regexp.MustCompile(`^#{1,6}[ \t]+`)
+)
+
+// journalHits returns the body lines, numbered from 1, that record history
+// instead of the current state: a revision or dated-decision opener, a heading
+// that is a bare date, a struck-through item, or a number repeated in one list.
+func journalHits(lines []string) []string {
+	var hits []string
+	fenced := fenceMask(lines)
+	listNumbers := map[string]bool{}
+	var repeats []string
+	// A list numbered 1. 1. 1. is CommonMark's lazy numbering, not history: its
+	// repeats count only when the list holds more than one number.
+	endList := func() {
+		if len(listNumbers) > 1 {
+			hits = append(hits, repeats...)
+		}
+		repeats = nil
+		clear(listNumbers)
+	}
+	for i, line := range lines {
+		if fenced[i] {
+			// An indented code line belongs to the list item above it.
+			if line != "" && line[0] != ' ' && line[0] != '\t' {
+				endList()
+			}
+			continue
+		}
+		hit := func(what string) { hits = append(hits, fmt.Sprintf("line %d: %s", i+1, what)) }
+		trimmed := strings.TrimSpace(line)
+		isHeading := journalHeadingMarks.MatchString(line)
+		opensParagraph := i == 0 || strings.TrimSpace(lines[i-1]) == "" || journalHeadingMarks.MatchString(lines[i-1])
+		if isHeading || opensParagraph {
+			text := leadingEmphasisRe.ReplaceAllString(journalHeadingMarks.ReplaceAllString(trimmed, ""), "")
+			if journalOpenerRe.MatchString(text) {
+				hit("revision or dated decision")
+			}
+		}
+		if bareDateHeadingRe.MatchString(line) {
+			hit("heading is a bare date")
+		}
+		if struckItemRe.MatchString(line) {
+			hit("struck-through item")
+		}
+		switch m := topLevelNumberRe.FindStringSubmatch(line); {
+		case m != nil:
+			if listNumbers[m[1]] {
+				repeats = append(repeats, fmt.Sprintf("line %d: number %s repeated in one list", i+1, shortNumber(m[1])))
+			}
+			listNumbers[m[1]] = true
+		case isHeading, trimmed != "" && line[0] != ' ' && line[0] != '\t':
+			endList()
+		}
+	}
+	endList()
+	return hits
 }
 
 // findPassiveHits collects distinct subjectless passives from graded clauses,

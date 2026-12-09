@@ -39,6 +39,7 @@ Document types (sections shown are core — full templates auto-generated when c
   doc       — Reference material (tables/glossaries) · sections: Overview, Content, Examples
   spec      — Normative behavior contract of something others rely on — a boundary (API/interface/schema/protocol) or a feature/subsystem — captured after code or specified ahead of it
                 · core sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
+                · surface parameter (behavior, interface, schema, protocol, runtime) adds ### subsections under Surface and a Conformance check map
   prd       — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
   idea      — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
   plan      — Implementation plan · sections: Goal, Tasks, Acceptance Criteria, Dependencies
@@ -49,6 +50,7 @@ Document types (sections shown are core — full templates auto-generated when c
   rnd       — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
   task-type — Recurring task pattern · sections: What, When, Steps, Example, Pitfalls
   cpat      — Code pattern change · sections: What Changed, Why, Before, After, Scope
+Legacy types (mrd, brd, urd, brs, strs, syrs, srs): still valid and readable; create_document writes them and adds a legacy_type warning. Put new product and business content in a prd and new system or software requirements in a spec.
   mrd       — Market analysis · sections: Market, TAM/SAM/SOM, Competitive, Needs, Opportunity
   brd       — Business justification · sections: Objectives, Stakeholders, Constraints, ROI
   urd       — User needs · sections: Personas, Journeys, User Reqs, Usability, Acceptance
@@ -61,7 +63,7 @@ Document types (sections shown are core — full templates auto-generated when c
   srs       — ISO 29148 §9.6 software req spec
                 · sections: Scope, Software Reqs, External Interfaces, Verification Matrix
 
-Returns: JSON with path, type, category, title, status, tags (when present), and optionally nearby_documents — paths of other documents in the same directory (capped at 5, sorted alphabetically). This is a partial location hint, not a semantic ranking or a complete candidate set. Also search beyond this folder for documents that name the same subject or define a contract that the new document uses. Call add_relation only when both documents justify the claim; a new document can remain unlinked. Do not link every neighbor by default.`),
+Returns: JSON with path, type, category, title, status, tags and surface (when present), warnings (when any apply; a warning never blocks the write), and optionally nearby_documents — paths of other documents in the same directory (capped at 5, sorted alphabetically). This is a partial location hint, not a semantic ranking or a complete candidate set. Also search beyond this folder for documents that name the same subject or define a contract that the new document uses. Call add_relation only when both documents justify the claim; a new document can remain unlinked. Do not link every neighbor by default.`),
 		mcp.WithString("type",
 			mcp.Description("Document type. Choose based on the nature of the content, not the topic. If uncertain between adr and rfc: use adr only if the decision is already final."),
 			mcp.Required(),
@@ -85,6 +87,10 @@ Line form follows the type. Graded clauses (spec: Normative Behavior and Failure
 		),
 		mcp.WithString("directory",
 			mcp.Description(`Optional subdirectory inside .archcore/ where the file should be created. Use to organize documents by domain, feature, or team (e.g. "auth", "payments", "infrastructure/k8s"). If omitted, the file is created in the .archcore/ root. Must not contain ".." or start with "/".`),
+		),
+		mcp.WithString("surface",
+			mcp.Description(surfaceParameterDescription),
+			mcp.Enum(templates.SpecSurfaces()...),
 		),
 		mcp.WithArray("tags",
 			mcp.Description(`Optional. Tags for cross-cutting concerns when a document is relevant to multiple teams or domains. Format: lowercase letters, digits, and the characters - _ : |, e.g. "frontend", "team:payments". Source classes for research and evidence: source:primary, source:secondary, source:measurement, source:interview, source:dataset. A scenario or journey carries actor:<type>, component:<name>, nfr:<concern>.`),
@@ -156,6 +162,25 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 			return errorResult(tagErr.Error()), nil
 		}
 
+		surface, invalid := surfaceArgument(request)
+		var warnings []writeWarning
+		if invalid != nil {
+			warnings = append(warnings, *invalid)
+		}
+		if templates.IsLegacyType(docType) {
+			warnings = append(warnings, writeWarning{Code: warningLegacyType, Message: fmt.Sprintf(
+				"%s is a legacy type that the skills no longer generate; the document was created, and new content of this kind belongs in a %s",
+				docType, templates.LegacySuccessor(docType))})
+		}
+		switch {
+		case docType != string(templates.TypeSpec) && surface != "":
+			warnings = append(warnings, surfaceIgnoredWarning())
+			surface = ""
+		case docType == string(templates.TypeSpec) && surface == "" && invalid == nil:
+			warnings = append(warnings, writeWarning{Code: warningMissingSurface,
+				Message: "spec created without surface; pass one of " + strings.Join(templates.SpecSurfaces(), ", ") + " to get its template profile and checks"})
+		}
+
 		category := templates.CategoryForType(templates.DocumentType(docType))
 
 		baseDir := root.Root(ctx)
@@ -183,13 +208,20 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 
 		body := content
-		if body == "" {
-			body = templates.GenerateTemplate(templates.DocumentType(docType))
-		} else {
+		switch {
+		case body != "":
 			body = stripFrontmatter(body)
+		case surface != "":
+			body = templates.GenerateSpecTemplate(surface)
+		default:
+			body = templates.GenerateTemplate(templates.DocumentType(docType))
 		}
 
-		fileContent, err := buildDocumentFile(templates.Frontmatter{Title: title, Status: status, Tags: tags}, body)
+		fm := templates.Frontmatter{Title: title, Status: status, Tags: tags}
+		if surface != "" {
+			fm.SetSurface(surface)
+		}
+		fileContent, err := buildDocumentFile(fm, body)
 		if err != nil {
 			return nil, err
 		}
@@ -224,6 +256,16 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 		if len(tags) > 0 {
 			result["tags"] = tags
+		}
+
+		if surface != "" {
+			result["surface"] = surface
+		}
+		if w, over := sizeCapWarning(docType, body); over {
+			warnings = append(warnings, w)
+		}
+		if len(warnings) > 0 {
+			result["warnings"] = warnings
 		}
 
 		populateNearbyDocuments(baseDir, relPath, result)
