@@ -229,9 +229,10 @@ not apply on this track.
 
 ### gate: closeout.discharge
 
-- Purpose: Remove the completed `plan` from the corpus.
+- Purpose: Remove the completed `plan` from the corpus, and each scoped
+  `journey` whose path a covering `spec` and its `scenario` now hold.
 - Entry conditions:
-  - skip_when: the branch scope matches no `plan` document; or a task or
+  - skip_when: the branch scope matches no `plan` and no covered `journey`; or a task or
     acceptance criterion of that plan carries a verdict other than fulfilled. The gate
     names the unmet condition in the report and exits.
   - A staged, unstaged, or untracked plan follows the same completion and
@@ -252,7 +253,8 @@ not apply on this track.
 - Exit checks:
   - blocking: every `remove_document` call was preceded by the user's
     confirmation naming that specific plan.
-  - blocking: `remove_document` targeted only `plan` documents at this gate.
+  - blocking: `remove_document` targeted only `plan` documents and `journey`
+    documents with a covering `spec` and a `scenario` that `implements` the `journey`.
   - blocking: the executing skill modified no code file.
   - advisory: the report names each removed plan, the units written at
     `closeout.capture` or their absence, and any verified recovery commit.
@@ -269,7 +271,7 @@ not apply on this track.
 
 ## Discharge report
 
-Report only, `plan` excepted. WHEN `closeout.accept` completes its status
+Report only, `plan` and a covered `journey` excepted. WHEN `closeout.accept` completes its status
 transitions, the executing skill MUST list the discharge candidates in the
 final report — the scoped documents whose unique information is absorbed
 elsewhere — per these type defaults:
@@ -288,7 +290,8 @@ elsewhere — per these type defaults:
   legacy `mrd`, `brd`, or `urd` whose consuming `prd` is accepted, is flagged
   as closable, with the condition that holds.
 
-Only `plan` leaves the corpus on this track, because a completed plan's
+Only `plan` and a covered `journey` leave the corpus on this track; the
+`spec` and its `scenario` hold a covered journey's path. A completed plan's
 statements belong to the `spec` it implements, to the branch commits, and to
 whatever `closeout.capture` wrote — nothing unique survives the work.
 Every other type keeps its residual value. The `archived` status value does not exist in the kernel;

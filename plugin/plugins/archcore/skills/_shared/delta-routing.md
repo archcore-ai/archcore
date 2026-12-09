@@ -52,7 +52,9 @@ Run after context resolution, before any question and any document creation:
    name the future reader task, the missing content kind, the owning type or
    existing owner, the evidence, and why no existing document holds it. A
    need without a named reader, consumer, or observable use in the request,
-   code, or graph fails the test. The result can be zero documents.
+   code, or graph fails the test. The result can be zero documents. Zero
+   documents is the default: WHEN no need passes, the conductor creates no
+   document and reports one line.
 5. Merge claims that share one owner and one verification.
 6. Map each passing need to an owner per the owner table, then to its
    instrument per the instrument registry.
@@ -92,6 +94,40 @@ Selection rules:
    documents only under a named compliance obligation.
 5. WHEN the request names alternatives with reasons for a settled choice, the
    conductor MUST create an `adr` through the decision instrument.
+
+## Balance table
+
+Every type the CLI accepts has one row. A generated type names the instrument
+that produces it, the trigger that engages it, the consumer that reads it, and
+the exit that ends it. A legacy type has no instrument; an explicit type request
+still creates it (`explicit-type-request-wins.adr`). `type-balance.bats` checks
+this table against `ValidTypes` in `@cli/templates/templates.go`.
+
+| Type | Instrument | Trigger | Consumer | Exit |
+|---|---|---|---|---|
+| `idea` | concept | unsettled concept with a distinct value question | `sdd.require` | becomes a `prd`; with no relation, the review batch offers "develop into a `prd`" or "reject" |
+| `prd` | intent | product outcome beyond one contract | `sdd.design` | closeout flags it closable when its success metrics verify |
+| `spec` | contract, describe | depended-on behavior, interface, invariant, or failure response | code, `scenario`, review verdicts | `closeout.accept` sets `accepted`; later changes amend it in place |
+| `scenario` | illustrate | a capability that meets the illustrate condition | `closeout.verify` readiness | `accepted` after a reader confirms its examples |
+| `journey` | intent, beside the `prd` | user path before a covering contract | `sdd.design`, `sdd.illustrate` | `closeout.discharge` removes it when a covering `spec` and its `scenario` exist |
+| `plan` | decompose | two or more dependent tasks, a coordination need, or a handoff | the executing agent, `closeout.verify` | `closeout.discharge` removes it; review removes a hung plan |
+| `guide` | runbook, describe | a repeatable human operation | the operator | actualize amends it on drift |
+| `adr` | decision | settled choice with alternatives and reasons | review verdicts, code citations | a newer `adr` `supersedes` it |
+| `rfc` | decision | open choice the team still debates | decision resolution | the resolving `adr` `extends` it |
+| `rule` | decision cascade, explicit type request | team standard | pre-write injection, review verdicts | a newer `rule` `supersedes` it, or status `rejected` |
+| `doc` | describe | reference material | readers, search | actualize amends or cuts it on drift |
+| `task-type` | describe, review capture | a procedure repeated across tasks | agents running that task | actualize amends it, or the review batch removes it |
+| `cpat` | review capture, explicit type request | a code pattern change | pre-write injection | the review batch removes it when the pattern is gone |
+| `research` | research | coverage of a territory, a fact about the outside world | `prd`, `rnd`, and `spec` authors | `accepted` while the synthesis is current; closeout flags it closable |
+| `rnd` | research, spike | a pending decision with missing evidence | the decision instrument | its recommendation sets `accepted` or `rejected` |
+| `evidence` | research gather, `/archcore:document` | one external material | `research`, `rnd` | stays with the document it `supports` or `contradicts` |
+| `mrd` | none (legacy) | explicit type request | existing readers, `sdd.require` grounding | review migration batch |
+| `brd` | none (legacy) | explicit type request | existing readers, `sdd.require` grounding | review migration batch |
+| `urd` | none (legacy) | explicit type request | existing readers, `sdd.require` grounding | review migration batch |
+| `brs` | none (legacy) | explicit type request | existing readers | review migration batch |
+| `strs` | none (legacy) | explicit type request | existing readers | review migration batch |
+| `syrs` | none (legacy) | explicit type request | existing readers | review migration batch |
+| `srs` | none (legacy) | explicit type request | existing readers, `sdd.require` grounding | review migration batch |
 
 ## Unknown table
 

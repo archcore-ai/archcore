@@ -183,8 +183,7 @@ check 1, and Deep check 2 — with
 exactly one verdict, `spec-wrong`, `code-wrong`, or `ok`, per the
 definitions in `skills/_shared/verdict-contract.md`. Track mapping: cascade
 and temporal findings that need a document change land on `spec-wrong`.
-[assumption] The source protocol scored severity (critical / cascade /
-temporal), not direction; the direction split is this track's mapping.
+[assumption] The source protocol scored severity (critical / cascade / temporal), not direction; the direction split is this track's mapping.
 Observations — line anchors, dangling code citations, the sampled claim
 counts, type fitness, and relation candidates — carry no verdict and do not
 enter the fix budget. A cut candidate that passes the cut test is a `cut`
@@ -236,6 +235,7 @@ draft. The forms per finding:
   repeated procedure — goes in its line as a note; the batch creates no
   document.
 - Spec without `surface` in scope: one line per spec in the same batch with the value that "Surface profiles" in `skills/_shared/spec-contract.md` selects, recommended answer "apply"; call `update_document` with `surface` only when its version gate returns `yes`, otherwise drop these lines.
+- Legacy-type document (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`) or `idea` with no relation, in scope: one line per document in the same batch — a legacy type proposes moving its content into a `prd` section or a `spec`, recommended "keep"; an `idea` proposes "develop into a `prd` through `/archcore:plan <idea title>`" or "reject" (status `rejected`), recommended "reject".
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
 - `add` line: call `add_relation` for each `add` line the user keeps.

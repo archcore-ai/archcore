@@ -120,6 +120,7 @@ On a plain branch review, after step 2 and any actualize fixes:
 5. Never infer completion from branch readiness alone. The track's plain-review entry rule decides which gates run after `closeout.verify`.
 6. IF matched plans exist but none reached `closeout.capture`, THEN run the durable-context selection over the branch scope, including the delivered units of each unfinished plan; the unfinished plan stays, and no removal is offered for it.
 7. Run the hung-plan check (actualize check 7) over every `plan` step 2 did not match and offer its batch per the actualize fix forms — on every branch review, with or without a drift signal, so a finished plan leaves the corpus without the user asking for staleness. No hung plan → one line: "No hung plans."
+8. WHEN the review finds one change repeated in two or more scoped files or commits and no `cpat` or `task-type` covers it, add one proposal line per pattern to the one batch this run confirms (the actualize fix batch or the closeout confirmation): `cpat` for a code pattern change, `task-type` for a repeated procedure, recommended answer "create". The durable-context selection composes a kept line; the `archcore-auditor` agent only reports the pattern and writes nothing.
 
 The durable-context selection follows `skills/_shared/durable-context-selection.md`. It treats an ambiguously matched plan as no match, and it never selects a `journey`.
 

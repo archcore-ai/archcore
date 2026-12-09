@@ -75,7 +75,19 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
 
 ### Phase 3: Legacy requirement types and prd sections
 
-Covers: spec-surface-and-legacy-types#5-6; expand when Phase 2 is proven.
+9. [x] T9 Add the legacy predicate and the legacy_type warning to create_document
+
+   - files: @cli/templates/templates.go @cli/internal/mcp/tools/create_document.go
+   - covers: spec-surface-and-legacy-types#5-6
+   - done when: `cd cli && go test ./templates ./internal/mcp/integration -run 'LegacyType|TestLegacyCorpus'` passes
+   - proof: go test ./templates ./internal/mcp/integration -run 'LegacyType|TestLegacyCorpus' passes @ 1d6f64c2
+
+10. [x] T10 Route market and traced requirements to research, prd, and spec, and retire the requirements-cascade track
+
+   - files: @plugin/plugins/archcore/skills/_shared/delta-routing.md @plugin/plugins/archcore/skills/_shared/prd-contract.md
+   - covers: none
+   - done when: `bats plugin/test/structure/` passes and no fixture routes to `requirements-cascade`
+   - proof: bats plugin/test/structure/ passes @ 1d6f64c2
 
 ### Phase 4: Balance table and type exits
 

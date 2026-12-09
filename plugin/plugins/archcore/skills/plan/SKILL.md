@@ -1,7 +1,7 @@
 ---
 name: plan
 argument-hint: "[topic]"
-description: "Plan future work, investigate before building, research a topic, or compare the alternatives for a choice. Takes optional free text. The skill reads the request, open drafts, accepted canon, branch, and code, then creates only the documents a later reader needs — none for a small fix. Use for 'plan the X redesign', 'create a roadmap', 'plan a new feature', 'plan the onboarding journey', 'investigate X before we plan', 'compare the alternatives for Y', 'REST or a queue? two teams disagree', 'I need market research before we plan', 'we are regulated — trace the requirements'. With no arguments it resumes an open planning draft or offers what to plan next. Not for recording a decision or documenting existing code — use /archcore:document. Not for checking docs against code — use /archcore:review."
+description: "Plan future work, investigate before building, research a topic, or compare the alternatives for a choice. Takes optional free text. The skill reads the request, open drafts, accepted canon, branch, and code, then creates only the documents a later reader needs — none by default. Use for 'plan the X redesign', 'create a roadmap', 'plan a new feature', 'plan the onboarding journey', 'investigate X before we plan', 'compare the alternatives for Y', 'REST or a queue? two teams disagree', 'I need market research before we plan', 'we are regulated — trace the requirements'. With no arguments it resumes an open planning draft or offers what to plan next. Not for recording a decision or documenting existing code — use /archcore:document. Not for checking docs against code — use /archcore:review."
 ---
 
 # /archcore:plan
@@ -19,7 +19,7 @@ precedent.
 - "Plan a new feature for CSV export" → typically one `spec` and one `plan`
 - "Upgrade the HTTP client across three services with a coordinated rollout" → a `plan` alone
 - "Plan the notifications platform" → a `prd`, one `spec` per capability, one `plan`
-- "Fix the typo in the onboarding copy" → no document; implement directly
+- A request whose claims pass no document-need test → no document; implement directly
 - "I need market research before we plan" → `research`
 - "We must trace these requirements for the auditor" → the `prd` Constraints and Compliance section, and a `spec` per capability
 - "Investigate X before we plan" → `research`; "Compare the alternatives for Y" → `rnd`
