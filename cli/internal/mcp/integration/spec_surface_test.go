@@ -314,21 +314,21 @@ func TestSurfaceArgument_SuppliedNonMembersAreInvalid(t *testing.T) {
 	base := initArchcore(t)
 	c := newTestClient(t, base)
 	long := strings.Repeat("x", 5000)
-	for i, value := range []string{"", " runtime ", long} {
+	for i, value := range []any{"", " runtime ", long, nil} {
 		check := func(tool string, got writeResponse) {
 			t.Helper()
 			if codes := warningCodes(got); len(codes) != 1 || codes[0] != "invalid_surface" {
-				t.Errorf("%s(%.12q) warnings = %v, want [invalid_surface]", tool, value, codes)
+				t.Errorf("%s(%.12v) warnings = %v, want [invalid_surface]", tool, value, codes)
 				return
 			}
-			if msg := got.Warnings[0].Message; len(msg) > 300 || (len(value) > 3 && strings.Contains(msg, value)) {
+			if msg := got.Warnings[0].Message; len(msg) > 300 || (value == long && strings.Contains(msg, long)) {
 				t.Errorf("%s warning echoes or is unbounded (%d bytes)", tool, len(msg))
 			}
 		}
 		created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "s" + strconv.Itoa(i), "surface": value}))
 		check("create_document", created)
 		if fm, _, file := readDoc(t, base, created.Path); fm.Surface() != "" {
-			t.Errorf("surface %.12q was written:\n%.200s", value, file)
+			t.Errorf("surface %.12v was written:\n%.200s", value, file)
 		}
 		check("update_document", decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "surface": value})))
 	}

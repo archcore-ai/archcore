@@ -807,7 +807,7 @@ func joinCapped(items []string, sep string) string {
 // outside a fenced block.
 func hasModesHeading(lines []string) bool {
 	surface := strings.Split(sectionBody(lines, sectionSurface), "\n")
-	fenced := fencedLines(surface)
+	fenced := fenceMask(surface)
 	for i, line := range surface {
 		if !fenced[i] && modesHeadingRe.MatchString(line) {
 			return true
@@ -821,7 +821,7 @@ func hasModesHeading(lines []string) bool {
 // Conformance section without a check map has nothing to compare.
 func checkMapOmissions(lines []string) []string {
 	conformance := strings.Split(sectionBody(lines, sectionConformance), "\n")
-	fenced := fencedLines(conformance)
+	fenced := fenceMask(conformance)
 	mapped := map[string]bool{}
 	inMap := false
 	for i, line := range conformance {
@@ -896,10 +896,10 @@ var (
 // that is a bare date, a struck-through item, or a number repeated in one list.
 func journalHits(lines []string) []string {
 	var hits []string
-	fenced := fencedLines(lines)
+	fenced := fenceMask(lines)
 	listNumbers := map[string]bool{}
 	for i, line := range lines {
-		if fenced[i] || isFence(line) {
+		if fenced[i] {
 			clear(listNumbers)
 			continue
 		}
@@ -1117,8 +1117,7 @@ func walkSection(lines []string, match func(heading string) bool, visit func(lin
 }
 
 func isFence(line string) bool {
-	trimmed := strings.TrimLeft(line, " \t\r\f\v")
-	return strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")
+	return strings.HasPrefix(strings.TrimLeft(line, " \t\r\f\v"), "```")
 }
 
 // fenceCount counts the fence markers, so an unpaired run can be recognized

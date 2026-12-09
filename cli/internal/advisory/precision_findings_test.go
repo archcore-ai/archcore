@@ -592,6 +592,9 @@ func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
 		{name: "schema needs no modes", surface: "schema", section: "### Entities and Fields\n\n- job\n"},
 		{name: "fenced example is not a heading", surface: "runtime", section: "```\n### Modes and States\n```\n", wantHit: true},
 		{name: "tilde-fenced example is not a heading", surface: "runtime", section: "~~~\n### Modes and States\n~~~\n", wantHit: true},
+		{name: "a backtick line inside a tilde fence does not close it", surface: "runtime", section: "~~~\n```\n### Modes and States\n~~~\n", wantHit: true},
+		{name: "a shorter tilde run does not close a longer fence", surface: "runtime", section: "~~~~\n~~~\n### Modes and States\n~~~~\n", wantHit: true},
+		{name: "an unclosed fence runs to the end", surface: "runtime", section: "~~~\n### Modes and States\n", wantHit: true},
 		{name: "heading outside Surface", surface: "runtime", section: "### Configuration\n\n- k: v\n", constraints: "### Modes and States\n\n- idle\n", wantHit: true},
 	}
 	for _, tt := range tests {
@@ -618,6 +621,7 @@ func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
 		{name: "no check map is not a finding", conformance: "An implementation conforms when it passes TestQueue.\n"},
 		{name: "fenced entries map nothing", conformance: "Check map:\n\n```\n- 1-2: TestQueue\n- F1: TestStore\n```\n", want: "omits clause(s) 1, 2, F1 "},
 		{name: "tilde-fenced entries map nothing", conformance: "Check map:\n\n~~~\n- 1-2: TestQueue\n- F1: TestStore\n~~~\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "a backtick line inside a tilde fence maps nothing", conformance: "Check map:\n\n~~~\n```\n- 1-2: TestQueue\n- F1: TestStore\n~~~\n", want: "omits clause(s) 1, 2, F1 "},
 		{name: "an empty mapping names no check", conformance: "Check map:\n\n- 1-2: TestQueue\n- F1:\n", want: "omits clause(s) F1 "},
 		{name: "a bullet without a colon maps nothing", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2\n- F1: TestStore\n", want: "omits clause(s) 2 "},
 		{name: "a test name is not a clause list", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2: proves it\n- F1: TestStore\n", want: "omits clause(s) 2 "},
@@ -935,5 +939,20 @@ func TestPrecisionFindings_LongClauseNumberIsBounded(t *testing.T) {
 	hits := strings.Join(journalHits([]string{long + ". a", long + ". b"}), "\n")
 	if !strings.Contains(hits, "repeated") || strings.Contains(hits, long[:50]) {
 		t.Errorf("long repeated number unbounded or missing: %.300s", hits)
+	}
+}
+
+// TestPrecisionFindings_NoSurfaceKeepsLegacyFences pins the release baseline: a
+// spec without surface reads a tilde-fenced "## Surface" sample as v0.15.13 did,
+// where only backtick fences hide a heading, so no new missing-section finding
+// appears for the same bytes.
+func TestPrecisionFindings_NoSurfaceKeepsLegacyFences(t *testing.T) {
+	t.Parallel()
+	body := strings.Replace(surfaceSpecBody("", "- Constraint: 10 jobs\n", fullCheckMap), "## Surface\n\n", "~~~\n## Surface\n~~~\n\n", 1)
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	for _, f := range PrecisionFindings(templates.TypeSpec, fm, body) {
+		if strings.Contains(f, "missing section: ## Surface") {
+			t.Errorf("a legacy spec gained a finding: %s", f)
+		}
 	}
 }

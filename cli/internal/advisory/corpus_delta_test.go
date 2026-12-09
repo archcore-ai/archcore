@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"archcore-cli/internal/docs"
 	"archcore-cli/internal/testsupport"
+	"archcore-cli/templates"
 )
 
 func specDoc(body string) string {
@@ -172,6 +174,57 @@ func TestCheckCorpus_FinishedPlanLandedInventory(t *testing.T) {
 	gitCommit(t, base, "retitle")
 	if got := count(); got != 0 {
 		t.Errorf("frontmatter-only revision: %d landed findings, want 0", got)
+	}
+}
+
+// TestCheckCorpus_FinishedPlanFenceAndTargets pins that a plan example inside a
+// longer or other-character fence is not a task, and that a target list names
+// every document.
+func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
+	t.Parallel()
+	example := "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n```\n~~~\n- [x] example\n```\n"
+	if allTasksChecked(stripFrontmatter(example)) {
+		t.Error("a checked box in an example after a tilde line counts as a task")
+	}
+	all := map[string]docs.Document{"made.spec": {}}
+	plan := func(delta string) docs.Document {
+		return docs.Document{Slug: "p", Type: templates.TypePlan, Content: "## Declared Delta\n\n" + delta + "\n"}
+	}
+	if !deltaTargetsExist(plan("- create: made.spec"), all) {
+		t.Error("a single bare target that exists was not read")
+	}
+	if deltaTargetsExist(plan("- create: made.spec,missing.spec"), all) {
+		t.Error("a target list with a missing document completed")
+	}
+	if deltaTargetsExist(plan("```\n~~~\n- create: made.spec\n```"), all) {
+		t.Error("a fenced example counted as a target")
+	}
+}
+
+// TestCheckCorpus_FinishedPlanLandedSamePlanName pins that the plan bytes are
+// read by document path, so two plans with one basename compare separately.
+func TestCheckCorpus_FinishedPlanLandedSamePlanName(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(title string) string {
+		return "---\ntitle: " + title + "\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n- create: `made.spec` → x.\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "a/release.plan.md", plan("A"))
+	writeArchcoreDoc(t, base, "b/release.plan.md", plan("B"))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "b/release.plan.md", plan("B retitled"))
+	gitCommit(t, base, "retitle b")
+	var landed []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckFinishedPlan {
+			landed = append(landed, f.Doc)
+		}
+	}
+	if want := []string{".archcore/a/release.plan.md"}; !slices.Equal(landed, want) {
+		t.Errorf("landed plans = %v, want %v", landed, want)
 	}
 }
 

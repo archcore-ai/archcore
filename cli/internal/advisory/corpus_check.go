@@ -126,7 +126,7 @@ var (
 	planHeadingRe  = regexp.MustCompile(`^##\s+(.+?)\s*$`)
 	taskCheckboxRe = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
 	// deltaTargetRe reads the document a Declared Delta line creates or adds to.
-	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*(?:`([^`\\s]+)`|([^\\s`,;]+))?")
+	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*(?:`([^`\\s]+)`|([^\\s`]+))?")
 	wordRe         = regexp.MustCompile(`[\p{L}\p{N}_]+`)
 	packageMarkers = []string{"package.json", "go.mod", "Cargo.toml", "pyproject.toml"}
 )
@@ -172,11 +172,13 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	all := make(map[string]docs.Document)
 	c.status = make(map[string]string)
 	c.types = make(map[string]templates.DocumentType)
+	c.raw = make(map[string]string)
 	var live []docs.Document
 	for _, d := range corpus {
 		all[d.Slug+"."+string(d.Type)] = d
 		c.status[d.Path] = string(d.Status)
 		c.types[d.Path] = d.Type
+		c.raw[d.Path] = d.Content
 		if d.Status != templates.StatusRejected && inCheckScope(d.Path, scope) {
 			d.Content = stripFrontmatter(d.Content)
 			live = append(live, d)
@@ -212,6 +214,8 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 }
 
 type checkRun struct {
+	// raw holds each document's file bytes by path, frontmatter included.
+	raw  map[string]string
 	ctx  context.Context
 	base string
 	// head is the working tree when base is an exported merge-base tree, and
@@ -449,7 +453,7 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 		if allTasksChecked(d.Content) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
 		} else if deltaTargetsExist(d, all) {
-			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: all[d.Slug+"."+string(d.Type)].Content})
+			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: c.raw[d.Path]})
 		}
 	}
 }
@@ -457,14 +461,11 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 // allTasksChecked reports whether the Tasks section holds a checkbox and no
 // unchecked one. A checkbox inside a fence or outside Tasks is not a task.
 func allTasksChecked(content string) bool {
-	section, inFence, checked := "", false, 0
+	section, checked := "", 0
+	var fence fenceTracker
 	for line := range strings.SplitSeq(content, "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		if fence := strings.TrimSpace(line); strings.HasPrefix(fence, "```") || strings.HasPrefix(fence, "~~~") {
-			inFence = !inFence
-			continue
-		}
-		if inFence {
+		if fence.next(line) {
 			continue
 		}
 		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
@@ -487,14 +488,11 @@ func allTasksChecked(content string) bool {
 // deltaTargetsExist reports whether the plan's Declared Delta has at least one
 // create or adds target and the corpus holds every one of them.
 func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
-	section, inFence, targets := "", false, 0
+	section, targets := "", 0
+	var fence fenceTracker
 	self := plan.Slug + "." + string(plan.Type)
 	for line := range strings.SplitSeq(plan.Content, "\n") {
-		if fence := strings.TrimSpace(line); strings.HasPrefix(fence, "```") || strings.HasPrefix(fence, "~~~") {
-			inFence = !inFence
-			continue
-		}
-		if inFence {
+		if fence.next(line) {
 			continue
 		}
 		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
@@ -508,15 +506,24 @@ func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 		if m == nil {
 			continue
 		}
-		// A bare name is a target too; a line with no readable target withholds completion.
-		target := cmp.Or(m[1], m[2])
-		if target == self {
-			continue
+		// A bare name is a target too, and a comma or semicolon list names several;
+		// a line with no readable target withholds completion.
+		named := []string{m[1]}
+		if m[1] == "" {
+			named = strings.FieldsFunc(strings.TrimRight(m[2], ".,;:"), func(r rune) bool { return r == ',' || r == ';' })
 		}
-		if _, ok := all[target]; !ok {
+		if len(named) == 0 {
 			return false
 		}
-		targets++
+		for _, target := range named {
+			if target == self {
+				continue
+			}
+			if _, ok := all[target]; !ok {
+				return false
+			}
+			targets++
+		}
 	}
 	return targets > 0
 }

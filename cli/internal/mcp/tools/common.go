@@ -277,13 +277,13 @@ var surfaceParameterDescription = "Optional, spec only. The main surface of the 
 	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning. A value outside these five is ignored with an invalid_surface warning; the write proceeds as if surface were absent."
 
 // surfaceArgument returns the surface argument, "" when absent. A supplied
-// value that is not exactly one of SpecSurfaces — empty, padded, or not a
+// value that is not exactly one of SpecSurfaces — empty, padded, null, or not a
 // string — reads as absent and returns an invalid_surface warning, so a call the
 // old server accepted still writes — spec-surface-and-legacy-types.spec. The
 // warning does not echo the rejected value, which bounds the response.
 func surfaceArgument(request mcp.CallToolRequest) (string, *writeWarning) {
 	raw, supplied := request.GetArguments()["surface"]
-	if !supplied || raw == nil {
+	if !supplied {
 		return "", nil
 	}
 	if surface, ok := raw.(string); ok && templates.IsValidSurface(surface) {
