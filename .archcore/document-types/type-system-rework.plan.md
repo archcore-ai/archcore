@@ -107,7 +107,33 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
 
 ### Phase 5: Write checks
 
-Covers: spec-surface-and-legacy-types#8, spec-surface-and-legacy-types#13-15; expand when Phase 4 is proven.
+13. [x] T13 Add the size_cap warning to create_document and update_document
+
+   - files: @cli/internal/mcp/tools/common.go
+   - covers: spec-surface-and-legacy-types#8
+   - done when: `cd cli && go test ./internal/mcp/integration -run TestWriteWarnings_SizeCap` passes
+   - proof: go test ./internal/mcp/integration -run TestWriteWarnings_SizeCap passes @ 73477fb7
+
+14. [x] T14 Add the journal finding to the post-write precision check
+
+   - files: @cli/internal/advisory/precision.go
+   - covers: spec-surface-and-legacy-types#13
+   - done when: `cd cli && go test ./internal/advisory -run Journal` passes, look-alikes included
+   - proof: go test ./internal/advisory -run Journal passes @ 73477fb7
+
+15. [x] T15 Print the document count per type in archcore status
+
+   - files: @cli/cmd/status.go
+   - covers: spec-surface-and-legacy-types#14-15
+   - done when: `cd cli && go test ./cmd -run TestStatus_TypeCounts` passes
+   - proof: go test ./cmd -run TestStatus_TypeCounts passes @ 08580888
+
+16. [x] T16 Report finished_plan for a landed legacy plan
+
+   - files: @cli/internal/advisory/corpus_delta.go
+   - covers: none
+   - done when: `cd cli && go test ./internal/advisory -run FinishedPlan` passes
+   - proof: go test ./internal/advisory -run FinishedPlan passes @ a1cb8020
 
 ## Waiting on
 
