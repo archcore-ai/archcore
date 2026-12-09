@@ -88,6 +88,7 @@ func collectStatus(baseDir string) *statusReport {
 	r.merge(checkFiles(corpus, scanErr))
 	r.merge(checkGlobalSources(baseDir))
 	r.merge(checkTagHygiene(localDocuments(corpus), scanErr))
+	r.merge(checkTypeCounts(corpus, scanErr))
 	r.merge(checkManifest(baseDir))
 	return r
 }
@@ -251,6 +252,36 @@ func checkTagHygiene(corpus []docs.Document, scanErr error) *statusReport {
 		r.okf("Tag hygiene OK (%d unique tag(s))", len(tagCount))
 	}
 
+	return r
+}
+
+// checkTypeCounts reports how many local documents each type holds and which
+// valid types hold none. It reads the corpus the other checks already scanned.
+func checkTypeCounts(corpus []docs.Document, scanErr error) *statusReport {
+	r := &statusReport{}
+	if scanErr != nil {
+		return r
+	}
+	count := make(map[string]int)
+	for _, doc := range corpus {
+		count[string(doc.Type)]++
+	}
+	var held, none []string
+	for _, t := range templates.ValidTypes() {
+		if count[t] > 0 {
+			held = append(held, fmt.Sprintf("%s %d", t, count[t]))
+		} else {
+			none = append(none, t)
+		}
+	}
+	line := "Documents by type: " + strings.Join(held, ", ")
+	if len(held) == 0 {
+		line = "Documents by type: none"
+	}
+	if len(none) > 0 {
+		line += "; no document of type " + strings.Join(none, ", ")
+	}
+	r.ok(line)
 	return r
 }
 

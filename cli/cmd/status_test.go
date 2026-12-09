@@ -602,3 +602,39 @@ func TestCheckFrontmatter_ClosedAtEOF(t *testing.T) {
 		t.Errorf("a block closed at EOF must pass, got:\n%s", b.String())
 	}
 }
+
+func TestStatus_TypeCounts(t *testing.T) {
+	dir := initValidDir(t)
+	writeDoc(t, dir, "knowledge", "use-postgres.adr.md", validFrontmatter)
+	writeDoc(t, dir, "knowledge", "use-redis.adr.md", validFrontmatter)
+	writeDoc(t, dir, "knowledge", "api.spec.md", validFrontmatter)
+
+	out, err := runCmdInDir(t, dir, "status")
+	if err != nil {
+		t.Fatalf("status: %v\n%s", err, out)
+	}
+	line := ""
+	for l := range strings.SplitSeq(out, "\n") {
+		if strings.Contains(l, "Documents by type:") {
+			line = l
+		}
+	}
+	held, none, _ := strings.Cut(line, ";")
+	if !strings.Contains(held, "adr 2, spec 1") {
+		t.Errorf("held types = %q, want adr 2, spec 1", held)
+	}
+	if strings.Contains(none, "adr") || strings.Contains(none, "spec") {
+		t.Errorf("zero-count list names a held type: %q", none)
+	}
+	for _, typ := range []string{"rfc", "srs", "cpat"} {
+		if !strings.Contains(none, typ) {
+			t.Errorf("zero-count list lacks %s: %q", typ, none)
+		}
+	}
+
+	empty := initValidDir(t)
+	out, _ = runCmdInDir(t, empty, "status")
+	if !strings.Contains(out, "Documents by type: none; no document of type adr, ") {
+		t.Errorf("empty corpus line missing:\n%s", out)
+	}
+}
