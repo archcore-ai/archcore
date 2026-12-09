@@ -57,14 +57,14 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/templates/templates.go @cli/internal/mcp/tools/create_document.go @cli/internal/mcp/tools/update_document.go @cli/internal/mcp/tools/common.go
    - covers: spec-surface-and-legacy-types#1-4, spec-surface-and-legacy-types#7, spec-surface-and-legacy-types#9, spec-surface-and-legacy-types#F1-F2
    - done when: `cd cli && go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus'` passes
-   - proof: go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus' passes with the invalid_surface warning @ bcc0facc
+   - proof: go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus' passes with the invalid_surface warning; an empty, padded or long supplied surface writes as absent and the message does not echo it (TestSurfaceArgument_SuppliedNonMembersAreInvalid fails on the trimming and echoing code) @ 10349b53
 
 7. [x] T7 Add the profile findings to the post-write precision check
 
    - files: @cli/internal/advisory/precision.go @cli/templates/precision.go
    - covers: spec-surface-and-legacy-types#10-12
    - done when: `cd cli && go test ./internal/advisory -run 'SpecSurface|GeneratedTemplatesAreClean|GeneratedSurface|SectionTables'` passes
-   - proof: go test ./internal/advisory -run 'SpecSurface|Generated|SectionTables' passes, fails on fenced or out-of-Surface examples and on an uncapped list @ ba9c9766
+   - proof: go test ./internal/advisory -run 'SpecSurface|Generated|SectionTables' passes, fails on fenced (backtick and tilde) or out-of-Surface examples, an empty check-map entry, and an uncapped list or clause number @ 10349b53
 
 8. [x] T8 Add the surface profile table and the version gate to the plugin spec contract and gates
 
@@ -133,7 +133,7 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/internal/advisory/corpus_delta.go
    - covers: none
    - done when: `cd cli && go test ./internal/advisory -run FinishedPlan` passes
-   - proof: go test ./internal/advisory -run 'FinishedPlan|NoBase' passes, fails on a revised plan and on a missing base @ 162df5d4
+   - proof: go test ./internal/advisory -run 'FinishedPlan|NoBase' passes, fails on a revised plan, a frontmatter-only revision, a bare delta target and a missing base @ 10349b53
 
 ## Waiting on
 
