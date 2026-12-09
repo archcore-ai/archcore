@@ -261,6 +261,9 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 		if surface != "" {
 			result["surface"] = surface
 		}
+		if w, over := sizeCapWarning(docType, body); over {
+			warnings = append(warnings, w)
+		}
 		if len(warnings) > 0 {
 			result["warnings"] = warnings
 		}

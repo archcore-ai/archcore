@@ -261,6 +261,7 @@ const (
 	warningMissingSurface writeWarningCode = "missing_surface"
 	warningSurfaceIgnored writeWarningCode = "surface_ignored"
 	warningLegacyType     writeWarningCode = "legacy_type"
+	warningSizeCap        writeWarningCode = "size_cap"
 )
 
 // writeWarning has the shape of the add_relation warnings, so a host reads both
@@ -282,6 +283,20 @@ func surfaceArgument(request mcp.CallToolRequest) (string, *mcp.CallToolResult) 
 		return "", errorResult(fmt.Sprintf("invalid surface %q (valid: %s)", surface, strings.Join(templates.SpecSurfaces(), ", ")))
 	}
 	return surface, nil
+}
+
+// sizeCapWarning reports a body over the cap of its type; ok is false when the
+// type has no cap or the body fits.
+func sizeCapWarning(docType, body string) (writeWarning, bool) {
+	limit, capped := templates.MaxBodyLines[templates.DocumentType(docType)]
+	if !capped {
+		return writeWarning{}, false
+	}
+	n := templates.BodyLines(body)
+	if n <= limit {
+		return writeWarning{}, false
+	}
+	return writeWarning{Code: warningSizeCap, Message: fmt.Sprintf("%s body is %d lines (cap %d); split the document by sub-surface or by actor", docType, n, limit)}, true
 }
 
 func surfaceIgnoredWarning(docType string) writeWarning {

@@ -818,3 +818,74 @@ func TestSectionHelpers_IgnoreFencedHeadings(t *testing.T) {
 		t.Errorf("a fenced heading closed the section early: %q", body)
 	}
 }
+
+func journalFindings(t *testing.T, docType templates.DocumentType, body string) string {
+	t.Helper()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	for _, f := range PrecisionFindings(docType, fm, body) {
+		if strings.HasPrefix(f, "journal (") {
+			return f
+		}
+	}
+	return ""
+}
+
+func TestPrecisionFindings_JournalPatterns(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, body, want string
+	}{
+		{name: "revision heading", body: "## Revision 3\n\nText.\n", want: "line 1: revision or dated decision"},
+		{name: "Russian revision paragraph", body: "Intro.\n\nРедакция 2: поле добавлено.\n", want: "line 3: revision or dated decision"},
+		{name: "dated decision", body: "## Context\n\n**Decision of 2026-11-02:** the cache moved.\n", want: "line 3: revision or dated decision"},
+		{name: "Russian dated decision", body: "Решение от 02.11.2026: кэш перенесён.\n", want: "line 1: revision or dated decision"},
+		{name: "bare date heading", body: "## 2026-12-09\n\nShipped.\n", want: "line 1: heading is a bare date"},
+		{name: "struck-through item", body: "- ~~use Redis~~ use the file cache\n", want: "line 1: struck-through item"},
+		{name: "repeated number in one list", body: "1. First.\n2. Second.\n2. Second again.\n", want: "line 3: number 2 repeated in one list"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := journalFindings(t, templates.TypeDoc, tt.body); !strings.Contains(got, tt.want) {
+				t.Errorf("want %q, got %q", tt.want, got)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_JournalLookAlikes(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, body string }{
+		{name: "Revisions as a plural word", body: "Revisions are stored by git.\n"},
+		{name: "revision inside a sentence", body: "Each revision is a commit.\n"},
+		{name: "revision in a wrapped paragraph line", body: "The tool keeps one row per\nRevision of the schema.\n"},
+		{name: "decision of without a date", body: "Decision of the board is pending.\n"},
+		{name: "dated heading with words", body: "## 2026-12-09 release notes\n\nText.\n"},
+		{name: "strike-through in prose", body: "The old name ~~foo~~ is gone.\n"},
+		{name: "two lists separated by a paragraph", body: "1. One.\n2. Two.\n\nThen:\n\n1. One again.\n"},
+		{name: "two lists under two headings", body: "## A\n\n1. One.\n\n## B\n\n1. One.\n"},
+		{name: "nested list numbers", body: "1. One.\n   1. Sub.\n   2. Sub.\n2. Two.\n"},
+		{name: "repeated number inside a fence", body: "```\n1. a\n1. b\n```\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := journalFindings(t, templates.TypeDoc, tt.body); got != "" {
+				t.Errorf("look-alike reported: %s", got)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_JournalSkipsSpecWithoutSurface(t *testing.T) {
+	t.Parallel()
+	body := "## Revision 3\n\nText.\n"
+	if got := journalFindings(t, templates.TypeSpec, body); got != "" {
+		t.Errorf("a spec without surface reports a journal finding: %s", got)
+	}
+	fm := surfaceFrontmatter(t, "schema")
+	joined := strings.Join(PrecisionFindings(templates.TypeSpec, fm, body), "\n")
+	if !strings.Contains(joined, "journal (line 1") {
+		t.Errorf("a spec with surface lacks the journal finding:\n%s", joined)
+	}
+}

@@ -246,3 +246,41 @@ func TestCreateDocument_LegacyTypeWarns(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteWarnings_SizeCap(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	long := func(n int) string { return strings.Repeat("Line.\n", n) }
+	sizeCap := func(r writeResponse) []string {
+		var msgs []string
+		for _, w := range r.Warnings {
+			if w.Code == "size_cap" {
+				msgs = append(msgs, w.Message)
+			}
+		}
+		return msgs
+	}
+
+	created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{
+		"type": "spec", "filename": "big", "surface": "schema", "content": long(130),
+	}))
+	if got := sizeCap(created); len(got) != 1 || !strings.Contains(got[0], "130 lines (cap 120)") {
+		t.Errorf("create over the cap: size_cap = %v", got)
+	}
+
+	updated := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "content": long(121)}))
+	if got := sizeCap(updated); len(got) != 1 || !strings.Contains(got[0], "121 lines (cap 120)") {
+		t.Errorf("update over the cap: size_cap = %v", got)
+	}
+
+	fits := firstText(mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "content": long(120)}))
+	if strings.Contains(fits, "size_cap") {
+		t.Errorf("a body at the cap warns: %s", fits)
+	}
+
+	uncapped := firstText(mustCallTool(t, c, "create_document", map[string]any{"type": "adr", "filename": "long", "content": long(400)}))
+	if strings.Contains(uncapped, "warnings") {
+		t.Errorf("a type without a cap warns: %s", uncapped)
+	}
+}

@@ -1307,6 +1307,12 @@ Then [expected outcome]
 `
 }
 
+// BodyLines is the line count a body cap measures. The post-write finding and
+// the size_cap write warning share it, so the two never disagree.
+func BodyLines(body string) int {
+	return strings.Count(strings.TrimSpace(body), "\n") + 1
+}
+
 // SpecSurfaces lists the values of the spec frontmatter key surface. A spec
 // without the key keeps the template and checks of v0.15.13 —
 // spec-surface-selects-a-template-profile.adr.

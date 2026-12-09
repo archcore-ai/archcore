@@ -91,7 +91,19 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
 
 ### Phase 4: Balance table and type exits
 
-Covers: none; expand when Phase 3 is proven.
+11. [x] T11 Add the balance table and its test against the CLI type list
+
+   - files: @plugin/plugins/archcore/skills/_shared/delta-routing.md @plugin/test/structure/type-balance.bats
+   - covers: none
+   - done when: `bats plugin/test/structure/type-balance.bats` passes, and fails with one row deleted
+   - proof: bats plugin/test/structure/type-balance.bats passes, fails with one row deleted @ 846d0979
+
+12. [x] T12 Add the journey, idea, legacy, and pattern exits and the zero-document default
+
+   - files: @plugin/plugins/archcore/skills/_shared/tracks/closeout.md @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/plugins/archcore/skills/review/SKILL.md
+   - covers: none
+   - done when: `bats plugin/test/structure/` passes with the regenerated `closeout.golden`
+   - proof: bats plugin/test/structure/ passes @ 846d0979
 
 ### Phase 5: Write checks
 

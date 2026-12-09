@@ -331,7 +331,7 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	}
 
 	if limit, capped := templates.MaxBodyLines[docType]; capped {
-		if n := strings.Count(strings.TrimSpace(body), "\n") + 1; n > limit {
+		if n := templates.BodyLines(body); n > limit {
 			out = append(out, fmt.Sprintf("%s body is %d lines (cap %d) — %s", docType, n, limit, overCapRemedies[docType]))
 		}
 	}
@@ -363,6 +363,14 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 		out = append(out, cpatFindings(lines)...)
 	case templates.TypeScenario, templates.TypeJourney:
 		out = append(out, actorSubjectFindings(docType, lines)...)
+	}
+	// A spec without surface keeps exactly the findings of v0.15.13 —
+	// spec-surface-and-legacy-types.spec, Constraints.
+	if docType != templates.TypeSpec || fm.Surface() != "" {
+		if hits := journalHits(lines); len(hits) > 0 {
+			out = append(out, fmt.Sprintf("journal (%s) — state the current truth; git keeps the history",
+				strings.Join(hits, "; ")))
+		}
 	}
 	return out
 }
@@ -817,6 +825,56 @@ func unmeasuredConstraints(lines []string) []string {
 		}
 	}
 	return distinctCapped(hits, maxPrecisionHits)
+}
+
+var (
+	journalOpenerRe     = regexp.MustCompile(`^(?:(?:Revision|Редакция)(?:[^\p{L}]|$)|(?:Decision of|Решение от)\s+[0-9]{1,4}[-./][0-9]{1,2}[-./][0-9]{1,4})`)
+	bareDateHeadingRe   = regexp.MustCompile(`^#{1,6}[ \t]+[0-9]{4}-[0-9]{2}-[0-9]{2}[ \t]*$`)
+	struckItemRe        = regexp.MustCompile(`^\s*(?:[-*+]|[0-9]+\.)\s+~~.+~~`)
+	topLevelNumberRe    = regexp.MustCompile(`^([0-9]+)\.(?:\s|$)`)
+	leadingEmphasisRe   = regexp.MustCompile(`^[*_]+`)
+	journalHeadingMarks = regexp.MustCompile(`^#{1,6}[ \t]+`)
+)
+
+// journalHits returns the body lines, numbered from 1, that record history
+// instead of the current state: a revision or dated-decision opener, a heading
+// that is a bare date, a struck-through item, or a number repeated in one list.
+func journalHits(lines []string) []string {
+	var hits []string
+	fenced := fencedLines(lines)
+	listNumbers := map[string]bool{}
+	for i, line := range lines {
+		if fenced[i] || isFence(line) {
+			clear(listNumbers)
+			continue
+		}
+		hit := func(what string) { hits = append(hits, fmt.Sprintf("line %d: %s", i+1, what)) }
+		trimmed := strings.TrimSpace(line)
+		isHeading := journalHeadingMarks.MatchString(line)
+		opensParagraph := i == 0 || strings.TrimSpace(lines[i-1]) == "" || journalHeadingMarks.MatchString(lines[i-1])
+		if isHeading || opensParagraph {
+			text := leadingEmphasisRe.ReplaceAllString(journalHeadingMarks.ReplaceAllString(trimmed, ""), "")
+			if journalOpenerRe.MatchString(text) {
+				hit("revision or dated decision")
+			}
+		}
+		if bareDateHeadingRe.MatchString(line) {
+			hit("heading is a bare date")
+		}
+		if struckItemRe.MatchString(line) {
+			hit("struck-through item")
+		}
+		switch m := topLevelNumberRe.FindStringSubmatch(line); {
+		case m != nil:
+			if listNumbers[m[1]] {
+				hit("number " + m[1] + " repeated in one list")
+			}
+			listNumbers[m[1]] = true
+		case isHeading, trimmed != "" && line[0] != ' ' && line[0] != '\t':
+			clear(listNumbers)
+		}
+	}
+	return hits[:min(len(hits), maxPrecisionHits)]
 }
 
 // findPassiveHits collects distinct subjectless passives from graded clauses,
