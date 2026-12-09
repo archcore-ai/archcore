@@ -259,8 +259,8 @@ async function begin($: Engine, clock: MockClock, start: typeof START | typeof H
   await clock.settle()
 }
 
-type Props = { hasSurvey: boolean; isWorking: boolean; maxRows: number; bodyColumns: number; scroll: { offset: number; bodyRows: number }; view: { agentId?: string } }
-const PROPS: Props = { hasSurvey: false, isWorking: false, maxRows: 3, bodyColumns: 160, scroll: { offset: 0, bodyRows: 3 }, view: {} }
+type Props = { hasSurvey: boolean; isCollapsed: boolean; isWorking: boolean; maxRows: number; bodyColumns: number; scroll: { offset: number; bodyRows: number }; view: { agentId?: string } }
+const PROPS: Props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 3, bodyColumns: 160, scroll: { offset: 0, bodyRows: 3 }, view: {} }
 const mount = ($: Engine, surface: Surface, props: Partial<Props> = {}) =>
   $.ui.mount({
     plugin: 'archcore', component: 'AbovePrompt', surface,

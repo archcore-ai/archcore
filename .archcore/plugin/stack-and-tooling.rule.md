@@ -74,7 +74,7 @@ Items 24 and 25 exist to make those decisions hold. When future work meets a lim
 - Code review: a pull request that trips item 27 or item 28 and carries no ADR link blocks merge.
 - `@plugin/test/structure/scripts.bats` asserts that every file in `bin/` starts with `#!/bin/sh`, which verifies item 1.
 - `@plugin/test/structure/next-step-mod.bats` verifies items 30, 31, 32, 35 and 36, and that the release export drops the type declarations Claude Code generates.
-- `make test` in `plugin/` runs the `test-mod` target, which runs `claude plugin validate --strict` and `claude plugin test` for item 37; the target prints a skip line when `claude` is not on `PATH`.
+- `make test` in `plugin/` runs the `test-mod` target, which runs `claude plugin validate --json` and `claude plugin test` for item 37. The target fails on any validation error and on any warning except the `bin` path warning: claude.ai rejects a plugin with files in `bin/`, but Claude Code loads it, and every host hook points into `bin/`; the target prints a skip line when `claude` is not on `PATH`.
 - Structure tests pin the remaining file-shape contracts: no `.py`, `.go`, `.js`, `.ts`, or `.rb` file exists under `bin/` or at the plugin tree root outside `reference-materials/`, `test_project/`, and `plugins/opencode/`.
 - `plugin-development.guide` states items 24 and 25 in its onboarding section for new contributors.
 - The path for a genuinely new tool is: open an issue, draft an ADR with the sections `Context / Decision / Alternatives Considered / Consequences`, obtain review, obtain acceptance, then implement.

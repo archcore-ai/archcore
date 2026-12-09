@@ -47,7 +47,10 @@ test-mod:
 	@if ! command -v claude >/dev/null 2>&1; then \
 	  echo "claude not found, skipping the mod tests"; \
 	else \
-	  claude plugin validate $(PLUGIN_ROOT) --strict && cd $(PLUGIN_ROOT) && claude plugin test .; \
+	  report=$$(claude plugin validate $(PLUGIN_ROOT) --json) || { echo "$$report"; exit 1; }; \
+	  warnings=$$(echo "$$report" | jq -c '[.. | objects | .warnings? // empty | .[] | select(.path != "bin")]'); \
+	  [ "$$warnings" = "[]" ] || { echo "plugin validate warnings: $$warnings"; exit 1; }; \
+	  cd $(PLUGIN_ROOT) && claude plugin test .; \
 	fi
 
 test-unit:
