@@ -79,6 +79,10 @@ type CheckFinding struct {
 	Line string `json:"line,omitempty"`
 	// New marks a finding the branch added over its merge base.
 	New bool `json:"new,omitempty"`
+	// landed marks a finished_plan that rests on the corpus holding the targets
+	// of the plan's Declared Delta; it is reported only when the merge base
+	// reported it too, so it is never new.
+	landed bool
 }
 
 // CorpusCheck is the bounded result: findings per kind, capped, with totals.
@@ -117,6 +121,10 @@ var (
 	// placeholderRe matches a template name such as XxxError, not a real one.
 	placeholderRe  = regexp.MustCompile(`(?i)xxx`)
 	historicalRe   = regexp.MustCompile(`(?i)removed|deleted|no longer|replaced|renamed|was |удал|снят|больше нет|заменён|заменен|переименован|раньше|бывш`)
+	planHeadingRe  = regexp.MustCompile(`^##\s+(.+?)\s*$`)
+	taskCheckboxRe = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
+	// deltaTargetRe reads the document a Declared Delta line creates or adds to.
+	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*`([^`\\s]+)`")
 	wordRe         = regexp.MustCompile(`[\p{L}\p{N}_]+`)
 	packageMarkers = []string{"package.json", "go.mod", "Cargo.toml", "pyproject.toml"}
 )
@@ -178,7 +186,7 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	c.references(live, tracked)
 	c.duplicates(live)
 	c.machinePaths(live)
-	c.finishedPlans(live)
+	c.finishedPlans(live, all)
 	if trackedErr != nil {
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
 			c.skip(k, trackedErr.Error())
@@ -418,17 +426,91 @@ func (c *checkRun) machinePaths(live []docs.Document) {
 	}
 }
 
-// finishedPlans reports a draft plan whose every task is proven. A legacy plan
-// gets no progress reading (proof-tracked-plans.adr).
-func (c *checkRun) finishedPlans(live []docs.Document) {
+// finishedPlans reports a draft plan that is finished. A proof-tracked plan is
+// finished when it has no frontier phase. A legacy plan is finished when every
+// checkbox of its Tasks is checked, or when the corpus holds every document its
+// Declared Delta creates or adds; the second case is kept only when the merge
+// base reported it too (dropUnlanded), so a branch that adds a plan together
+// with its documents is not reported (corpus-check.spec#24-25).
+func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Document) {
 	for _, d := range live {
 		if d.Type != templates.TypePlan || d.Status != templates.StatusDraft {
 			continue
 		}
-		if progress, tracked := docs.ParsePlanProgress(d.Content); tracked && progress.Phase == "" {
+		if progress, tracked := docs.ParsePlanProgress(d.Content); tracked {
+			if progress.Phase == "" {
+				c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
+			}
+			continue
+		}
+		if allTasksChecked(d.Content) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
+		} else if deltaTargetsExist(d, all) {
+			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true})
 		}
 	}
+}
+
+// allTasksChecked reports whether the Tasks section holds a checkbox and no
+// unchecked one. A checkbox inside a fence or outside Tasks is not a task.
+func allTasksChecked(content string) bool {
+	section, inFence, checked := "", false, 0
+	for line := range strings.SplitSeq(content, "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if fence := strings.TrimSpace(line); strings.HasPrefix(fence, "```") || strings.HasPrefix(fence, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
+			section = m[1]
+			continue
+		}
+		if section != "Tasks" {
+			continue
+		}
+		if m := taskCheckboxRe.FindStringSubmatch(line); m != nil {
+			if m[1] == " " {
+				return false
+			}
+			checked++
+		}
+	}
+	return checked > 0
+}
+
+// deltaTargetsExist reports whether the plan's Declared Delta has at least one
+// create or adds target and the corpus holds every one of them.
+func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
+	section, inFence, targets := "", false, 0
+	self := plan.Slug + "." + string(plan.Type)
+	for line := range strings.SplitSeq(plan.Content, "\n") {
+		if fence := strings.TrimSpace(line); strings.HasPrefix(fence, "```") || strings.HasPrefix(fence, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
+			section = m[1]
+			continue
+		}
+		if section != "Declared Delta" {
+			continue
+		}
+		m := deltaTargetRe.FindStringSubmatch(line)
+		if m == nil || m[1] == self {
+			continue
+		}
+		if _, ok := all[m[1]]; !ok {
+			return false
+		}
+		targets++
+	}
+	return targets > 0
 }
 
 // unmatchedGlobs reports cited slash globs that match no tracked file under any

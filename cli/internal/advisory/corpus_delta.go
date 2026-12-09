@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"archcore-cli/internal/git"
@@ -103,6 +104,7 @@ func (c *checkRun) allTracked(tracked []string) bool {
 }
 
 func (c *checkRun) markNew(before []CheckFinding) {
+	c.dropUnlanded(before)
 	counts := make(map[findingID]int, len(before))
 	for _, f := range before {
 		id := identify(f)
@@ -130,6 +132,24 @@ func (c *checkRun) markNew(before []CheckFinding) {
 			c.out.Blocking[f.Kind]++
 		}
 	}
+}
+
+// dropUnlanded removes each landed finding that the merge base did not report.
+// With no base to read, none is kept: nothing shows the plan was already merged.
+func (c *checkRun) dropUnlanded(before []CheckFinding) {
+	inBase := make(map[findingID]bool, len(before))
+	for _, f := range before {
+		inBase[identify(f)] = true
+	}
+	c.out.Findings = slices.DeleteFunc(c.out.Findings, func(f CheckFinding) bool {
+		if !f.landed || inBase[identify(f)] {
+			return false
+		}
+		if c.out.Totals[f.Kind]--; c.out.Totals[f.Kind] == 0 {
+			delete(c.out.Totals, f.Kind)
+		}
+		return true
+	})
 }
 
 // blocks reports whether a new finding fails the gate. The set is fixed.

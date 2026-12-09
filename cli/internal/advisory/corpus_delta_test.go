@@ -79,6 +79,10 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 	writeArchcoreDoc(t, base, "done.plan.md", plan("draft", done))
 	writeArchcoreDoc(t, base, "accepted.plan.md", plan("accepted", done))
 	writeArchcoreDoc(t, base, "legacy.plan.md", plan("draft", "- [x] did it"))
+	writeArchcoreDoc(t, base, "legacy-half.plan.md", plan("draft", "- [x] did it\n- [ ] not yet"))
+	writeArchcoreDoc(t, base, "legacy-none.plan.md", plan("draft", "Do things."))
+	writeArchcoreDoc(t, base, "legacy-fenced.plan.md", plan("draft", "```\n- [x] did it\n```"))
+	writeArchcoreDoc(t, base, "legacy-accepted.plan.md", plan("accepted", "- [x] did it"))
 	writeArchcoreDoc(t, base, "open.plan.md", plan("draft", done+"\n2. [ ] T2 Do more\n   - proof: —"))
 	writeArchcoreDoc(t, base, "claimed.plan.md", plan("draft", "1. [x] T1 Do it\n   - proof: —"))
 	writeArchcoreDoc(t, base, "fenced.plan.md", plan("draft", "```\n"+done+"\n```"))
@@ -89,8 +93,52 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 			got = append(got, f.Doc)
 		}
 	}
-	if want := []string{".archcore/done.plan.md"}; !slices.Equal(got, want) {
+	if want := []string{".archcore/done.plan.md", ".archcore/legacy.plan.md"}; !slices.Equal(got, want) {
 		t.Errorf("finished plans = %q, want %q", got, want)
+	}
+}
+
+// TestCheckCorpus_FinishedPlanLanded pins corpus-check.spec#25: a legacy plan
+// whose Declared Delta targets all exist is reported only when the merge base
+// holds the plan too, so it is never new, and a branch that adds a plan with
+// its targets is not reported.
+func TestCheckCorpus_FinishedPlanLanded(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(delta string) string {
+		return "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n" + delta + "\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("- create: `made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "pending.plan.md", plan("- create: `never-made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "mixed.plan.md", plan("- create: `made.spec` → x.\n- adds: `never-made.spec` → y."))
+	writeArchcoreDoc(t, base, "amends.plan.md", plan("- amend: `made.spec` → clause 1."))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+
+	landed := func(got CorpusCheck) []string {
+		var docs []string
+		for _, f := range got.Findings {
+			if f.Kind == CheckFinishedPlan {
+				docs = append(docs, f.Doc+fmt.Sprint(f.New))
+			}
+		}
+		return docs
+	}
+	if got := checkCorpus(t, base); !slices.Equal(landed(got), []string{".archcore/landed.plan.mdfalse"}) || got.Totals[CheckFinishedPlan] != 1 {
+		t.Fatalf("base branch: %v, %s", landed(got), state(got))
+	}
+
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+	writeArchcoreDoc(t, base, "same-branch.plan.md", plan("- create: `same-branch-made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "same-branch-made.spec.md", specDoc("Made together."))
+	gitCommit(t, base, "branch")
+	got := checkCorpus(t, base)
+	if want := []string{".archcore/landed.plan.mdfalse"}; !slices.Equal(landed(got), want) || got.Totals[CheckFinishedPlan] != 1 {
+		t.Errorf("work branch: %v, want %v; %s", landed(got), want, state(got))
+	}
+	if len(got.Blocking) != 0 {
+		t.Errorf("a landed plan blocked the gate: %v", got.Blocking)
 	}
 }
 

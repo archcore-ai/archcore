@@ -60,7 +60,9 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 22. WHEN the first line that names an unresolved path narrates a removal, the check MUST set `historical: true` on its `unresolved_path` finding.
 23. WHEN a document cites a machine path, the check MUST report `machine_path` with the path as `subject` and its line in `line`.
 24. WHEN a `draft` proof-tracked plan has no frontier phase, the check MUST report `finished_plan`.
-25. The check MUST NOT report `finished_plan` for a legacy plan.
+25. WHEN a `draft` legacy plan has one or more checkboxes under `## Tasks` and all are checked, the check MUST report `finished_plan`.
+25a. WHEN every document that a `draft` legacy plan's `## Declared Delta` names on a `create` or `adds` line exists in the corpus, and the merge base reports the same finding for the plan, the check MUST report `finished_plan`.
+25b. The check MUST NOT report `finished_plan` for a landed plan of behavior 25a that the merge base does not report, so a branch that adds a plan together with its documents reports none and a landed plan is never new.
 26. The check MUST read the base tree without changing the index, the worktree list, or `HEAD`.
 27. WHEN the base findings lack the identity of a head finding, the check MUST set `new: true` on it.
 28. WHEN the base holds the identity of a count-bearing finding with a smaller `count`, the check MUST set `new: true` on the head finding.
