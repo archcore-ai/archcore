@@ -67,3 +67,45 @@ surface_headings() {
   run grep -c '^surface:' "$MCP_ROOT/.archcore/degrade.spec.md"
   [ "$output" = 0 ] || fail "an older CLI wrote a surface key"
 }
+
+# surface_gate runs the plugin's own version probe (bin/cli-gte with the floor
+# from spec-contract.md) against the CLI under test, through a PATH shim.
+surface_gate() {
+  local floor shim
+  floor=$(grep -Eo 'floor: `[0-9.]+`' "$CONTRACT" | grep -Eo '[0-9.]+' | head -n1)
+  [ -n "$floor" ] || { echo "no surface floor in $CONTRACT" >&2; return 1; }
+  shim=$(mktemp -d)
+  ln -s "$MCP_BINARY" "$shim/archcore"
+  PATH="$shim:$PATH" "$PLUGIN_ROOT/bin/cli-gte" "$floor"
+}
+
+# profile_content composes the six spec sections with the ### subsections of
+# one surface value from the contract table, as rule 4 of spec-contract.md asks.
+profile_content() {
+  local value="$1" subsections
+  subsections=$(contract_rows | awk -F'\t' -v v="$value" '$1 == v {print $2}')
+  printf '## Purpose & Scope\n\nThe export job.\n\n## Surface\n\n'
+  printf '%s\n' "$subsections" | tr '|' '\n' | while read -r name; do printf '### %s\n\n- [fact]\n\n' "$name"; done
+  printf '## Normative Behavior\n\n1. The job MUST run.\n\n## Constraints & Invariants\n\n- 10 jobs\n\n## Failure Behavior\n\n1. IF the store is down, THEN the job MUST stop.\n\n## Conformance\n\n- 1: TestJob\n'
+}
+
+@test "the plugin degrade path: below the floor, the profile goes in content and surface is omitted" {
+  grep -F -q 'MUST compose the' "$CONTRACT" && grep -F -q 'MUST omit the `surface` parameter' "$CONTRACT" \
+    || fail "spec-contract.md lost the degrade rule"
+  grep -F -q 'WHEN the gate returned `no` or `__NO_CLI__`, the draft carries no `surface` key' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
+    || fail "describe.draft does not condition the surface key on the version gate"
+  local gate
+  gate=$(surface_gate) || fail "surface gate failed"
+  case "$gate" in yes|no|__NO_CLI__) ;; *) fail "cli-gte printed '$gate'" ;; esac
+  [ "$gate" = yes ] && skip "the CLI is at or above the surface floor; the parity test covers it"
+
+  mcp_tool create_document "$(jq -cn --arg c "$(profile_content runtime)" '{type:"spec",filename:"fallback",content:$c}')"
+  mcp_assert '.path == ".archcore/fallback.spec.md" and (has("surface") | not)'
+  run grep -c '^surface:' "$MCP_ROOT/.archcore/fallback.spec.md"
+  [ "$output" = 0 ] || fail "the degrade path wrote a surface key"
+  mcp_get .archcore/fallback.spec.md
+  local want
+  want=$(contract_rows | awk -F'\t' '$1 == "runtime" {print $2}')
+  [ "$(surface_headings)" = "$want" ] \
+    || fail "degrade draft subsections '$(surface_headings)' differ from the runtime profile '$want'"
+}

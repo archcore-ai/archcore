@@ -168,12 +168,11 @@ hosts. Gate execution, state block, and resume rules:
 - Exit checks:
   - blocking: the spec draft contains every mandatory section and one `surface`
     profile ("Surface profiles") defined in `skills/_shared/spec-contract.md`.
+  - blocking: WHEN traceability applies per "Traceability" in `skills/_shared/spec-contract.md`, every Normative Behavior and Failure Behavior clause of the spec draft ends with the `(<prd slug> R<n>)` reference of an existing numbered `prd` requirement, and every numbered `prd` requirement the spec covers is referenced by at least one clause.
   - blocking: no line in the spec draft restates a prd requirement; the
     content-kind ownership table in `skills/_shared/prd-contract.md` assigns
     each statement to one document.
-  - blocking: WHEN this spec took over a prd statement, the executing skill
-    edited that statement in the prd per ownership rule 2 of
-    `skills/_shared/prd-contract.md`, in one `update_document` call.
+  - blocking: WHEN this spec took over a prd statement, the executing skill edited that statement in the prd per ownership rule 2 of `skills/_shared/prd-contract.md`, in one `update_document` call.
   - advisory: compare the draft's scope, surface, normative behavior,
     invariants, failure behavior, and conformance with the request and
     applicable grounding; report material omissions, contradictions, and

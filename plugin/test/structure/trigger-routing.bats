@@ -97,6 +97,22 @@ gate_budget() {
     || fail "a fixture still routes to the retired requirements-cascade track"
 }
 
+@test "retired plan wording sources and iso routes to the prd with one notice, apart from market research" {
+  # Brief §11: the former `plan sources` and `plan iso` wording keeps working
+  # through context resolution, with no mode handling (command-grammar.bats); an ordinary market-research request still routes
+  # to research (fixture above).
+  local skill="$PLUGIN_ROOT/skills/plan/SKILL.md" readme="$REPO_ROOT/README.md" row
+  row=$(grep -F -- '- Former wording `sources <topic>` or `iso <topic>`' "$skill") \
+    || fail "plan/SKILL.md does not read the former sources and iso wording by context"
+  printf '%s' "$row" | grep -F -q 'sdd.require' || fail "former wording does not route to sdd.require: $row"
+  printf '%s' "$row" | grep -F -q 'One report line names the `prd` sections that received the requirements.' \
+    || fail "former wording has no one-line notice: $row"
+  grep -F '| `/archcore:plan sources <topic>` |' "$readme" | grep -F -q 'product requirements of <topic>' \
+    || fail "README replacement for plan sources does not name the prd route"
+  ! grep -F '| `/archcore:plan sources <topic>` | `/archcore:plan market research' "$readme" \
+    || fail "README still maps plan sources to the market-research (research) wording"
+}
+
 @test "every fixture phrase appears in its expected skill's description" {
   local failures=""
   local phrase skill track budget desc

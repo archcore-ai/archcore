@@ -136,6 +136,14 @@ Four rules keep each numbered line strict-EARS conformant:
    second obligation, or buried the actor behind subordinate clauses. Split it,
    or move the qualifier into Constraints & Invariants.
 
+**Traceability.** Traceability applies when the `prd` this spec implements
+carries `## Constraints and Compliance`, or when the request asks to trace
+requirements. WHEN traceability applies, each numbered line in **Normative
+Behavior** and **Failure Behavior** MUST end with the reference of the `prd`
+requirement it fulfils, in the form `(<prd slug> R<n>)`, where `<n>` is the
+number of that requirement line in the `prd`. The `implements` relation links
+the two documents; the reference links each clause to its requirement.
+
 Grade with intent: MUST only where required for interoperation or to prevent harm
 (RFC 2119 §6 — sparingly); SHOULD where deviation needs a weighed reason; MAY for
 true options. Existing conformant plain `X MUST Y` lines need no migration; add

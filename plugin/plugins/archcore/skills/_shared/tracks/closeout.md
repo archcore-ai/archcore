@@ -232,31 +232,31 @@ not apply on this track.
 - Purpose: Remove the completed `plan` from the corpus, and each scoped
   `journey` whose path a covering `spec` and its `scenario` now hold.
 - Entry conditions:
-  - skip_when: the branch scope matches no `plan` and no covered `journey`; or a task or
-    acceptance criterion of that plan carries a verdict other than fulfilled. The gate
-    names the unmet condition in the report and exits.
+  - skip_when: the branch scope matches no `plan` and no covered `journey`. The gate names the unmet condition in the report and exits.
+  - A matched plan stays when a task or acceptance criterion of that plan carries a verdict other than fulfilled. The gate still offers each covered `journey`.
   - A staged, unstaged, or untracked plan follows the same completion and
     confirmation checks as a committed plan.
   - `closeout.verify` recorded a verdict for every plan task and acceptance
-    criterion in scope.
+    criterion in scope, or no plan is in scope.
   - `closeout.capture` recorded an outcome for every selected unit, or was
     skipped.
 - Elicitation knobs:
-  - trigger: a plan awaits its removal confirmation.
-    Before requesting confirmation, state whether git history preserves
-    the plan's current content. If the content is not preserved, explain
-    that removal loses that version and that git cannot restore it.
+  - trigger: a plan or a covered `journey` awaits its removal confirmation.
+    Before requesting confirmation, state for each document whether git
+    history preserves its current content. If the content is not preserved,
+    explain that removal loses that version and that git cannot restore it.
   - taxonomy: Completion Signals from `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
 - Produces: none — the gate removes a document via `remove_document`; it
   creates none.
 - Exit checks:
   - blocking: every `remove_document` call was preceded by the user's
-    confirmation naming that specific plan.
+    confirmation naming that specific plan or `journey`.
+  - blocking: the confirmation request for a covered `journey` named its covering `spec`, its `scenario`, and the recovery notice of the trigger.
   - blocking: `remove_document` targeted only `plan` documents and `journey`
     documents with a covering `spec` and a `scenario` that `implements` the `journey`.
   - blocking: the executing skill modified no code file.
-  - advisory: the report names each removed plan, the units written at
+  - advisory: the report names each removed plan and `journey`, the units written at
     `closeout.capture` or their absence, and any verified recovery commit.
     If no commit preserves the removed version, state that explicitly.
   - blocking: the report names one outcome per scoped plan — removable,

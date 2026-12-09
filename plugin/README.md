@@ -37,7 +37,7 @@ The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-comma
 | Retired form | Plain-language form |
 | --- | --- |
 | `/archcore:plan sdd <topic>` | `/archcore:plan <topic>` |
-| `/archcore:plan sources <topic>` | `/archcore:plan market research for <topic>` |
+| `/archcore:plan sources <topic>` | `/archcore:plan the product requirements of <topic>` — a `prd` with Stakeholders and Operational Concept; write "market research for <topic>" for a `research` |
 | `/archcore:plan iso <topic>` | `/archcore:plan trace the requirements of <topic> for <obligation>` |
 | `/archcore:plan research <topic>` | unchanged: a leading `research` asks for the type `research`; write "compare the alternatives for <topic>" for an `rnd` |
 | `/archcore:document decision <subject>` | `/archcore:document we decided <subject>` |
