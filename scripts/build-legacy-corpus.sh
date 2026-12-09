@@ -20,7 +20,7 @@ command -v jq >/dev/null 2>&1 || { echo "jq not found" >&2; exit 1; }
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 
-(cd "$root" && "$bin" init --yes >/dev/null 2>&1)
+(cd "$root" && "$bin" init --yes >/dev/null)
 
 # One server process per call keeps the writes sequential: the server handles
 # concurrent requests out of order.
@@ -34,9 +34,15 @@ call() {
       "$(jq -cn --arg tool "$tool" --argjson args "$args" '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:$tool,arguments:$args}}')" |
       (cd "$root" && "$bin" mcp 2>/dev/null) | jq -c 'select(.id==2)'
   )
-  # An error reply, an isError result, and an empty reply all stop the build.
-  if ! printf '%s' "$reply" | jq -e '.result and (.result.isError | not)' >/dev/null 2>&1; then
-    echo "$tool failed: $(printf '%s' "$reply" | jq -c '.error // .result.content[0].text // "no reply"' 2>/dev/null)" >&2
+  # Exactly one reply with a result object, no protocol error and no tool error
+  # lets the build go on. The slurped length keeps an empty stream a failure on jq 1.6.
+  verdict=$(printf '%s\n' "$reply" | jq -rs 'if length == 1 and (.[0] | type) == "object" and (.[0].error == null) and (.[0].result | type) == "object" and ((.[0].result.isError // false) | not) then "ok" else "bad" end' 2>/dev/null) || verdict=bad
+  if [ "$verdict" != ok ]; then
+    if [ -z "$reply" ]; then
+      echo "$tool failed: no reply from the server" >&2
+    else
+      echo "$tool failed: $(printf '%s\n' "$reply" | jq -sc '.[0] | .error // .result.content[0].text // "unexpected reply"' 2>/dev/null)" >&2
+    fi
     exit 1
   fi
 }

@@ -919,7 +919,10 @@ func journalHits(lines []string) []string {
 	}
 	for i, line := range lines {
 		if fenced[i] {
-			endList()
+			// An indented code line belongs to the list item above it.
+			if line != "" && line[0] != ' ' && line[0] != '\t' {
+				endList()
+			}
 			continue
 		}
 		hit := func(what string) { hits = append(hits, fmt.Sprintf("line %d: %s", i+1, what)) }

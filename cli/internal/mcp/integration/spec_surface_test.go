@@ -250,6 +250,16 @@ func TestCreateDocument_SurfaceIgnored(t *testing.T) {
 		t.Errorf("an adr created with surface carries it or a spec profile:\n%s", before)
 	}
 
+	// An unquoted title is not what the serializer writes, so a rewrite shows.
+	noncanonical := strings.Replace(before, `title: "`+"Choice"+`"`, "title: Choice", 1)
+	if noncanonical == before {
+		t.Fatalf("fixture title is not quoted:\n%s", before)
+	}
+	if err := os.WriteFile(filepath.Join(base, got.Path), []byte(noncanonical), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before = noncanonical
+
 	updated := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": got.Path, "surface": "runtime"}))
 	if codes := warningCodes(updated); len(codes) != 1 || codes[0] != "surface_ignored" {
 		t.Errorf("update warnings = %v, want [surface_ignored]", codes)

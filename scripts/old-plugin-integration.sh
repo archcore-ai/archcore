@@ -14,7 +14,10 @@ tag=${1:?Usage: old-plugin-integration.sh TAG ARCHCORE_BIN}
 bin=${2:?Usage: old-plugin-integration.sh TAG ARCHCORE_BIN}
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")
+case $bin in
+*/*) bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin") ;;
+*) bin=$(command -v "$bin") || { echo "ARCHCORE_BIN not found on PATH: $2" >&2; exit 1; } ;;
+esac
 corpus=$repo/cli/internal/mcp/integration/testdata/legacy-$tag
 
 [ -x "$bin" ] || { echo "ARCHCORE_BIN is not executable: $bin" >&2; exit 1; }

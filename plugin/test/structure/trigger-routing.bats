@@ -105,6 +105,8 @@ gate_budget() {
   row=$(grep -F -- '- Former wording `sources <topic>` or `iso <topic>`' "$skill") \
     || fail "plan/SKILL.md does not read the former sources and iso wording by context"
   printf '%s' "$row" | grep -F -q 'sdd.require' || fail "former wording does not route to sdd.require: $row"
+  printf '%s' "$row" | grep -F -q '`sources` fills the `prd` sections Stakeholders and Operational Concept; `iso` fills Constraints and Compliance and adds a `spec` per capability' \
+    || fail "former wording does not map each form to its destination: $row"
   printf '%s' "$row" | grep -F -q 'One report line names the `prd` sections that received the requirements.' \
     || fail "former wording has no one-line notice: $row"
   grep -F '| `/archcore:plan sources <topic>` |' "$readme" | grep -F -q 'product requirements of <topic>' \

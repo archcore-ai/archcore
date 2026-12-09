@@ -870,6 +870,7 @@ func TestPrecisionFindings_JournalPatterns(t *testing.T) {
 		{name: "bare date heading", body: "## 2026-12-09\n\nShipped.\n", want: "line 1: heading is a bare date"},
 		{name: "struck-through item", body: "- ~~use Redis~~ use the file cache\n", want: "line 1: struck-through item"},
 		{name: "seven struck items cap with a count", body: strings.Repeat("- ~~a~~ b\n", 7), want: "+2 more"},
+		{name: "repeated number after a nested fence", body: "1. First.\n\n   ```\n   code\n   ```\n2. Second.\n2. Second again.\n", want: "number 2 repeated in one list"},
 		{name: "repeated number in one list", body: "1. First.\n2. Second.\n2. Second again.\n", want: "line 3: number 2 repeated in one list"},
 	}
 	for _, tt := range tests {

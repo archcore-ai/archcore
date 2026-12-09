@@ -130,11 +130,11 @@ has_section() {
     || fail "review/SKILL.md grounding does not load the actor-subject compatibility file"
 }
 
-@test "plain review discharges only the covered journeys that no matched plan's scope holds" {
-  local review closeout discharge
+@test "plain review offers each covered journey no closeout run offered, after capture" {
+  local review capture discharge
   review=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/review/SKILL.md" | tr -s ' ')
-  closeout='For each matched `plan`, run the closeout track'
-  discharge='Run `closeout.discharge`'
-  [[ "$review" == *"$closeout"*"$discharge"* ]] || fail "review runs the journey discharge before the per-plan closeout track"
-  [[ "$review" == *"$discharge"*"that no matched plan's scope holds"* ]] || fail "review discharge does not exclude journeys inside a matched plan's scope"
+  capture='none reached `closeout.capture`'
+  discharge='Run `closeout.discharge` once for each covered `journey` that no earlier'
+  [[ "$review" == *"$capture"*"$discharge"* ]] || fail "review runs the journey discharge before the capture step"
+  [[ "$review" == *"$discharge"*"including each journey of a matched plan whose discharge was skipped"* ]] || fail "review discharge omits the journeys of unfinished plans"
 }

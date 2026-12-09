@@ -22,7 +22,7 @@ precedent.
 - A request whose claims pass no document-need test → no document; implement directly
 - "I need market research before we plan" → `research`
 - "We must trace these requirements for the auditor" → the `prd` Constraints and Compliance section, and a `spec` per capability
-- Former wording `sources <topic>` or `iso <topic>` → `sdd.require` (`skills/_shared/tracks/sdd.md`). One report line names the `prd` sections that received the requirements.
+- Former wording `sources <topic>` or `iso <topic>` → `sdd.require` (`skills/_shared/tracks/sdd.md`): `sources` fills the `prd` sections Stakeholders and Operational Concept; `iso` fills Constraints and Compliance and adds a `spec` per capability. One report line names the `prd` sections that received the requirements.
 - "Investigate X before we plan" → `research`; "Compare the alternatives for Y" → `rnd`
 - "REST or a queue for SAP? Two teams disagree", with the facts of both options recorded → `rfc`
 - `research <topic>` as the first word → the type `research`
