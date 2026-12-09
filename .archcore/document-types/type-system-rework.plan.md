@@ -133,7 +133,7 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/internal/advisory/corpus_delta.go
    - covers: none
    - done when: `cd cli && go test ./internal/advisory -run FinishedPlan` passes
-   - proof: go test ./internal/advisory -run 'FinishedPlan|NoBase' passes, fails on a revised plan, a frontmatter-only revision, two plans with one basename, a bare or listed delta target, a fenced example, and a missing base @ e2a27739
+   - proof: go test ./internal/advisory -run 'FinishedPlan|NoBase' passes, fails on a revised plan, a frontmatter-only revision, two plans with one basename, a bare, comma-listed or backtick-listed delta target, a fenced example, and a missing base @ d2f0260b
 
 ## Waiting on
 
