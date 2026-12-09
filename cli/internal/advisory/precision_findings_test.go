@@ -1,6 +1,7 @@
 package advisory
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -581,20 +582,22 @@ const fullCheckMap = "Check map:\n\n- 1–2: TestQueue\n- F1: TestQueueStoreDown
 func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name, surface, section string
-		wantHit                bool
+		name, surface, section, constraints string
+		wantHit                             bool
 	}{
 		{name: "runtime without the heading", surface: "runtime", section: "### Configuration\n\n- k: v\n", wantHit: true},
 		{name: "protocol without the heading", surface: "protocol", section: "### Parties\n\n- a\n", wantHit: true},
 		{name: "runtime with the heading", surface: "runtime", section: "### Modes and States\n\n- idle → busy\n"},
 		{name: "look-alike in prose is not a heading", surface: "runtime", section: "Modes and States are listed elsewhere.\n", wantHit: true},
 		{name: "schema needs no modes", surface: "schema", section: "### Entities and Fields\n\n- job\n"},
+		{name: "fenced example is not a heading", surface: "runtime", section: "```\n### Modes and States\n```\n", wantHit: true},
+		{name: "heading outside Surface", surface: "runtime", section: "### Configuration\n\n- k: v\n", constraints: "### Modes and States\n\n- idle\n", wantHit: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, tt.surface),
-				surfaceSpecBody(tt.section, "- Constraint: 10 jobs\n", fullCheckMap)), "\n")
+				surfaceSpecBody(tt.section, tt.constraints+"- Constraint: 10 jobs\n", fullCheckMap)), "\n")
 			if got := strings.Contains(joined, "without a Modes and States heading"); got != tt.wantHit {
 				t.Errorf("finding = %v, want %v:\n%s", got, tt.wantHit, joined)
 			}
@@ -612,6 +615,9 @@ func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
 		{name: "a failure clause left out", conformance: "Check map:\n\n- 1-2: TestQueue\n", want: "omits clause(s) F1 "},
 		{name: "F1 does not cover clause 1", conformance: "Check map:\n\n- F1, 2: TestQueue\n", want: "omits clause(s) 1 "},
 		{name: "no check map is not a finding", conformance: "An implementation conforms when it passes TestQueue.\n"},
+		{name: "fenced entries map nothing", conformance: "Check map:\n\n```\n- 1-2: TestQueue\n- F1: TestStore\n```\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "a bullet without a colon maps nothing", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2\n- F1: TestStore\n", want: "omits clause(s) 2 "},
+		{name: "a test name is not a clause list", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2: proves it\n- F1: TestStore\n", want: "omits clause(s) 2 "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -887,5 +893,27 @@ func TestPrecisionFindings_JournalSkipsSpecWithoutSurface(t *testing.T) {
 	joined := strings.Join(PrecisionFindings(templates.TypeSpec, fm, body), "\n")
 	if !strings.Contains(joined, "journal (line 1") {
 		t.Errorf("a spec with surface lacks the journal finding:\n%s", joined)
+	}
+}
+
+// TestPrecisionFindings_SpecSurfaceFindingsAreBounded pins that a long spec
+// cannot grow one finding without bound: clause lists and constraint lines are
+// capped, each line is clipped, and the rest is counted.
+func TestPrecisionFindings_SpecSurfaceFindingsAreBounded(t *testing.T) {
+	t.Parallel()
+	var normative, constraints strings.Builder
+	for n := 1; n <= 30; n++ {
+		fmt.Fprintf(&normative, "%d. The queue MUST accept job %d.\n", n, n)
+		constraints.WriteString("- Constraint: latency stays low " + strings.Repeat("and steady ", 40) + "\n")
+	}
+	body := strings.Replace(surfaceSpecBody("### Entities and Fields\n\n- job\n", constraints.String(), "Check map:\n\n- F1: TestStore\n"),
+		"1. The queue MUST accept a job.\n2. WHEN a job fails, the queue MUST retry it.\n", normative.String(), 1)
+	for _, f := range PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"), body) {
+		if !strings.Contains(f, "check map omits") && !strings.Contains(f, "quality without a number") {
+			continue
+		}
+		if !strings.Contains(f, "+25 more") || utf8.RuneCountInString(f) > 1200 {
+			t.Errorf("unbounded finding (%d runes): %s", utf8.RuneCountInString(f), f)
+		}
 	}
 }

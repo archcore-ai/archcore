@@ -242,17 +242,22 @@ func Precision(baseDir, tool, docPath string) string {
 	}
 
 	docType := templates.DocumentType(templates.ExtractDocType(filepath.Base(rel)))
+	fm, body, _ := templates.SplitDocument(data)
+	var findings []string
 	// A plan is a work order that leaves the corpus when it ships; the updates it
 	// gets tick tasks during a review or a closeout, and wording advice on them
-	// costs tokens on text about to be removed. Its creation is still checked.
+	// costs tokens on text about to be removed. A journal paragraph is still
+	// reported, and its creation is still checked in full.
 	if docType == templates.TypePlan && strings.HasSuffix(tool, "update_document") {
-		return ""
+		if f := journalFinding(strings.Split(body, "\n")); f != "" {
+			findings = append(findings, f)
+		}
+	} else {
+		findings = PrecisionFindings(docType, fm, body)
+		// Kept out of PrecisionFindings: that function judges one document from
+		// its own text, and this one needs the relation graph and the store.
+		findings = append(findings, Restatement(baseDir, rel, body)...)
 	}
-	fm, body, _ := templates.SplitDocument(data)
-	findings := PrecisionFindings(docType, fm, body)
-	// Kept out of PrecisionFindings: that function judges one document from its
-	// own text, and this one needs the relation graph and the store.
-	findings = append(findings, Restatement(baseDir, rel, body)...)
 	if len(findings) == 0 {
 		return ""
 	}
@@ -367,12 +372,20 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	// A spec without surface keeps exactly the findings of v0.15.13 —
 	// spec-surface-and-legacy-types.spec, Constraints.
 	if docType != templates.TypeSpec || fm.Surface() != "" {
-		if hits := journalHits(lines); len(hits) > 0 {
-			out = append(out, fmt.Sprintf("journal (%s) — state the current truth; git keeps the history",
-				strings.Join(hits, "; ")))
+		if f := journalFinding(lines); f != "" {
+			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// journalFinding reports the lines that record history, or "" when none does.
+func journalFinding(lines []string) string {
+	hits := journalHits(lines)
+	if len(hits) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("journal (%s) — state the current truth; git keeps the history", strings.Join(hits, "; "))
 }
 
 // overCapRemedies is what a finding tells the author to do past the body cap,
@@ -742,8 +755,10 @@ var (
 	sectionFailure     = templates.SectionRule{Name: "Failure Behavior", Aliases: []string{"Error Handling"}}
 	sectionConstraints = templates.SectionRule{Name: "Constraints"}
 	sectionConformance = templates.SectionRule{Name: "Conformance"}
-	modesHeadingRe     = regexp.MustCompile(`(?m)^#{2,6}[ \t]+Modes and States\b`)
+	sectionSurface     = templates.SectionRule{Name: "Surface"}
+	modesHeadingRe     = regexp.MustCompile(`^#{3,6}[ \t]+Modes and States\b`)
 	checkMapRefRe      = regexp.MustCompile(`(F?)([0-9]+)(?:\s*[–-]\s*F?([0-9]+))?`)
+	checkMapRefsRe     = regexp.MustCompile(`^\s*F?[0-9]+(?:\s*[–-]\s*F?[0-9]+)?(?:\s*,\s*F?[0-9]+(?:\s*[–-]\s*F?[0-9]+)?)*\s*$`)
 	clauseNumberRe     = regexp.MustCompile(`^\s*([0-9]+)\.`)
 	digitRe            = regexp.MustCompile(`[0-9]`)
 	qualityWordRe      = buildLexiconRe(templates.QualityWords)
@@ -754,18 +769,41 @@ var (
 // spec-surface-selects-a-template-profile.adr.
 func surfaceFindings(surface string, lines []string) []string {
 	var out []string
-	if (surface == "runtime" || surface == "protocol") && !modesHeadingRe.MatchString(strings.Join(lines, "\n")) {
+	if (surface == "runtime" || surface == "protocol") && !hasModesHeading(lines) {
 		out = append(out, fmt.Sprintf("surface %s without a Modes and States heading — add ### Modes and States under ## Surface", surface))
 	}
 	if missing := checkMapOmissions(lines); len(missing) > 0 {
 		out = append(out, fmt.Sprintf("Conformance check map omits clause(s) %s — map each clause to the test or check that proves it",
-			strings.Join(missing, ", ")))
+			joinCapped(missing, ", ")))
 	}
 	if hits := unmeasuredConstraints(lines); len(hits) > 0 {
 		out = append(out, fmt.Sprintf("constraint names a quality without a number (%s) — state the limit with a unit",
-			strings.Join(hits, "; ")))
+			joinCapped(hits, "; ")))
 	}
 	return out
+}
+
+// joinCapped joins the first maxPrecisionHits items and counts the rest, so a
+// long spec cannot grow one finding without bound.
+func joinCapped(items []string, sep string) string {
+	joined := strings.Join(items[:min(len(items), maxPrecisionHits)], sep)
+	if rest := len(items) - maxPrecisionHits; rest > 0 {
+		joined += fmt.Sprintf("%s+%d more", sep, rest)
+	}
+	return joined
+}
+
+// hasModesHeading reports whether ## Surface holds a Modes and States heading
+// outside a fenced block.
+func hasModesHeading(lines []string) bool {
+	surface := strings.Split(sectionBody(lines, sectionSurface), "\n")
+	fenced := fencedLines(surface)
+	for i, line := range surface {
+		if !fenced[i] && modesHeadingRe.MatchString(line) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkMapOmissions returns the clause numbers a Conformance check map leaves
@@ -773,9 +811,13 @@ func surfaceFindings(surface string, lines []string) []string {
 // Conformance section without a check map has nothing to compare.
 func checkMapOmissions(lines []string) []string {
 	conformance := strings.Split(sectionBody(lines, sectionConformance), "\n")
+	fenced := fencedLines(conformance)
 	mapped := map[string]bool{}
 	inMap := false
-	for _, line := range conformance {
+	for i, line := range conformance {
+		if fenced[i] {
+			continue
+		}
 		if strings.Contains(strings.ToLower(line), "check map") {
 			inMap = true
 			continue
@@ -784,7 +826,10 @@ func checkMapOmissions(lines []string) []string {
 		if !inMap || !isItem {
 			continue
 		}
-		refs, _, _ := strings.Cut(item, ":")
+		refs, _, entry := strings.Cut(item, ":")
+		if !entry || !checkMapRefsRe.MatchString(refs) {
+			continue
+		}
 		for _, m := range checkMapRefRe.FindAllStringSubmatch(refs, -1) {
 			first, _ := strconv.Atoi(m[2])
 			last := first
@@ -821,10 +866,10 @@ func unmeasuredConstraints(lines []string) []string {
 	for line := range strings.SplitSeq(sectionBody(lines, sectionConstraints), "\n") {
 		line = strings.TrimSpace(line)
 		if qualityWordRe.MatchString(line) && !digitRe.MatchString(line) {
-			hits = append(hits, strings.TrimPrefix(line, "- "))
+			hits = append(hits, quote(strings.TrimPrefix(line, "- ")))
 		}
 	}
-	return distinctCapped(hits, maxPrecisionHits)
+	return hits
 }
 
 var (

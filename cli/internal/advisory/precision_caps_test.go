@@ -294,7 +294,8 @@ func TestPrecision_SectionHeadingMatching(t *testing.T) {
 }
 
 // TestPrecision_PlanUpdateIsQuiet: a plan update ticks tasks of a work order
-// that leaves the corpus; its creation still gets the advice.
+// that leaves the corpus; its creation still gets the advice, and a journal
+// paragraph added by an update is still reported.
 func TestPrecision_PlanUpdateIsQuiet(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
@@ -304,5 +305,10 @@ func TestPrecision_PlanUpdateIsQuiet(t *testing.T) {
 	}
 	if got := Precision(base, "mcp__archcore__create_document", "ship.plan.md"); got == "" {
 		t.Error("plan creation must still be advised")
+	}
+	writeArchcoreDoc(t, base, "revised.plan.md", "---\ntitle: Ship\nstatus: draft\n---\n\n## Tasks\n\n1. [ ] Something appropriate and robust should probably happen.\n\nRevision 2: the queue moved to the store.\n")
+	got := Precision(base, "mcp__archcore__update_document", "revised.plan.md")
+	if !strings.Contains(got, "journal (line 5") || strings.Contains(got, "vague") {
+		t.Errorf("plan update: want the journal finding alone, got:\n%s", got)
 	}
 }
