@@ -1,6 +1,6 @@
 ---
 title: "Spec Surface, Legacy Requirement Types, and Write Warnings"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "document-types"
@@ -35,11 +35,12 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 
 1. WHEN `create_document` receives `type: spec` and a valid `surface`, the server MUST write the `surface` key into the frontmatter.
 2. WHEN `create_document` receives `type: spec`, a `surface`, and no `content`, the server MUST write the template profile of that value.
-3. WHEN `create_document` receives `type: spec` and no `surface`, the server MUST write the v0.15.13 spec template unchanged.
+3. WHEN a spec create supplies neither `surface` nor `content`, the server MUST write the v0.15.13 spec template.
 4. WHEN `create_document` receives `type: spec` and no `surface`, the server MUST add a `missing_surface` warning.
-5. WHEN `create_document` receives a legacy type, the server MUST create the document with the v0.15.13 template and path.
+5. WHEN creating a legacy type, the server MUST use the v0.15.13 path.
+5a. WHEN a legacy create supplies no `content`, the server MUST use the v0.15.13 template.
 6. WHEN `create_document` receives a legacy type, the server MUST add a `legacy_type` warning that names `prd` or `spec`.
-7. WHEN `update_document` receives a valid `surface` for a `spec`, the server MUST set the key and keep every other frontmatter key in order.
+7. WHEN an update supplies a valid `surface` for a spec, the server MUST replace that key in place or append it after retained extension keys.
 8. WHEN a create or update leaves a document over its size cap, the server MUST add one `size_cap` warning with the measured value and the cap.
 9. WHEN no warning applies, the server MUST omit the `warnings` key.
 10. WHEN a `spec` with `surface: runtime` or `surface: protocol` lacks a `Modes and States` heading, the precision check MUST report a finding.
@@ -47,10 +48,11 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 12. WHEN a `spec` with a `surface` has a Constraints line with a quality word and no digit, the precision check MUST report the line.
 13. WHEN a written document other than a `spec` without `surface` contains a journal pattern, the precision check MUST report a `journal` finding with the line.
 14. The `status` command MUST print the document count of each type that has at least one document.
-15. WHEN a generated type has zero documents, the `status` command MUST print it with the count 0.
+15. WHEN a valid type has no local documents, `status` MUST name it in the zero-document group.
 
 ## Constraints & Invariants
 
+- Other retained extension keys keep their relative order.
 - The enum of `create_document` holds 23 values; legacy-type search ranks in @cli/internal/mcp/tools/search_documents.go do not change.
 - File names, paths, `.sync-state.json`, relation records, and `settings.json` keep the v0.15.13 format.
 - The session-start output, including the CORPUS line, does not change.
@@ -73,11 +75,12 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 An implementation is conformant when it satisfies behaviors 1–15, every invariant, and failure rules 1–5. Check map:
 
 - 1–4, 7, 9: `TestCreateDocument_Surface*` and `TestUpdateDocument_Surface` in @cli/internal/mcp/integration/spec_surface_test.go
-- 5–6: `TestCreateDocument_LegacyTypeWarns` in the same file, against the v0.15.13 fixture bodies
+- 5, 5a, 6: `TestCreateDocument_LegacyTypeWarns` in the same file, against the v0.15.13 fixture bodies
 - 8: `TestWriteWarnings_SizeCap` in the same file
 - 10–12: `TestPrecisionFindings_SpecSurface*` in @cli/internal/advisory/precision_findings_test.go
 - 13: `TestPrecisionFindings_Journal*` in the same file
 - 14–15: `TestStatus_TypeCounts` in @cli/cmd/status_test.go
+- F1–F2: `TestSurfaceArgument_SuppliedNonMembersAreInvalid`
 - F1–F3: `TestCreateDocument_SurfaceInvalidWarns`, `TestCreateDocument_SurfaceIgnored`
 - F4: the unknown stored surface copy `acme-spec-unknown-surface.spec.md` in `TestLegacyCorpus_ReadCallsServeEveryType` (@cli/internal/mcp/integration/legacy_corpus_test.go) and `TestLegacyCorpus_StatusAndCheckReadWithoutWriting` (@cli/cmd/legacy_corpus_test.go)
 - F5: `TestLegacyCorpus_ReadCallsServeEveryType` over the v0.15.13 fixture corpus

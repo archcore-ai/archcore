@@ -1,6 +1,6 @@
 ---
 title: "A spec Carries a surface Field That Selects One of Five Template Profiles"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "component:plugin"
@@ -9,7 +9,7 @@ tags:
 
 ## Context
 
-One spec template serves every subject (`generateSpecTemplate` in @cli/templates/templates.go), and @plugin/plugins/archcore/skills/_shared/spec-contract.md states "one form, not profiles". A blind labelling of field specs by main surface split them into five kinds (behavior, interface, schema, protocol, runtime) whose mandatory content differs: compatibility rules for an interface, evolution rules for a schema, modes and states with failure windows for a protocol. The owner decided on 2026-12-09 to keep one `spec` type and to add a required `surface` field with one template profile per value, instead of five new types.
+Before this change, one spec template served every subject, and the spec contract prescribed one form. A blind labelling of field specs by main surface split them into five kinds (behavior, interface, schema, protocol, runtime) whose mandatory content differs: compatibility rules for an interface, evolution rules for a schema, modes and states with failure windows for a protocol. The owner decided on 2026-12-09 to keep one `spec` type and to add a required `surface` field with one template profile per value, instead of five new types.
 
 ## Decision
 

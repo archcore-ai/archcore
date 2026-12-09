@@ -1,6 +1,6 @@
 ---
 title: "Seven Requirement Types Leave Generation and Stay Readable as Legacy Types; Every Generated Type Has a Trigger, a Consumer, and an Exit"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "component:plugin"
@@ -9,11 +9,11 @@ tags:
 
 ## Context
 
-Before this change, the acquisition and ISO instruments generated the seven requirement types: `mrd`, `brd`, and `urd` through acquisition, and `brs`, `strs`, `syrs`, and `srs` through the ISO links. No review, closeout, or verdict step read them, and four field corpora held 0 documents of these seven types. Other generated types lack an exit: `closeout.discharge` deletes only `plan` (@plugin/plugins/archcore/skills/_shared/tracks/closeout.md), and no gate retires an `idea` or a `journey`. The type registry of 23 types is covered by @plugin/test/integration/actor-subject-vocabulary.bats and read by scan, `status`, and filters through `IsValidType` (@cli/templates/templates.go), so removing a type would drop documents from existing corpora.
+Before this change, the acquisition and ISO instruments generated the seven requirement types: `mrd`, `brd`, and `urd` through acquisition, and `brs`, `strs`, `syrs`, and `srs` through the ISO links. No review, closeout, or verdict step read them, and four field corpora held 0 documents of these seven types. Before this change, closeout removed only completed plans; ideas and journeys had no retirement gate. The type registry of 23 types is covered by @plugin/test/integration/actor-subject-vocabulary.bats and read by scan, `status`, and filters through `IsValidType` (@cli/templates/templates.go), so removing a type would drop documents from existing corpora.
 
 ## Decision
 
-Adopted a generation set of 16 types: the skills stop generating the seven requirement types, `prd` gains the optional sections Stakeholders, Operational Concept, and Constraints and Compliance, `spec` receives system boundary, interface, data, modes and states, and verification content through its `surface` profiles, the CLI keeps all 23 types valid and adds a legacy-type predicate plus a `legacy_type` warning on `create_document`, and one table in @plugin/plugins/archcore/skills/_shared/delta-routing.md names the instrument, trigger, consumer, and exit of every type, pinned by a test against the CLI enum.
+Adopted a generation set of 16 types: the skills stop generating the seven requirement types, `prd` gains the optional sections Stakeholders, Operational Concept, and Constraints and Compliance, `spec` receives system boundary, interface, data, modes and states, and verification content through its `surface` profiles, the CLI keeps all 23 types valid and adds a legacy-type predicate plus a `legacy_type` warning on `create_document`, and one table in @plugin/plugins/archcore/skills/_shared/delta-routing.md names the instrument, trigger, consumer, and exit of every type, pinned by a test against the CLI enum. An explicit request can still create a legacy type.
 
 ## Alternatives Considered
 
@@ -31,7 +31,7 @@ Positive:
 Negative:
 
 - The `create_document` enum still lists 23 values, so a host can still name a legacy type; the warning is the only guard. [expected]
-- The accepted rule `sources-are-not-specifications.rule` and the track layer spec name the cascade; both need amendment in the same change.
+- The source rule and track catalog now describe the PRD/spec route.
 - The `archcore` global source (`concepts/document-prose-canon`, `concepts/core-concepts`, `concepts/document-types-reference`) still describes 23 generated types until its project is updated.
 
 ## Superseded when

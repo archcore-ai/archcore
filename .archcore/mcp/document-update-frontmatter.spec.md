@@ -9,7 +9,7 @@ tags:
 
 ## Purpose & Scope
 
-This contract covers frontmatter retention during `update_document` for authors who store custom metadata. The handler (@cli/internal/mcp/tools/update_document.go) owns `title`, `status`, and `tags`. Every other top-level YAML key belongs to the author and is retained as an opaque value. The parser is `SplitDocument` in @cli/templates/templates.go.
+This contract covers frontmatter retention during `update_document` for authors who store custom metadata. The handler (@cli/internal/mcp/tools/update_document.go) owns `title`, `status`, and `tags`. The handler also recognizes an explicit `surface` update on a spec. Other extension values remain opaque. The parser is `SplitDocument` in @cli/templates/templates.go.
 
 ## Surface
 
@@ -27,7 +27,7 @@ The serializer in @cli/internal/mcp/tools/common.go is shared with `create_docum
 
 ## Constraints & Invariants
 
-The supported update arguments are `title`, `status`, `tags`, and either `content` or `edits`; @.archcore/mcp/update-document-edits.adr.md governs `edits`. Unknown-key retention adds no editing API. Existing guards in @cli/internal/docs/guard.go continue to govern writes.
+The supported update arguments are `title`, `status`, `tags`, `surface`, and either `content` or `edits`; @.archcore/mcp/update-document-edits.adr.md governs `edits`. On a spec, a valid explicit `surface` replaces the existing key in place or appends it after the retained extension keys. Existing guards in @cli/internal/docs/guard.go continue to govern writes.
 
 1. The handler MUST NOT interpret retained keys as Archcore configuration.
 2. The serializer MUST NOT add retained-key storage to the structured JSON frontmatter payload of the sync request.
