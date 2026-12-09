@@ -119,3 +119,51 @@ jobs:
 
       - name: MCP integration tests against the source CLI
         run: make test-integration ARCHCORE_BIN="${RUNNER_TEMP}/archcore-source"
+
+      - name: Resolve the v0.15.13 CLI asset
+        id: cli-asset-legacy
+        shell: bash
+        run: |
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) asset=archcore_linux_amd64.tar.gz; digest=c359e3d1c77e22211218ae142ac14c31e12e42c9f5c3618164e8378affe09c5a ;;
+            Darwin-arm64) asset=archcore_darwin_arm64.tar.gz; digest=e181433fe4756467f582e8c83784aea2f55ef371ee766f8fff057dd86c629fdd ;;
+            Darwin-x86_64) asset=archcore_darwin_amd64.tar.gz; digest=a3f6cf8c8c9af019255b099b4f69b95562f5759712a17ff3bf495154216256a0 ;;
+            *) echo "Unsupported runner platform" >&2; exit 1 ;;
+          esac
+          {
+            echo "asset=$asset"
+            echo "digest=$digest"
+            echo "dir=$RUNNER_TEMP/archcore-cli-0.15.13"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the v0.15.13 CLI from cache
+        id: cli-cache-legacy
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.cli-asset-legacy.outputs.dir }}
+          key: archcore-cli-0.15.13-${{ steps.cli-asset-legacy.outputs.digest }}
+
+      - name: Install the v0.15.13 CLI
+        if: steps.cli-cache-legacy.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          ASSET: ${{ steps.cli-asset-legacy.outputs.asset }}
+          DIGEST: ${{ steps.cli-asset-legacy.outputs.digest }}
+          CLI_DIR: ${{ steps.cli-asset-legacy.outputs.dir }}
+        run: |
+          mkdir -p "$CLI_DIR"
+          cd "$CLI_DIR"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5 \
+            "https://github.com/archcore-ai/archcore/releases/download/v0.15.13/$ASSET" -o "$ASSET"
+          printf '%s  %s\n' "$DIGEST" "$ASSET" | shasum -a 256 --check
+          tar -xzf "$ASSET" archcore
+          rm -f "$ASSET"
+
+      - name: MCP integration tests against CLI v0.15.13
+        run: make test-integration ARCHCORE_BIN="${{ steps.cli-asset-legacy.outputs.dir }}/archcore"
+
+      - name: Fetch the v0.15.13 tag
+        run: git fetch --depth=1 origin tag v0.15.13
+
+      - name: v0.15.13 plugin against the source CLI
+        run: ../scripts/old-plugin-integration.sh v0.15.13 "${RUNNER_TEMP}/archcore-source"
