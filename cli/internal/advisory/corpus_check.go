@@ -126,7 +126,7 @@ var (
 	planHeadingRe  = regexp.MustCompile(`^##\s+(.+?)\s*$`)
 	taskCheckboxRe = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
 	// deltaTargetRe reads the document a Declared Delta line creates or adds to.
-	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*`([^`\\s]+)`")
+	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*(?:`([^`\\s]+)`|([^\\s`,;]+))?")
 	wordRe         = regexp.MustCompile(`[\p{L}\p{N}_]+`)
 	packageMarkers = []string{"package.json", "go.mod", "Cargo.toml", "pyproject.toml"}
 )
@@ -449,7 +449,7 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 		if allTasksChecked(d.Content) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
 		} else if deltaTargetsExist(d, all) {
-			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: d.Content})
+			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: all[d.Slug+"."+string(d.Type)].Content})
 		}
 	}
 }
@@ -505,10 +505,15 @@ func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 			continue
 		}
 		m := deltaTargetRe.FindStringSubmatch(line)
-		if m == nil || m[1] == self {
+		if m == nil {
 			continue
 		}
-		if _, ok := all[m[1]]; !ok {
+		// A bare name is a target too; a line with no readable target withholds completion.
+		target := cmp.Or(m[1], m[2])
+		if target == self {
+			continue
+		}
+		if _, ok := all[target]; !ok {
 			return false
 		}
 		targets++

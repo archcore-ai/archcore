@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -302,5 +303,33 @@ func TestWriteWarnings_SizeCap(t *testing.T) {
 	uncapped := firstText(mustCallTool(t, c, "create_document", map[string]any{"type": "adr", "filename": "long", "content": long(400)}))
 	if strings.Contains(uncapped, "warnings") {
 		t.Errorf("a type without a cap warns: %s", uncapped)
+	}
+}
+
+// TestSurfaceArgument_SuppliedNonMembersAreInvalid pins that an empty, padded or
+// long surface is a supplied non-member: the write proceeds without the key,
+// only invalid_surface returns, and the message does not echo the input.
+func TestSurfaceArgument_SuppliedNonMembersAreInvalid(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	long := strings.Repeat("x", 5000)
+	for i, value := range []string{"", " runtime ", long} {
+		check := func(tool string, got writeResponse) {
+			t.Helper()
+			if codes := warningCodes(got); len(codes) != 1 || codes[0] != "invalid_surface" {
+				t.Errorf("%s(%.12q) warnings = %v, want [invalid_surface]", tool, value, codes)
+				return
+			}
+			if msg := got.Warnings[0].Message; len(msg) > 300 || (len(value) > 3 && strings.Contains(msg, value)) {
+				t.Errorf("%s warning echoes or is unbounded (%d bytes)", tool, len(msg))
+			}
+		}
+		created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "s" + strconv.Itoa(i), "surface": value}))
+		check("create_document", created)
+		if fm, _, file := readDoc(t, base, created.Path); fm.Surface() != "" {
+			t.Errorf("surface %.12q was written:\n%.200s", value, file)
+		}
+		check("update_document", decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "surface": value})))
 	}
 }

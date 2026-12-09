@@ -276,16 +276,21 @@ var surfaceParameterDescription = "Optional, spec only. The main surface of the 
 	strings.Join(templates.SpecSurfaces(), ", ") +
 	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning. A value outside these five is ignored with an invalid_surface warning; the write proceeds as if surface were absent."
 
-// surfaceArgument returns the surface argument, "" when absent. A value outside
-// SpecSurfaces reads as absent and returns an invalid_surface warning, so a
-// call the old server accepted still writes — spec-surface-and-legacy-types.spec.
+// surfaceArgument returns the surface argument, "" when absent. A supplied
+// value that is not exactly one of SpecSurfaces — empty, padded, or not a
+// string — reads as absent and returns an invalid_surface warning, so a call the
+// old server accepted still writes — spec-surface-and-legacy-types.spec. The
+// warning does not echo the rejected value, which bounds the response.
 func surfaceArgument(request mcp.CallToolRequest) (string, *writeWarning) {
-	surface := strings.TrimSpace(request.GetString("surface", ""))
-	if surface != "" && !templates.IsValidSurface(surface) {
-		return "", &writeWarning{Code: warningInvalidSurface, Message: fmt.Sprintf(
-			"surface %q is not one of %s; the document was written without it", surface, strings.Join(templates.SpecSurfaces(), ", "))}
+	raw, supplied := request.GetArguments()["surface"]
+	if !supplied || raw == nil {
+		return "", nil
 	}
-	return surface, nil
+	if surface, ok := raw.(string); ok && templates.IsValidSurface(surface) {
+		return surface, nil
+	}
+	return "", &writeWarning{Code: warningInvalidSurface, Message: fmt.Sprintf(
+		"surface is not one of %s; the document was written without it", strings.Join(templates.SpecSurfaces(), ", "))}
 }
 
 // sizeCapWarning reports a body over the cap of its type; ok is false when the

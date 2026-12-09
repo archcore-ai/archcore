@@ -25,6 +25,7 @@ import (
 const (
 	// maxPrecisionHits caps how many examples one finding lists.
 	maxPrecisionHits = 5
+	maxNumberDigits  = 9
 	// maxCrossDocHits caps the cross-document reference finding.
 	maxCrossDocHits = 3
 	// maxPassiveHits caps the subjectless-passive finding.
@@ -783,6 +784,15 @@ func surfaceFindings(surface string, lines []string) []string {
 	return out
 }
 
+// shortNumber bounds a displayed clause number, so one long digit run cannot
+// grow a finding without bound.
+func shortNumber(n string) string {
+	if len(n) > maxNumberDigits {
+		return n[:maxNumberDigits] + "…"
+	}
+	return n
+}
+
 // joinCapped joins the first maxPrecisionHits items and counts the rest, so a
 // long spec cannot grow one finding without bound.
 func joinCapped(items []string, sep string) string {
@@ -826,8 +836,8 @@ func checkMapOmissions(lines []string) []string {
 		if !inMap || !isItem {
 			continue
 		}
-		refs, _, entry := strings.Cut(item, ":")
-		if !entry || !checkMapRefsRe.MatchString(refs) {
+		refs, check, entry := strings.Cut(item, ":")
+		if !entry || strings.TrimSpace(check) == "" || !checkMapRefsRe.MatchString(refs) {
 			continue
 		}
 		for _, m := range checkMapRefRe.FindAllStringSubmatch(refs, -1) {
@@ -852,7 +862,7 @@ func checkMapOmissions(lines []string) []string {
 	}{{"", sectionNormative}, {"F", sectionFailure}} {
 		for _, clause := range sectionItems(lines, []templates.SectionRule{part.rule}) {
 			if m := clauseNumberRe.FindStringSubmatch(clause); m != nil && !mapped[part.prefix+m[1]] {
-				missing = append(missing, part.prefix+m[1])
+				missing = append(missing, part.prefix+shortNumber(m[1]))
 			}
 		}
 	}
@@ -912,7 +922,7 @@ func journalHits(lines []string) []string {
 		switch m := topLevelNumberRe.FindStringSubmatch(line); {
 		case m != nil:
 			if listNumbers[m[1]] {
-				hit("number " + m[1] + " repeated in one list")
+				hit("number " + shortNumber(m[1]) + " repeated in one list")
 			}
 			listNumbers[m[1]] = true
 		case isHeading, trimmed != "" && line[0] != ' ' && line[0] != '\t':
@@ -1107,7 +1117,8 @@ func walkSection(lines []string, match func(heading string) bool, visit func(lin
 }
 
 func isFence(line string) bool {
-	return strings.HasPrefix(strings.TrimLeft(line, " \t\r\f\v"), "```")
+	trimmed := strings.TrimLeft(line, " \t\r\f\v")
+	return strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")
 }
 
 // fenceCount counts the fence markers, so an unpaired run can be recognized

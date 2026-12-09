@@ -591,6 +591,7 @@ func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
 		{name: "look-alike in prose is not a heading", surface: "runtime", section: "Modes and States are listed elsewhere.\n", wantHit: true},
 		{name: "schema needs no modes", surface: "schema", section: "### Entities and Fields\n\n- job\n"},
 		{name: "fenced example is not a heading", surface: "runtime", section: "```\n### Modes and States\n```\n", wantHit: true},
+		{name: "tilde-fenced example is not a heading", surface: "runtime", section: "~~~\n### Modes and States\n~~~\n", wantHit: true},
 		{name: "heading outside Surface", surface: "runtime", section: "### Configuration\n\n- k: v\n", constraints: "### Modes and States\n\n- idle\n", wantHit: true},
 	}
 	for _, tt := range tests {
@@ -616,6 +617,8 @@ func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
 		{name: "F1 does not cover clause 1", conformance: "Check map:\n\n- F1, 2: TestQueue\n", want: "omits clause(s) 1 "},
 		{name: "no check map is not a finding", conformance: "An implementation conforms when it passes TestQueue.\n"},
 		{name: "fenced entries map nothing", conformance: "Check map:\n\n```\n- 1-2: TestQueue\n- F1: TestStore\n```\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "tilde-fenced entries map nothing", conformance: "Check map:\n\n~~~\n- 1-2: TestQueue\n- F1: TestStore\n~~~\n", want: "omits clause(s) 1, 2, F1 "},
+		{name: "an empty mapping names no check", conformance: "Check map:\n\n- 1-2: TestQueue\n- F1:\n", want: "omits clause(s) F1 "},
 		{name: "a bullet without a colon maps nothing", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2\n- F1: TestStore\n", want: "omits clause(s) 2 "},
 		{name: "a test name is not a clause list", conformance: "Check map:\n\n- 1: TestQueue\n- TestV2: proves it\n- F1: TestStore\n", want: "omits clause(s) 2 "},
 	}
@@ -915,5 +918,22 @@ func TestPrecisionFindings_SpecSurfaceFindingsAreBounded(t *testing.T) {
 		if !strings.Contains(f, "+25 more") || utf8.RuneCountInString(f) > 1200 {
 			t.Errorf("unbounded finding (%d runes): %s", utf8.RuneCountInString(f), f)
 		}
+	}
+}
+
+// TestPrecisionFindings_LongClauseNumberIsBounded pins bounded-and-deterministic-output
+// rule 1 for a clause identifier and a repeated journal number.
+func TestPrecisionFindings_LongClauseNumberIsBounded(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("7", 5000)
+	body := strings.Replace(surfaceSpecBody("### Entities and Fields\n\n- job\n", "- Constraint: 10 jobs\n", "Check map:\n\n- F1: TestStore\n"),
+		"1. The queue MUST accept a job.\n", long+". The queue MUST accept a job.\n", 1)
+	joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"), body), "\n")
+	if !strings.Contains(joined, "check map omits") || strings.Contains(joined, long[:50]) {
+		t.Errorf("long clause number unbounded or missing:\n%.300s", joined)
+	}
+	hits := strings.Join(journalHits([]string{long + ". a", long + ". b"}), "\n")
+	if !strings.Contains(hits, "repeated") || strings.Contains(hits, long[:50]) {
+		t.Errorf("long repeated number unbounded or missing: %.300s", hits)
 	}
 }

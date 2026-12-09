@@ -148,6 +148,33 @@ func TestCheckCorpus_FinishedPlanLanded(t *testing.T) {
 	}
 }
 
+// TestCheckCorpus_FinishedPlanLandedInventory pins corpus-check.spec#25a for the
+// plan bytes and the target inventory: a frontmatter-only revision on the branch
+// is a revised plan, and a bare or unreadable target withholds completion.
+func TestCheckCorpus_FinishedPlanLandedInventory(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	plan := func(title, delta string) string {
+		return "---\ntitle: " + title + "\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n## Declared Delta\n\n" + delta + "\n"
+	}
+	writeArchcoreDoc(t, base, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("P", "- create: `made.spec` → the contract."))
+	writeArchcoreDoc(t, base, "bare.plan.md", plan("P", "- create: `made.spec` → x.\n- adds: never-made.spec → y."))
+	gitCommit(t, base, "seed")
+	testsupport.GitPublish(t, base)
+	testsupport.RunGit(t, base, "checkout", "-b", "work")
+
+	count := func() int { return checkCorpus(t, base).Totals[CheckFinishedPlan] }
+	if got := count(); got != 1 {
+		t.Fatalf("base state: %d landed findings, want 1 (the bare-name plan must stay pending)", got)
+	}
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("Retitled", "- create: `made.spec` → the contract."))
+	gitCommit(t, base, "retitle")
+	if got := count(); got != 0 {
+		t.Errorf("frontmatter-only revision: %d landed findings, want 0", got)
+	}
+}
+
 // TestCheckCorpus_NewFindings pins what the branch added: an old finding stays
 // old, a grown count and a deleted cited file are new, and an untracked document
 // counts. The repository index, HEAD, and worktree list stay as they were.
