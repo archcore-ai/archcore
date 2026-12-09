@@ -260,6 +260,7 @@ type writeWarningCode string
 const (
 	warningMissingSurface writeWarningCode = "missing_surface"
 	warningSurfaceIgnored writeWarningCode = "surface_ignored"
+	warningInvalidSurface writeWarningCode = "invalid_surface"
 	warningLegacyType     writeWarningCode = "legacy_type"
 	warningSizeCap        writeWarningCode = "size_cap"
 )
@@ -273,14 +274,16 @@ type writeWarning struct {
 
 var surfaceParameterDescription = "Optional, spec only. The main surface of the spec: " +
 	strings.Join(templates.SpecSurfaces(), ", ") +
-	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning."
+	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning. A value outside these five is ignored with an invalid_surface warning; the write proceeds as if surface were absent."
 
-// surfaceArgument returns the surface argument, "" when absent, and a refusal
-// when the value is outside SpecSurfaces.
-func surfaceArgument(request mcp.CallToolRequest) (string, *mcp.CallToolResult) {
+// surfaceArgument returns the surface argument, "" when absent. A value outside
+// SpecSurfaces reads as absent and returns an invalid_surface warning, so a
+// call the old server accepted still writes — spec-surface-and-legacy-types.spec.
+func surfaceArgument(request mcp.CallToolRequest) (string, *writeWarning) {
 	surface := strings.TrimSpace(request.GetString("surface", ""))
 	if surface != "" && !templates.IsValidSurface(surface) {
-		return "", errorResult(fmt.Sprintf("invalid surface %q (valid: %s)", surface, strings.Join(templates.SpecSurfaces(), ", ")))
+		return "", &writeWarning{Code: warningInvalidSurface, Message: fmt.Sprintf(
+			"surface %q is not one of %s; the document was written without it", surface, strings.Join(templates.SpecSurfaces(), ", "))}
 	}
 	return surface, nil
 }

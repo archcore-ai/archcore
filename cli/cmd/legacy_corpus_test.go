@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"archcore-cli/internal/testsupport"
@@ -33,6 +34,13 @@ func legacyCorpusProject(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("copy legacy corpus: %v", err)
 	}
+	// A spec with a surface value outside the five: status and check must read it
+	// (spec-surface-and-legacy-types.spec F3).
+	spec, err := os.ReadFile(filepath.Join(legacyCorpusDir, "acme-spec.spec.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.WriteFile(t, base, ".archcore/acme-spec-unknown-surface.spec.md", strings.Replace(string(spec), "status: draft\n", "status: draft\nsurface: cli\n", 1))
 	testsupport.GitCommit(t, base, "seed")
 	testsupport.GitPublish(t, base)
 	return base
@@ -83,8 +91,8 @@ func TestLegacyCorpus_StatusAndCheckReadWithoutWriting(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		t.Fatalf("check output is not JSON: %v", err)
 	}
-	if report.Documents != 24 {
-		t.Errorf("check counted %d documents, want 24", report.Documents)
+	if report.Documents != 25 {
+		t.Errorf("check counted %d documents, want 25", report.Documents)
 	}
 
 	after := hashArchcoreDir(t, base)

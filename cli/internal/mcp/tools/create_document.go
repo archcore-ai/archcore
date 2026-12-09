@@ -162,11 +162,11 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 			return errorResult(tagErr.Error()), nil
 		}
 
-		surface, refusal := surfaceArgument(request)
-		if refusal != nil {
-			return refusal, nil
-		}
+		surface, invalid := surfaceArgument(request)
 		var warnings []writeWarning
+		if invalid != nil {
+			warnings = append(warnings, *invalid)
+		}
 		if templates.IsLegacyType(docType) {
 			warnings = append(warnings, writeWarning{Code: warningLegacyType, Message: fmt.Sprintf(
 				"%s is a legacy type that the skills no longer generate; the document was created, and new content of this kind belongs in a %s",
@@ -176,7 +176,7 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 		case docType != string(templates.TypeSpec) && surface != "":
 			warnings = append(warnings, surfaceIgnoredWarning(docType))
 			surface = ""
-		case docType == string(templates.TypeSpec) && surface == "":
+		case docType == string(templates.TypeSpec) && surface == "" && invalid == nil:
 			warnings = append(warnings, writeWarning{Code: warningMissingSurface,
 				Message: "spec created without surface; pass one of " + strings.Join(templates.SpecSurfaces(), ", ") + " to get its template profile and checks"})
 		}

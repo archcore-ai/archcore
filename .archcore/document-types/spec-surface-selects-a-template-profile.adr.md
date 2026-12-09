@@ -15,6 +15,8 @@ One spec template serves every subject (`generateSpecTemplate` in @cli/templates
 
 Adopted an optional `surface` frontmatter key on `spec` with the five values `behavior`, `interface`, `schema`, `protocol`, and `runtime`, set through a new `surface` parameter of `create_document` and `update_document`, required by the skills for new specs, and selecting a per-value set of `###` subsections inside the unchanged six `##` sections, with the tie order protocol > schema > interface > runtime > behavior.
 
+A `surface` value outside the five does not fail the call. The owner decided on 2026-12-09 that `create_document` and `update_document` write the document as if `surface` were absent and return an `invalid_surface` warning that names the five values, as they do for `legacy_type`. The reason is backward compatibility: v0.15.13 accepted any `surface` argument and ignored it, so a call that succeeded before still succeeds.
+
 This decision replaces the "one form" clause and alternative 1 of `spec-single-narrative-ears-bcp14.adr`. The six sections, the EARS clause order, and the BCP 14 modals of that decision stay in force.
 
 ## Alternatives Considered

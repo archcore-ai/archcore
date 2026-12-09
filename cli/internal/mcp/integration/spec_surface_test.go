@@ -169,25 +169,42 @@ func TestUpdateDocument_SurfaceWithoutKeyNoWarning(t *testing.T) {
 	}
 }
 
-func TestCreateDocument_SurfaceRejected(t *testing.T) {
+// TestCreateDocument_SurfaceInvalidWarns pins the owner decision on F1: a value
+// outside the five is not refused. The write proceeds as if surface were
+// absent, and the response carries invalid_surface naming the five values.
+func TestCreateDocument_SurfaceInvalidWarns(t *testing.T) {
 	t.Parallel()
 	base := initArchcore(t)
 	c := newTestClient(t, base)
-	for _, tool := range []string{"create_document", "update_document"} {
-		args := map[string]any{"type": "spec", "filename": "contract", "surface": "api"}
-		if tool == "update_document" {
-			mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "existing"})
-			args = map[string]any{"path": ".archcore/existing.spec.md", "surface": "api"}
+	invalid := func(tool string, got writeResponse) {
+		t.Helper()
+		if codes := warningCodes(got); len(codes) != 1 || codes[0] != "invalid_surface" {
+			t.Errorf("%s warnings = %v, want [invalid_surface]", tool, codes)
 		}
-		msg := expectToolError(t, c, tool, args)
 		for _, value := range templates.SpecSurfaces() {
-			if !strings.Contains(msg, value) {
-				t.Errorf("%s refusal %q does not list %s", tool, msg, value)
+			if len(got.Warnings) == 0 || !strings.Contains(got.Warnings[0].Message, value) {
+				t.Errorf("%s warning %v does not list %s", tool, got.Warnings, value)
 			}
 		}
 	}
-	if _, err := os.Stat(filepath.Join(base, ".archcore/contract.spec.md")); err == nil {
-		t.Error("a refused create wrote the file")
+
+	created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "contract", "surface": "api"}))
+	invalid("create_document", created)
+	fm, body, file := readDoc(t, base, created.Path)
+	if fm.Surface() != "" || body != templates.GenerateTemplate(templates.TypeSpec) {
+		t.Errorf("an invalid surface changed the created spec:\n%s", file)
+	}
+
+	updated := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "surface": "api"}))
+	invalid("update_document", updated)
+	if _, _, after := readDoc(t, base, created.Path); after != file {
+		t.Errorf("an invalid surface alone changed the file:\n%s", after)
+	}
+
+	retitled := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "title": "New", "surface": "cli"}))
+	invalid("update_document", retitled)
+	if fm, _, after := readDoc(t, base, created.Path); fm.Title != "New" || fm.Surface() != "" {
+		t.Errorf("an update with an invalid surface lost its other fields or wrote the value:\n%s", after)
 	}
 }
 
@@ -241,7 +258,10 @@ func TestCreateDocument_LegacyTypeWarns(t *testing.T) {
 		if got.Path != ".archcore/legacy-"+typ+"."+typ+".md" {
 			t.Errorf("%s: path = %q", typ, got.Path)
 		}
-		if _, body, _ := readDoc(t, base, got.Path); body != templates.GenerateTemplate(templates.DocumentType(typ)) {
+		// The fixture body is what the v0.15.13 binary wrote; the generator of
+		// this build must not be the only witness of its own template.
+		_, want015, _ := readDoc(t, legacyCorpusDir, "acme-"+typ+"."+typ+".md")
+		if _, body, _ := readDoc(t, base, got.Path); body != want015 {
 			t.Errorf("%s: body is not the v0.15.13 template", typ)
 		}
 	}

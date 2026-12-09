@@ -126,12 +126,9 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 			}
 		}
 
-		newSurface, refusal := surfaceArgument(request)
-		if refusal != nil {
-			return refusal, nil
-		}
+		newSurface, invalid := surfaceArgument(request)
 
-		if newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided && newSurface == "" {
+		if newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided && newSurface == "" && invalid == nil {
 			return errorResult("at least one of title, status, content, edits, tags, or surface must be provided"), nil
 		}
 
@@ -181,6 +178,9 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 
 		docType := templates.ExtractDocType(filepath.Base(relPath))
 		var warnings []writeWarning
+		if invalid != nil {
+			warnings = append(warnings, *invalid)
+		}
 		if newSurface != "" {
 			if docType == string(templates.TypeSpec) {
 				setSurface(&existingFM, newSurface)

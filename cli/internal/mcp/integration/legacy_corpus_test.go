@@ -17,7 +17,13 @@ import (
 // system: every document in it must keep working on every later CLI.
 const legacyCorpusDir = "testdata/legacy-v0.15.13"
 
-const legacyCorpusDocs = 24
+// legacyCorpusDocs counts the fixture documents plus the unknown-surface copy
+// copyLegacyCorpus adds.
+const legacyCorpusDocs = 25
+
+// unknownSurfaceDoc is a copy of the fixture spec that carries a surface value
+// outside the five, so the reads meet one (spec-surface-and-legacy-types.spec F3).
+const unknownSurfaceDoc = "acme-spec-unknown-surface.spec.md"
 
 func copyLegacyCorpus(t *testing.T, dst string) {
 	t.Helper()
@@ -39,6 +45,11 @@ func copyLegacyCorpus(t *testing.T, dst string) {
 	if err != nil {
 		t.Fatalf("copy legacy corpus: %v", err)
 	}
+	spec, err := os.ReadFile(filepath.Join(legacyCorpusDir, "acme-spec.spec.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, filepath.Join(dst, unknownSurfaceDoc), strings.Replace(string(spec), "status: draft\n", "status: draft\nsurface: cli\n", 1))
 }
 
 func hashTree(t *testing.T, root string) map[string]string {
@@ -126,6 +137,14 @@ func TestLegacyCorpus_ReadCallsServeEveryType(t *testing.T) {
 			mustCallTool(t, c, "search_documents", map[string]any{"content": "acme"})
 			mustCallTool(t, c, "search_documents", map[string]any{"for_path": "cli/main.go"})
 			mustCallTool(t, c, "search_documents", map[string]any{"for_path": "cli/main.go", "mode": "full"})
+
+			unknown := false
+			for _, d := range decodeListedDocs(t, mustCallTool(t, c, "list_documents", map[string]any{"types": []string{"spec"}})) {
+				unknown = unknown || strings.HasSuffix(d.Path, unknownSurfaceDoc)
+			}
+			if !unknown {
+				t.Errorf("list_documents types=[spec] does not serve %s", unknownSurfaceDoc)
+			}
 
 			for _, d := range docs {
 				mustCallTool(t, c, "get_document", map[string]any{"path": d.Path})
