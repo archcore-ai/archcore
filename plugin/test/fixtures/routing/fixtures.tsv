@@ -20,8 +20,8 @@
 plan a new feature	plan	skills/_shared/tracks/sdd.md:sdd.frame	3
 create a roadmap	plan	skills/_shared/tracks/sdd.md:sdd.frame	3
 plan the X redesign	plan	skills/_shared/tracks/sdd.md:sdd.frame	3
-I need market research before we plan	plan	skills/_shared/tracks/requirements-cascade.md:requirements-cascade.mrd	2
-trace the requirements	plan	skills/_shared/tracks/requirements-cascade.md:requirements-cascade.brs	2
+I need market research before we plan	plan	skills/_shared/tracks/research.md:research.frame	2
+trace the requirements	plan	skills/_shared/tracks/sdd.md:sdd.require	5
 investigate X before we plan	plan	skills/_shared/tracks/research.md:research.frame	2
 #
 # --- document ---

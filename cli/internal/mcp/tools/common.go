@@ -260,6 +260,7 @@ type writeWarningCode string
 const (
 	warningMissingSurface writeWarningCode = "missing_surface"
 	warningSurfaceIgnored writeWarningCode = "surface_ignored"
+	warningLegacyType     writeWarningCode = "legacy_type"
 )
 
 // writeWarning has the shape of the add_relation warnings, so a host reads both

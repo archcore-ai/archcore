@@ -15,44 +15,63 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
 
 ### Phase 1: Compatibility floor
 
-1. [ ] T1 Add a script that builds a 23-type fixture corpus through a given CLI's MCP server
+1. [x] T1 Add a script that builds a 23-type fixture corpus through a given CLI's MCP server
 
    - files: @scripts/build-legacy-corpus.sh @cli/internal/mcp/integration/testdata/legacy-v0.15.13/
    - covers: none
    - done when: `scripts/build-legacy-corpus.sh <v0.15.13 binary> /tmp/lc` then `diff -r` against the testdata directory exits 0
-   - proof: —
+   - proof: build-legacy-corpus.sh with v0.15.13 then diff -r exits 0 @ 986fb494
 
-2. [ ] T2 Add a read-only compatibility test over the fixture corpus for every read and write tool
+2. [x] T2 Add a read-only compatibility test over the fixture corpus for every read and write tool
 
    - files: @cli/internal/mcp/integration/legacy_corpus_test.go
    - covers: spec-surface-and-legacy-types#F3-F4
    - done when: `cd cli && go test ./internal/mcp/integration -run TestLegacyCorpus` passes, and fails with `srs` removed from `categoryMap`
-   - proof: —
+   - proof: go test ./internal/mcp/integration -run TestLegacyCorpus passes, fails without srs @ 986fb494
 
-3. [ ] T3 Add `status` and `check` runs over the fixture corpus that assert zero errors and no file change
+3. [x] T3 Add `status` and `check` runs over the fixture corpus that assert zero errors and no file change
 
    - files: @cli/cmd/legacy_corpus_test.go
    - covers: spec-surface-and-legacy-types#F3-F4
    - done when: `cd cli && go test ./cmd -run TestLegacyCorpus` passes, and fails with `srs` removed from `categoryMap`
-   - proof: —
+   - proof: go test ./cmd -run TestLegacyCorpus passes, fails without srs @ 986fb494
 
-4. [ ] T4 Add a script that runs the v0.15.13 plugin integration tests against a given CLI
+4. [x] T4 Add a script that runs the v0.15.13 plugin integration tests against a given CLI
 
    - files: @scripts/old-plugin-integration.sh
    - covers: none
    - done when: `scripts/old-plugin-integration.sh v0.15.13 <source-built binary>` exits 0
-   - proof: —
+   - proof: scripts/old-plugin-integration.sh v0.15.13 <source build> exits 0 @ 986fb494
 
-5. [ ] T5 Add CI rows: new plugin with CLI v0.15.13, old plugin with the source CLI
+5. [x] T5 Add CI rows: new plugin with CLI v0.15.13, old plugin with the source CLI
 
    - files: @.github/workflows/test.yml
    - covers: none
    - done when: `make -C plugin test-integration ARCHCORE_BIN=<v0.15.13 binary>` passes locally with the workflow steps copied verbatim
-   - proof: —
+   - proof: make -C plugin test-integration ARCHCORE_BIN=<v0.15.13> exits 0 @ 986fb494
 
 ### Phase 2: spec surface and write warnings
 
-Covers: spec-surface-and-legacy-types#1-4, spec-surface-and-legacy-types#7, spec-surface-and-legacy-types#9-12, spec-surface-and-legacy-types#F1-F2; expand when Phase 1 is proven.
+6. [x] T6 Add the surface profiles, the surface parameter, and the write warnings to the CLI
+
+   - files: @cli/templates/templates.go @cli/internal/mcp/tools/create_document.go @cli/internal/mcp/tools/update_document.go @cli/internal/mcp/tools/common.go
+   - covers: spec-surface-and-legacy-types#1-4, spec-surface-and-legacy-types#7, spec-surface-and-legacy-types#9, spec-surface-and-legacy-types#F1-F2
+   - done when: `cd cli && go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus'` passes
+   - proof: go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus' passes @ 986fb494
+
+7. [x] T7 Add the profile findings to the post-write precision check
+
+   - files: @cli/internal/advisory/precision.go @cli/templates/precision.go
+   - covers: spec-surface-and-legacy-types#10-12
+   - done when: `cd cli && go test ./internal/advisory -run 'SpecSurface|GeneratedTemplatesAreClean|GeneratedSurface|SectionTables'` passes
+   - proof: go test ./internal/advisory -run 'SpecSurface|Generated|SectionTables' passes @ 986fb494
+
+8. [x] T8 Add the surface profile table and the version gate to the plugin spec contract and gates
+
+   - files: @plugin/plugins/archcore/skills/_shared/spec-contract.md @plugin/test/integration/spec-surface.bats
+   - covers: none
+   - done when: `make -C plugin test-integration` passes with the source CLI and with CLI v0.15.13
+   - proof: make -C plugin test-integration passes with source and v0.15.13 CLIs @ 986fb494
 
 ### Phase 3: Legacy requirement types and prd sections
 

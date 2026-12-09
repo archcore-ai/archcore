@@ -193,6 +193,23 @@ func IsValidType(t string) bool {
 	return ok
 }
 
+// IsLegacyType reports whether t is one of the seven requirement types the
+// skills no longer generate. They stay valid, readable, and creatable —
+// requirement-types-leave-generation.adr.
+func IsLegacyType(t string) bool {
+	return slices.Contains([]DocumentType{TypeMRD, TypeBRD, TypeURD, TypeBRS, TypeStRS, TypeSyRS, TypeSRS}, DocumentType(t))
+}
+
+// LegacySuccessor names the generated type that now holds the content of a
+// legacy type: prd for the product and business layers, spec for the system
+// and software layers.
+func LegacySuccessor(t string) DocumentType {
+	if DocumentType(t) == TypeSyRS || DocumentType(t) == TypeSRS {
+		return TypeSpec
+	}
+	return TypePRD
+}
+
 // ExtractDocType extracts the type from a filename like "use-postgres.adr.md".
 func ExtractDocType(filename string) string {
 	name := strings.TrimSuffix(filename, ".md")

@@ -50,6 +50,7 @@ Document types (sections shown are core — full templates auto-generated when c
   rnd       — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
   task-type — Recurring task pattern · sections: What, When, Steps, Example, Pitfalls
   cpat      — Code pattern change · sections: What Changed, Why, Before, After, Scope
+Legacy types (mrd, brd, urd, brs, strs, syrs, srs): still valid and readable; create_document writes them and adds a legacy_type warning. Put new product and business content in a prd and new system or software requirements in a spec.
   mrd       — Market analysis · sections: Market, TAM/SAM/SOM, Competitive, Needs, Opportunity
   brd       — Business justification · sections: Objectives, Stakeholders, Constraints, ROI
   urd       — User needs · sections: Personas, Journeys, User Reqs, Usability, Acceptance
@@ -166,6 +167,11 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 			return refusal, nil
 		}
 		var warnings []writeWarning
+		if templates.IsLegacyType(docType) {
+			warnings = append(warnings, writeWarning{Code: warningLegacyType, Message: fmt.Sprintf(
+				"%s is a legacy type that the skills no longer generate; the document was created, and new content of this kind belongs in a %s",
+				docType, templates.LegacySuccessor(docType))})
+		}
 		switch {
 		case docType != string(templates.TypeSpec) && surface != "":
 			warnings = append(warnings, surfaceIgnoredWarning(docType))

@@ -20,8 +20,8 @@ precedent.
 - "Upgrade the HTTP client across three services with a coordinated rollout" → a `plan` alone
 - "Plan the notifications platform" → a `prd`, one `spec` per capability, one `plan`
 - "Fix the typo in the onboarding copy" → no document; implement directly
-- "I need market research before we plan" → acquisition instrument
-- "We must trace these requirements for the auditor" → only the requirement levels that obligation names
+- "I need market research before we plan" → `research`
+- "We must trace these requirements for the auditor" → the `prd` Constraints and Compliance section, and a `spec` per capability
 - "Investigate X before we plan" → `research`; "Compare the alternatives for Y" → `rnd`
 - "REST or a queue for SAP? Two teams disagree", with the facts of both options recorded → `rfc`
 - `research <topic>` as the first word → the type `research`
@@ -48,8 +48,8 @@ Apply in this order:
 | Any other request | Context resolution, then Selection per `skills/_shared/delta-routing.md` |
 | A decision surfaces at a gate | Record the `adr` through the decision instrument (`skills/_shared/tracks/decision.md`), then return to the open gate |
 
-Research boundary: discovery feeding an `mrd` → `brd` → `urd` requirements
-chain belongs to acquisition. A request naming a pending decision or a set of
+Research boundary: market discovery is `research`; its findings feed a
+`prd`. A request naming a pending decision or a set of
 candidates to choose between produces `rnd` only when the evidence to choose
 is missing; any other investigation produces `research`. WHEN the deciding facts
 are already recorded and the open part is whose weights win — two owners

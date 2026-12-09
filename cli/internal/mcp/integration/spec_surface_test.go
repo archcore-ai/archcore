@@ -214,3 +214,35 @@ func TestCreateDocument_SurfaceIgnored(t *testing.T) {
 		t.Errorf("an ignored surface changed the file:\n%s", after)
 	}
 }
+
+func TestCreateDocument_LegacyTypeWarns(t *testing.T) {
+	t.Parallel()
+	successor := map[string]string{"mrd": "prd", "brd": "prd", "urd": "prd", "brs": "prd", "strs": "prd", "syrs": "spec", "srs": "spec"}
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	for _, typ := range templates.ValidTypes() {
+		got := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": typ, "filename": "legacy-" + typ}))
+		want, legacy := successor[typ]
+		var legacyWarnings []string
+		for _, w := range got.Warnings {
+			if w.Code == "legacy_type" {
+				legacyWarnings = append(legacyWarnings, w.Message)
+			}
+		}
+		if !legacy {
+			if len(legacyWarnings) > 0 {
+				t.Errorf("%s: unexpected legacy_type warning %v", typ, legacyWarnings)
+			}
+			continue
+		}
+		if len(legacyWarnings) != 1 || !strings.Contains(legacyWarnings[0], "belongs in a "+want) {
+			t.Errorf("%s: legacy_type warnings = %v, want one naming %s", typ, legacyWarnings, want)
+		}
+		if got.Path != ".archcore/legacy-"+typ+"."+typ+".md" {
+			t.Errorf("%s: path = %q", typ, got.Path)
+		}
+		if _, body, _ := readDoc(t, base, got.Path); body != templates.GenerateTemplate(templates.DocumentType(typ)) {
+			t.Errorf("%s: body is not the v0.15.13 template", typ)
+		}
+	}
+}

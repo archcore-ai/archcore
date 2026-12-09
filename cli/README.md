@@ -58,7 +58,7 @@ From the repository root, `make build` writes `bin/archcore` and `make test-inte
 
 11 tools: `list_documents`, `search_documents`, `get_document`, `create_document`, `update_document`, `remove_document`, `add_relation`, `remove_relation`, `list_relations`, `init_project`, `install_host_config`. The server starts in an empty repository; an agent bootstraps `.archcore/` through `init_project`.
 
-`create_document` and `update_document` take an optional `surface` for a `spec` (`behavior`, `interface`, `schema`, `protocol`, `runtime`). The value is written as a frontmatter key. On create without `content`, the value selects a template profile: `###` subsections under `## Surface` and a Conformance check map. A spec without `surface` gets the same template and the same post-write findings as before. Both tools can return `warnings` (`{code, message}`, the shape `add_relation` uses). A warning never blocks the write.
+`create_document` and `update_document` take an optional `surface` for a `spec` (`behavior`, `interface`, `schema`, `protocol`, `runtime`). The value is written as a frontmatter key. On create without `content`, the value selects a template profile: `###` subsections under `## Surface` and a Conformance check map. A spec without `surface` gets the same template and the same post-write findings as before. Both tools can return `warnings` (`{code, message}`, the shape `add_relation` uses). A warning never blocks the write. `create_document` adds `legacy_type` for the seven legacy requirement types (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`): they stay valid and readable, and the warning names `prd` or `spec` as the type for new content.
 
 ### Hooks
 

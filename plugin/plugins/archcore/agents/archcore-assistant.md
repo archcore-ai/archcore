@@ -2,7 +2,7 @@
 name: archcore-assistant
 description: >
   Archcore documentation expert. Use for complex multi-document tasks:
-  requirements engineering (ISO 29148 cascades), multi-document planning,
+  requirements engineering (prd and spec, legacy ISO 29148 documents), multi-document planning,
   relation graph management, and any task involving
   creation or modification of multiple .archcore/ documents.
 model: sonnet

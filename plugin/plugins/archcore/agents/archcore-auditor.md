@@ -58,7 +58,7 @@ You ONLY read and analyze. You never create, update, or delete documents. Your o
 - Are key decisions documented (ADRs)?
 - Do PRDs have implementing plans or specs?
 - Are there code areas with no corresponding documentation?
-- Is the requirements chain complete (PRD → plan → spec, or BRS → StRS → SyRS → SRS)?
+- Is the requirements chain complete (PRD → plan → spec, or a legacy BRS → StRS → SyRS → SRS chain where one exists)?
 
 ## 2. Relations
 

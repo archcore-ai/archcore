@@ -284,9 +284,9 @@ elsewhere — per these type defaults:
 - A spike `rnd` keeps only its Findings section.
 - A vision draft in scope — `idea`, `prd`, `rnd`, `research`, `mrd`, `brd`,
   or `urd` — whose exit condition holds per the vision exits of
-  `skills/_shared/tracks/sdd.md`, `skills/_shared/tracks/research.md`, or
-  `skills/_shared/tracks/requirements-cascade.md` is flagged as closable, with
-  the condition that holds.
+  `skills/_shared/tracks/sdd.md` or `skills/_shared/tracks/research.md`, or a
+  legacy `mrd`, `brd`, or `urd` whose consuming `prd` is accepted, is flagged
+  as closable, with the condition that holds.
 
 Only `plan` leaves the corpus on this track, because a completed plan's
 statements belong to the `spec` it implements, to the branch commits, and to

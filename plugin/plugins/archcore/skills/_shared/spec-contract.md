@@ -18,12 +18,12 @@ regardless of subject. The `surface` value adds `###` subsections under Surface 
 (see Surface profiles).
 
 **Routing gate:** if the document answers *"what should we build and why"* (user
-stories, priorities, success metrics), it is a `prd` (or ISO `syrs`/`srs`) — not a spec.
+stories, priorities, success metrics), it is a `prd` — not a spec.
 If it answers *"what behavior can consumers rely on right now"*, it is a spec.
 
 ## When NOT to write a spec
 
-- Requirements / what is needed and why → `prd` (or ISO `syrs` / `srs`)
+- Requirements / what is needed and why → `prd`
 - Task breakdown / execution order → `plan`
 - Rationale / why a choice was made → `adr`
 - Non-normative reference (tables, registries, glossaries) → `doc`
@@ -237,7 +237,7 @@ body is and where its mass sits; it cannot say whether that mass is one contract
 One form with surface profiles — one type, six sections, and per-surface
 subsections inside Surface. A subject's surface decides what its contract must
 state: compatibility for an interface, evolution for a schema, modes and failure
-windows for a protocol. Pre-code requirement bundles stay in `prd`/`srs`, and
+windows for a protocol. Pre-code requirement bundles stay in `prd`, and
 `spec` holds the durable behavior contract.
 The notation is a deliberate hybrid: EARS clause templates force the trigger or
 state to be stated explicitly — exactly where LLM agents otherwise guess —

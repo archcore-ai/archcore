@@ -1314,3 +1314,20 @@ func TestActorSubjectVocabulary_Templates(t *testing.T) {
 		t.Errorf("category counts = %v, want vision 13, knowledge 8, experience 2", counts)
 	}
 }
+
+func TestIsLegacyType_SevenValidTypes(t *testing.T) {
+	t.Parallel()
+	var legacy []string
+	for _, typ := range ValidTypes() {
+		if IsLegacyType(typ) {
+			legacy = append(legacy, typ)
+		}
+	}
+	want := []string{"mrd", "brd", "urd", "brs", "strs", "syrs", "srs"}
+	if !slices.Equal(legacy, want) {
+		t.Errorf("legacy types = %v, want %v", legacy, want)
+	}
+	if IsLegacyType("prd") || IsLegacyType("unknown") {
+		t.Error("IsLegacyType accepts a generated or unknown type")
+	}
+}

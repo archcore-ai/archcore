@@ -62,10 +62,6 @@ $(cat "$diff_out")"
   assert_track_golden sdd
 }
 
-@test "requirements-cascade track gate records match golden" {
-  assert_track_golden requirements-cascade
-}
-
 @test "describe track gate records match golden" {
   assert_track_golden describe
 }

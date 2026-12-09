@@ -49,6 +49,8 @@ The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-comma
 | `/archcore:review closeout` | `/archcore:review close out <feature>` |
 | `/archcore:review experience` | `/archcore:review capture this pattern` |
 
+Market research produces a `research` document. Traced requirements go into the `prd` Constraints and Compliance section and a `spec` per capability. The seven ISO and acquisition types (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`) are legacy: existing documents stay readable, and a request that names one still creates it.
+
 A retired word at the head of a request is plain topic text: the command reads it as wording and prints no notice. The `research` and `evidence` types need CLI v0.8.3 or later; an older CLI falls back to `rnd` and reports the version.
 
 ### Another project

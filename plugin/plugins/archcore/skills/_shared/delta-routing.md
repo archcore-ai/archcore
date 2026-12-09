@@ -76,8 +76,9 @@ Run after context resolution, before any question and any document creation:
 | Settled choice with alternatives and reasons named in the request or evidence | `adr` |
 | Open choice the team still debates | `rfc`, or a bounded `rnd` when evidence is missing |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
-| A market, business, or user source question | `mrd`, `brd`, or `urd` for that source question only |
-| A formal traceability obligation named in the request or accepted canon | only the `brs`, `strs`, `syrs`, or `srs` levels that obligation names |
+| A market fact about the outside world | `research` through the research instrument |
+| A business or user source question beyond one contract | `prd` — its Stakeholders and Operational Concept sections |
+| A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
 | A repeatable human operation the work introduces | `guide` |
 
 Selection rules:
@@ -88,7 +89,7 @@ Selection rules:
    one capability's purpose records in that capability's `spec`.
 3. The conductor MUST NOT create an `idea` beside a `prd` in one invocation.
 4. A security hazard engages its required check. It engages requirement
-   documents only under a named traceability obligation.
+   documents only under a named compliance obligation.
 5. WHEN the request names alternatives with reasons for a settled choice, the
    conductor MUST create an `adr` through the decision instrument.
 
@@ -121,8 +122,6 @@ spike, then a formal document.
 | research | `research`, `rnd`; optional `evidence` | `skills/_shared/tracks/research.md`, gate `research.frame` |
 | spike | timeboxed `rnd` | `skills/_shared/tracks/research.md`, gate `research.spike` |
 | describe | `spec`, `doc`, `guide`, `task-type` | `skills/_shared/tracks/describe.md`, gate `describe.read` |
-| acquisition | `mrd`, `brd`, `urd` | `skills/_shared/tracks/requirements-cascade.md`, gate `requirements-cascade.mrd` |
-| iso links | `brs`, `strs`, `syrs`, `srs` | `skills/_shared/tracks/requirements-cascade.md`, gate `requirements-cascade.brs` |
 
 The research instrument fixes its product by the closing test: a named pending
 decision or candidate set to choose between closes on a recommendation (`rnd`);
@@ -154,8 +153,9 @@ Sequencing rules:
    control to the conductor.
 2. Invoke the concept instrument only for an unsettled concept, never as a
    default first step.
-3. Invoke the acquisition instrument only for a market, business, or user
-   source question that the request or a gate names.
+3. No instrument produces `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, or
+   `srs`; a request that names one of these legacy types takes the explicit
+   type path of `/archcore:document`.
 4. WHEN a spike resolves its question, re-run Selection with the revised claims.
 5. WHEN decomposition surfaces a claim outside the ledger, add it, re-report
    the selection line, and continue.
