@@ -2,7 +2,7 @@
 // 1. A spec created with surface carries the key and, without content, its profile.
 // 2. A spec created without surface gets the v0.15.13 template and a missing_surface warning.
 // 3. update_document sets surface in place and keeps every other key in order.
-// 4. An unknown value is refused; a value on another type is ignored with a warning.
+// 4. An unknown value is ignored with a warning; a value on another type is ignored with a warning.
 // See spec-surface-and-legacy-types.spec.
 package integration
 
@@ -202,10 +202,36 @@ func TestCreateDocument_SurfaceInvalidWarns(t *testing.T) {
 		t.Errorf("an invalid surface alone changed the file:\n%s", after)
 	}
 
+	onlyInvalid := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "surface": "cli"}))
+	if len(onlyInvalid.Warnings) != 1 || strings.Contains(onlyInvalid.Warnings[0].Message, "written") {
+		t.Errorf("an update with only an invalid surface says it wrote: %+v", onlyInvalid.Warnings)
+	}
 	retitled := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "title": "New", "surface": "cli"}))
 	invalid("update_document", retitled)
 	if fm, _, after := readDoc(t, base, created.Path); fm.Title != "New" || fm.Surface() != "" {
 		t.Errorf("an update with an invalid surface lost its other fields or wrote the value:\n%s", after)
+	}
+}
+
+// TestUpdateDocument_StoredInvalidSurfaceNotEchoed pins that a stored surface
+// outside the five is neither echoed nor rewritten by an unrelated update.
+func TestUpdateDocument_StoredInvalidSurfaceNotEchoed(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	rel := ".archcore/stored.spec.md"
+	for _, value := range []string{"cli", strings.Repeat("x", 10_000)} {
+		original := "---\ntitle: \"Stored\"\nstatus: draft\nsurface: " + value + "\n---\n\n## Purpose & Scope\n\nBody.\n"
+		if err := os.WriteFile(filepath.Join(base, rel), []byte(original), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		text := firstText(mustCallTool(t, c, "update_document", map[string]any{"path": rel, "title": "Renamed"}))
+		if strings.Contains(text, `"surface"`) {
+			t.Errorf("response echoes a stored invalid surface (%d bytes): %.200s", len(value), text)
+		}
+		if _, _, raw := readDoc(t, base, rel); !strings.Contains(raw, "surface: "+value+"\n") {
+			t.Errorf("an update rewrote the stored surface:\n%.200s", raw)
+		}
 	}
 }
 

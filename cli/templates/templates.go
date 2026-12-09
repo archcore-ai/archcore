@@ -85,6 +85,19 @@ func (fm Frontmatter) Surface() string {
 	return ""
 }
 
+// SetSurface replaces the value of an existing surface key in place, so every
+// other key keeps its order, or appends the key.
+func (fm *Frontmatter) SetSurface(surface string) {
+	value := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: surface}
+	for i := 0; i+1 < len(fm.Extra); i += 2 {
+		if fm.Extra[i].Value == "surface" {
+			fm.Extra[i+1] = value
+			return
+		}
+	}
+	fm.Extra = append(fm.Extra, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "surface"}, value)
+}
+
 // SkipFiles are non-document meta files that live in .archcore/ and should be
 // skipped during scanning, validation, and sync operations.
 var SkipFiles = map[string]bool{

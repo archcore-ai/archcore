@@ -174,7 +174,7 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 		switch {
 		case docType != string(templates.TypeSpec) && surface != "":
-			warnings = append(warnings, surfaceIgnoredWarning(docType))
+			warnings = append(warnings, surfaceIgnoredWarning())
 			surface = ""
 		case docType == string(templates.TypeSpec) && surface == "" && invalid == nil:
 			warnings = append(warnings, writeWarning{Code: warningMissingSurface,
@@ -219,7 +219,7 @@ func HandleCreateDocument(root RootProvider) func(ctx context.Context, request m
 
 		fm := templates.Frontmatter{Title: title, Status: status, Tags: tags}
 		if surface != "" {
-			setSurface(&fm, surface)
+			fm.SetSurface(surface)
 		}
 		fileContent, err := buildDocumentFile(fm, body)
 		if err != nil {

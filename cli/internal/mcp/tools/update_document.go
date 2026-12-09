@@ -128,7 +128,8 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 
 		newSurface, invalid := surfaceArgument(request)
 
-		if newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided && newSurface == "" && invalid == nil {
+		noOtherField := newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided
+		if noOtherField && newSurface == "" && invalid == nil {
 			return errorResult("at least one of title, status, content, edits, tags, or surface must be provided"), nil
 		}
 
@@ -183,13 +184,13 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 		if newSurface != "" {
 			if docType == string(templates.TypeSpec) {
-				setSurface(&existingFM, newSurface)
+				existingFM.SetSurface(newSurface)
 			} else {
-				warnings = append(warnings, surfaceIgnoredWarning(docType))
+				warnings = append(warnings, surfaceIgnoredWarning())
 			}
 		}
 
-		onlyIgnoredSurface := len(warnings) > 0 && newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided
+		onlyIgnoredSurface := noOtherField && (newSurface == "" || docType != string(templates.TypeSpec))
 
 		fileContent, err := buildDocumentFile(existingFM, body)
 		if err != nil {
@@ -217,7 +218,7 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 		if len(existingFM.Tags) > 0 {
 			result["tags"] = existingFM.Tags
 		}
-		if surface := existingFM.Surface(); surface != "" && docType == string(templates.TypeSpec) {
+		if surface := existingFM.Surface(); templates.IsValidSurface(surface) && docType == string(templates.TypeSpec) {
 			result["surface"] = surface
 		}
 		if w, over := sizeCapWarning(docType, body); over && !onlyIgnoredSurface {

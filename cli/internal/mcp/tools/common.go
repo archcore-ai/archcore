@@ -290,7 +290,7 @@ func surfaceArgument(request mcp.CallToolRequest) (string, *writeWarning) {
 		return surface, nil
 	}
 	return "", &writeWarning{Code: warningInvalidSurface, Message: fmt.Sprintf(
-		"surface is not one of %s; the document was written without it", strings.Join(templates.SpecSurfaces(), ", "))}
+		"surface argument ignored; valid values are %s", strings.Join(templates.SpecSurfaces(), ", "))}
 }
 
 // sizeCapWarning reports a body over the cap of its type; ok is false when the
@@ -307,19 +307,6 @@ func sizeCapWarning(docType, body string) (writeWarning, bool) {
 	return writeWarning{Code: warningSizeCap, Message: fmt.Sprintf("%s body is %d lines (cap %d); split the document by sub-surface or by actor", docType, n, limit)}, true
 }
 
-func surfaceIgnoredWarning(docType string) writeWarning {
-	return writeWarning{Code: warningSurfaceIgnored, Message: fmt.Sprintf("surface applies to spec only; the %s was written without it", docType)}
-}
-
-// setSurface replaces the value of an existing surface key in place, so every
-// other key keeps its order, or appends the key.
-func setSurface(fm *templates.Frontmatter, surface string) {
-	value := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: surface}
-	for i := 0; i+1 < len(fm.Extra); i += 2 {
-		if fm.Extra[i].Value == "surface" {
-			fm.Extra[i+1] = value
-			return
-		}
-	}
-	fm.Extra = append(fm.Extra, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "surface"}, value)
+func surfaceIgnoredWarning() writeWarning {
+	return writeWarning{Code: warningSurfaceIgnored, Message: fmt.Sprintf("surface applies to spec only; the argument was ignored")}
 }
