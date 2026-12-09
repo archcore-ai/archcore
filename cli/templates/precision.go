@@ -40,6 +40,13 @@ var VaguenessPhrases = []string{
 	"cutting edge", "cutting-edge",
 }
 
+// QualityWords name a measured quality. A spec Constraints line that names one
+// without a digit states no limit — spec-surface-and-legacy-types.spec.
+var QualityWords = []string{
+	"latency", "throughput", "availability", "response time",
+	"memory", "CPU", "error rate", "uptime",
+}
+
 // OpenListMarkers end a requirement with "and more of the same" (canon S8). A
 // reader cannot satisfy a list whose end is not stated, and an agent cannot
 // decide whether its own case is in it.

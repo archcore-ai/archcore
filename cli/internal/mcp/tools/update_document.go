@@ -25,11 +25,11 @@ Before updating, confirm the intended changes with the user if possible.
 
 Call list_documents first to get the document's path, then pass that path to get_document to review current content before updating.
 
-You can update any combination of: title, status, tags, and either content or edits (not both). Fields not provided are left unchanged. Pass an empty tags array to clear all tags.
+You can update any combination of: title, status, tags, surface (spec only), and either content or edits (not both). Fields not provided are left unchanged. Pass an empty tags array to clear all tags.
 
 To change part of the body, pass edits instead of content: only the changed text is sent, not the whole body.
 
-Returns: JSON with the path of the updated file, its type, category, title, status, and tags (when present).`),
+Returns: JSON with the path of the updated file, its type, category, title, status, tags and surface (when present), and warnings (when any apply; a warning never blocks the write).`),
 		mcp.WithString("path",
 			mcp.Description("Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: \".archcore/knowledge/use-postgres.adr.md\""),
 			mcp.Required(),
@@ -54,6 +54,10 @@ Returns: JSON with the path of the updated file, its type, category, title, stat
 				},
 				"required": []string{"old_string", "new_string"},
 			}),
+		),
+		mcp.WithString("surface",
+			mcp.Description(surfaceParameterDescription+" Sets or replaces the surface key and keeps the body; every other frontmatter key keeps its order."),
+			mcp.Enum(templates.SpecSurfaces()...),
 		),
 		mcp.WithArray("tags",
 			mcp.Description(`New tags for the document. Format: lowercase letters, digits, and the characters - _ : |, e.g. "frontend", "team:payments". Pass an empty array to clear all tags; omit to preserve existing.`),
@@ -122,8 +126,13 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 			}
 		}
 
-		if newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided {
-			return errorResult("at least one of title, status, content, edits, or tags must be provided"), nil
+		newSurface, refusal := surfaceArgument(request)
+		if refusal != nil {
+			return refusal, nil
+		}
+
+		if newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided && newSurface == "" {
+			return errorResult("at least one of title, status, content, edits, tags, or surface must be provided"), nil
 		}
 
 		if newStatus != "" && !templates.IsValidStatus(newStatus) {
@@ -170,6 +179,18 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 			existingFM.Tags = newTags
 		}
 
+		docType := templates.ExtractDocType(filepath.Base(relPath))
+		var warnings []writeWarning
+		if newSurface != "" {
+			if docType == string(templates.TypeSpec) {
+				setSurface(&existingFM, newSurface)
+			} else {
+				warnings = append(warnings, surfaceIgnoredWarning(docType))
+			}
+		}
+
+		onlyIgnoredSurface := len(warnings) > 0 && newTitle == "" && newStatus == "" && newContent == "" && !tagsProvided && !editsProvided
+
 		fileContent, err := buildDocumentFile(existingFM, body)
 		if err != nil {
 			// YAML errors can quote document content; omit it from the refusal
@@ -177,13 +198,13 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 			return errorResult(fmt.Sprintf("cannot update %s: frontmatter cannot be preserved — repair frontmatter manually before updating", relPath)), nil
 		}
 
-		if err := writeFileAtomic(absPath, []byte(fileContent)); err != nil {
-			return errorResult(sanitizeError("writing "+relPath, err)), nil
+		if !onlyIgnoredSurface {
+			if err := writeFileAtomic(absPath, []byte(fileContent)); err != nil {
+				return errorResult(sanitizeError("writing "+relPath, err)), nil
+			}
 		}
 
 		// Derive category from document type, not directory.
-		filename := filepath.Base(relPath)
-		docType := templates.ExtractDocType(filename)
 		category := templates.CategoryForType(templates.DocumentType(docType))
 
 		result := map[string]any{
@@ -195,6 +216,12 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 		if len(existingFM.Tags) > 0 {
 			result["tags"] = existingFM.Tags
+		}
+		if surface := existingFM.Surface(); surface != "" && docType == string(templates.TypeSpec) {
+			result["surface"] = surface
+		}
+		if len(warnings) > 0 {
+			result["warnings"] = warnings
 		}
 		jsonData, err := json.Marshal(result)
 		if err != nil {

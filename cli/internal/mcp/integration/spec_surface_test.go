@@ -1,0 +1,216 @@
+// Spec surface properties pinned through the MCP protocol:
+// 1. A spec created with surface carries the key and, without content, its profile.
+// 2. A spec created without surface gets the v0.15.13 template and a missing_surface warning.
+// 3. update_document sets surface in place and keeps every other key in order.
+// 4. An unknown value is refused; a value on another type is ignored with a warning.
+// See spec-surface-and-legacy-types.spec.
+package integration
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"archcore-cli/templates"
+)
+
+// specTemplateV01513 is the sha256 of the spec template v0.15.13 writes; a spec
+// without surface must keep receiving these exact bytes.
+const specTemplateV01513 = "d52f0cebf37061a9d27b41fd1c2f27be4f914e90073f4461fea0ffe7427215ea"
+
+type writeResponse struct {
+	Path     string `json:"path"`
+	Surface  string `json:"surface"`
+	Warnings []struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	} `json:"warnings"`
+}
+
+func readDoc(t *testing.T, base, rel string) (templates.Frontmatter, string, string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(base, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fm, body, err := templates.SplitDocument(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fm, body, string(data)
+}
+
+func warningCodes(r writeResponse) []string {
+	codes := make([]string, len(r.Warnings))
+	for i, w := range r.Warnings {
+		codes[i] = w.Code
+	}
+	return codes
+}
+
+func TestCreateDocument_SurfaceProfiles(t *testing.T) {
+	t.Parallel()
+	for _, surface := range templates.SpecSurfaces() {
+		t.Run(surface, func(t *testing.T) {
+			t.Parallel()
+			base := initArchcore(t)
+			c := newTestClient(t, base)
+			got := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{
+				"type": "spec", "filename": "contract", "surface": surface,
+			}))
+			if got.Surface != surface || len(got.Warnings) != 0 {
+				t.Fatalf("response = %+v, want surface %q and no warnings", got, surface)
+			}
+			fm, body, _ := readDoc(t, base, got.Path)
+			if fm.Surface() != surface {
+				t.Errorf("frontmatter surface = %q, want %q", fm.Surface(), surface)
+			}
+			if body != templates.GenerateSpecTemplate(surface) {
+				t.Errorf("body is not the %s profile:\n%s", surface, body)
+			}
+			for _, name := range templates.SurfaceSubsections[surface] {
+				if !strings.Contains(body, "\n### "+name+"\n") {
+					t.Errorf("profile %s lacks ### %s", surface, name)
+				}
+			}
+		})
+	}
+}
+
+func TestCreateDocument_SurfaceWithContent(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	const content = "## Purpose & Scope\n\nOwn body.\n"
+	got := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{
+		"type": "spec", "filename": "contract", "surface": "schema", "content": content,
+	}))
+	fm, body, _ := readDoc(t, base, got.Path)
+	if fm.Surface() != "schema" || body != content {
+		t.Errorf("surface = %q, body = %q; want schema and the given content", fm.Surface(), body)
+	}
+}
+
+func TestCreateDocument_SurfaceMissing(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	got := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{
+		"type": "spec", "filename": "contract",
+	}))
+	if codes := warningCodes(got); len(codes) != 1 || codes[0] != "missing_surface" {
+		t.Errorf("warnings = %v, want [missing_surface]", codes)
+	}
+	fm, body, raw := readDoc(t, base, got.Path)
+	if fm.Surface() != "" || strings.Contains(raw, "surface:") {
+		t.Errorf("a spec created without surface carries the key:\n%s", raw)
+	}
+	sum := sha256.Sum256([]byte(body))
+	if hex.EncodeToString(sum[:]) != specTemplateV01513 {
+		t.Errorf("the spec template without surface differs from v0.15.13:\n%s", body)
+	}
+}
+
+func TestCreateDocument_SurfaceNoWarningsKey(t *testing.T) {
+	t.Parallel()
+	c := newTestClient(t, initArchcore(t))
+	text := firstText(mustCallTool(t, c, "create_document", map[string]any{"type": "adr", "filename": "choice"}))
+	if strings.Contains(text, "warnings") || strings.Contains(text, "surface") {
+		t.Errorf("an adr create without surface returns warnings or surface: %s", text)
+	}
+}
+
+func TestUpdateDocument_Surface(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	rel := ".archcore/contract.spec.md"
+	const original = "---\ntitle: \"Contract\"\nstatus: draft\ntags:\n  - \"api\"\nowner: platform\nreviewed: 2026-01-02\n---\n\n## Purpose & Scope\n\nBody stays.\n"
+	if err := os.WriteFile(filepath.Join(base, rel), []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": rel, "surface": "schema"}))
+	if got.Surface != "schema" || len(got.Warnings) != 0 {
+		t.Fatalf("response = %+v, want surface schema and no warnings", got)
+	}
+	_, _, raw := readDoc(t, base, rel)
+	want := strings.Replace(original, "reviewed: 2026-01-02\n", "reviewed: 2026-01-02\nsurface: schema\n", 1)
+	if raw != want {
+		t.Errorf("first update:\n%s\nwant:\n%s", raw, want)
+	}
+
+	if err := os.WriteFile(filepath.Join(base, rel), []byte(strings.Replace(want, "surface: schema\n", "surface: schema\nlast: x\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustCallTool(t, c, "update_document", map[string]any{"path": rel, "surface": "protocol"})
+	_, _, raw = readDoc(t, base, rel)
+	if !strings.Contains(raw, "reviewed: 2026-01-02\nsurface: protocol\nlast: x\n---") || strings.Count(raw, "surface:") != 1 {
+		t.Errorf("second update did not replace surface in place:\n%s", raw)
+	}
+
+	mustCallTool(t, c, "update_document", map[string]any{"path": rel, "title": "Renamed"})
+	if fm, _, _ := readDoc(t, base, rel); fm.Surface() != "protocol" {
+		t.Errorf("an update without surface dropped the key: %q", fm.Surface())
+	}
+}
+
+func TestUpdateDocument_SurfaceWithoutKeyNoWarning(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "old"}))
+	text := firstText(mustCallTool(t, c, "update_document", map[string]any{"path": created.Path, "title": "Old"}))
+	if strings.Contains(text, "warnings") {
+		t.Errorf("an update of a spec without surface warns: %s", text)
+	}
+}
+
+func TestCreateDocument_SurfaceRejected(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	for _, tool := range []string{"create_document", "update_document"} {
+		args := map[string]any{"type": "spec", "filename": "contract", "surface": "api"}
+		if tool == "update_document" {
+			mustCallTool(t, c, "create_document", map[string]any{"type": "spec", "filename": "existing"})
+			args = map[string]any{"path": ".archcore/existing.spec.md", "surface": "api"}
+		}
+		msg := expectToolError(t, c, tool, args)
+		for _, value := range templates.SpecSurfaces() {
+			if !strings.Contains(msg, value) {
+				t.Errorf("%s refusal %q does not list %s", tool, msg, value)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(base, ".archcore/contract.spec.md")); err == nil {
+		t.Error("a refused create wrote the file")
+	}
+}
+
+func TestCreateDocument_SurfaceIgnored(t *testing.T) {
+	t.Parallel()
+	base := initArchcore(t)
+	c := newTestClient(t, base)
+	got := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{
+		"type": "adr", "filename": "choice", "surface": "runtime",
+	}))
+	if codes := warningCodes(got); len(codes) != 1 || codes[0] != "surface_ignored" {
+		t.Errorf("create warnings = %v, want [surface_ignored]", codes)
+	}
+	_, body, before := readDoc(t, base, got.Path)
+	if strings.Contains(before, "surface") || body != templates.GenerateTemplate(templates.TypeADR) {
+		t.Errorf("an adr created with surface carries it or a spec profile:\n%s", before)
+	}
+
+	updated := decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", map[string]any{"path": got.Path, "surface": "runtime"}))
+	if codes := warningCodes(updated); len(codes) != 1 || codes[0] != "surface_ignored" {
+		t.Errorf("update warnings = %v, want [surface_ignored]", codes)
+	}
+	if _, _, after := readDoc(t, base, got.Path); after != before {
+		t.Errorf("an ignored surface changed the file:\n%s", after)
+	}
+}

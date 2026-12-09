@@ -252,3 +252,50 @@ func alwaysLoad() mcp.ToolOption {
 		t.Meta = &mcp.Meta{AdditionalFields: map[string]any{"anthropic/alwaysLoad": true}}
 	}
 }
+
+// writeWarningCode names one advisory a write tool attaches to a successful
+// response. A warning never blocks the write — spec-surface-and-legacy-types.spec.
+type writeWarningCode string
+
+const (
+	warningMissingSurface writeWarningCode = "missing_surface"
+	warningSurfaceIgnored writeWarningCode = "surface_ignored"
+)
+
+// writeWarning has the shape of the add_relation warnings, so a host reads both
+// the same way.
+type writeWarning struct {
+	Code    writeWarningCode `json:"code"`
+	Message string           `json:"message"`
+}
+
+var surfaceParameterDescription = "Optional, spec only. The main surface of the spec: " +
+	strings.Join(templates.SpecSurfaces(), ", ") +
+	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning."
+
+// surfaceArgument returns the surface argument, "" when absent, and a refusal
+// when the value is outside SpecSurfaces.
+func surfaceArgument(request mcp.CallToolRequest) (string, *mcp.CallToolResult) {
+	surface := strings.TrimSpace(request.GetString("surface", ""))
+	if surface != "" && !templates.IsValidSurface(surface) {
+		return "", errorResult(fmt.Sprintf("invalid surface %q (valid: %s)", surface, strings.Join(templates.SpecSurfaces(), ", ")))
+	}
+	return surface, nil
+}
+
+func surfaceIgnoredWarning(docType string) writeWarning {
+	return writeWarning{Code: warningSurfaceIgnored, Message: fmt.Sprintf("surface applies to spec only; the %s was written without it", docType)}
+}
+
+// setSurface replaces the value of an existing surface key in place, so every
+// other key keeps its order, or appends the key.
+func setSurface(fm *templates.Frontmatter, surface string) {
+	value := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: surface}
+	for i := 0; i+1 < len(fm.Extra); i += 2 {
+		if fm.Extra[i].Value == "surface" {
+			fm.Extra[i+1] = value
+			return
+		}
+	}
+	fm.Extra = append(fm.Extra, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "surface"}, value)
+}

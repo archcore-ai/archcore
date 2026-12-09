@@ -537,6 +537,133 @@ func TestPrecisionFindings_GeneratedTemplatesAreClean(t *testing.T) {
 	}
 }
 
+// TestPrecisionFindings_GeneratedSurfaceTemplatesAreClean extends the invariant
+// above to every spec surface profile, read with its surface key set so the
+// profile checks run.
+func TestPrecisionFindings_GeneratedSurfaceTemplatesAreClean(t *testing.T) {
+	t.Parallel()
+	for _, surface := range templates.SpecSurfaces() {
+		t.Run(surface, func(t *testing.T) {
+			t.Parallel()
+			var findings []string
+			for _, f := range PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, surface), templates.GenerateSpecTemplate(surface)) {
+				if !strings.Contains(f, "likely a placeholder") {
+					findings = append(findings, f)
+				}
+			}
+			if len(findings) > 0 {
+				t.Errorf("generated spec %s profile produces findings:\n  %s", surface, strings.Join(findings, "\n  "))
+			}
+		})
+	}
+}
+
+func surfaceFrontmatter(t *testing.T, surface string) templates.Frontmatter {
+	t.Helper()
+	fm, _, err := templates.SplitDocument([]byte("---\ntitle: T\nstatus: draft\nsurface: " + surface + "\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fm
+}
+
+func surfaceSpecBody(surfaceSection, constraints, conformance string) string {
+	return "## Purpose & Scope\n\n" + strings.Repeat("The subject is the export queue of the reporting service. ", 4) +
+		"\n\n## Surface\n\n" + surfaceSection +
+		"\n## Normative Behavior\n\n1. The queue MUST accept a job.\n2. WHEN a job fails, the queue MUST retry it.\n" +
+		"\n## Constraints & Invariants\n\n" + constraints +
+		"\n## Failure Behavior\n\n1. IF the store is down, THEN the queue MUST reject the job.\n" +
+		"\n## Conformance\n\n" + conformance
+}
+
+const fullCheckMap = "Check map:\n\n- 1–2: TestQueue\n- F1: TestQueueStoreDown\n"
+
+func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, surface, section string
+		wantHit                bool
+	}{
+		{name: "runtime without the heading", surface: "runtime", section: "### Configuration\n\n- k: v\n", wantHit: true},
+		{name: "protocol without the heading", surface: "protocol", section: "### Parties\n\n- a\n", wantHit: true},
+		{name: "runtime with the heading", surface: "runtime", section: "### Modes and States\n\n- idle → busy\n"},
+		{name: "look-alike in prose is not a heading", surface: "runtime", section: "Modes and States are listed elsewhere.\n", wantHit: true},
+		{name: "schema needs no modes", surface: "schema", section: "### Entities and Fields\n\n- job\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, tt.surface),
+				surfaceSpecBody(tt.section, "- Constraint: 10 jobs\n", fullCheckMap)), "\n")
+			if got := strings.Contains(joined, "without a Modes and States heading"); got != tt.wantHit {
+				t.Errorf("finding = %v, want %v:\n%s", got, tt.wantHit, joined)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, conformance, want string
+	}{
+		{name: "every clause mapped", conformance: fullCheckMap},
+		{name: "a normative clause left out", conformance: "Check map:\n\n- 1: TestQueue\n- F1: TestStore\n", want: "omits clause(s) 2 "},
+		{name: "a failure clause left out", conformance: "Check map:\n\n- 1-2: TestQueue\n", want: "omits clause(s) F1 "},
+		{name: "F1 does not cover clause 1", conformance: "Check map:\n\n- F1, 2: TestQueue\n", want: "omits clause(s) 1 "},
+		{name: "no check map is not a finding", conformance: "An implementation conforms when it passes TestQueue.\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"),
+				surfaceSpecBody("### Entities and Fields\n\n- job\n", "- Constraint: 10 jobs\n", tt.conformance)), "\n")
+			hit := strings.Contains(joined, "check map omits")
+			if tt.want == "" && hit || tt.want != "" && !strings.Contains(joined, tt.want) {
+				t.Errorf("want %q, got:\n%s", tt.want, joined)
+			}
+		})
+	}
+}
+
+func TestPrecisionFindings_SpecSurfaceQualityWords(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, constraints string
+		wantHit           bool
+	}{
+		{name: "latency without a number", constraints: "- Constraint: latency stays low\n", wantHit: true},
+		{name: "case-insensitive CPU", constraints: "- Constraint: cpu use stays bounded\n", wantHit: true},
+		{name: "latency with a number", constraints: "- Constraint: p99 latency under 200 ms\n"},
+		{name: "look-alike word is not a quality", constraints: "- Constraint: memorynotes are kept\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			joined := strings.Join(PrecisionFindings(templates.TypeSpec, surfaceFrontmatter(t, "schema"),
+				surfaceSpecBody("### Entities and Fields\n\n- job\n", tt.constraints, fullCheckMap)), "\n")
+			if got := strings.Contains(joined, "quality without a number"); got != tt.wantHit {
+				t.Errorf("finding = %v, want %v:\n%s", got, tt.wantHit, joined)
+			}
+		})
+	}
+}
+
+// TestPrecisionFindings_SpecSurfaceAbsentKeepsFindings pins that a spec without
+// surface gets none of the profile findings, whatever its body holds.
+func TestPrecisionFindings_SpecSurfaceAbsentKeepsFindings(t *testing.T) {
+	t.Parallel()
+	fm := templates.Frontmatter{Title: "T", Status: templates.StatusDraft}
+	body := surfaceSpecBody("- k\n", "- Constraint: latency stays low\n", "Check map:\n\n- 1: TestQueue\n")
+	for _, f := range PrecisionFindings(templates.TypeSpec, fm, body) {
+		for _, profile := range []string{"Modes and States", "check map omits", "quality without a number"} {
+			if strings.Contains(f, profile) {
+				t.Errorf("a spec without surface reports a profile finding: %s", f)
+			}
+		}
+	}
+}
+
 // TestPrecisionFindings_PRDTemplateNeedsFalsification guards the other side of
 // the exemption above: an unfilled prd skeleton must report its Falsification
 // placeholders.
@@ -599,6 +726,15 @@ func TestSectionTables_MatchTemplates(t *testing.T) {
 				if items := sectionItems(lines, rules); len(items) == 0 {
 					t.Errorf("%s[%q] yields no item from the %s template — the table names a form the template does not emit",
 						label, docType, docType)
+				}
+				if docType != templates.TypeSpec {
+					return
+				}
+				for _, surface := range templates.SpecSurfaces() {
+					profile := strings.Split(templates.GenerateSpecTemplate(surface), "\n")
+					if items := sectionItems(profile, rules); len(items) == 0 {
+						t.Errorf("%s[spec] yields no item from the %s profile", label, surface)
+					}
 				}
 			})
 		}

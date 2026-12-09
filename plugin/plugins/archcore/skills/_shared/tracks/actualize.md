@@ -220,9 +220,7 @@ draft. The forms per finding:
   resolve it instead of a status change; offer the removal of a long-stale
   draft as a line of the batch, and call `remove_document` after the batch
   confirmation.
-  [assumption] Removal derives from the source report's "consider accepting
-  or removing" guidance for long-stale drafts; the source fix flow itself
-  used only `update_document`.
+  [assumption] Removal derives from the source report's "consider accepting or removing" guidance for long-stale drafts; the source fix flow itself used only `update_document`.
 - Mechanical facts, `spec-wrong`: propose the new path or name when the check
   or one search finds it; otherwise propose rewriting the claim against the
   code that replaced it, or removing it.
@@ -237,6 +235,7 @@ draft. The forms per finding:
   asking. Residue a `shipped` plan still carries — an open decision, a
   repeated procedure — goes in its line as a note; the batch creates no
   document.
+- Spec without `surface` in scope: one line per spec in the same batch with the value that "Surface profiles" in `skills/_shared/spec-contract.md` selects, recommended answer "apply"; call `update_document` with `surface` only when its version gate returns `yes`, otherwise drop these lines.
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
 - `add` line: call `add_relation` for each `add` line the user keeps.

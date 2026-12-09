@@ -166,8 +166,8 @@ hosts. Gate execution, state block, and resume rules:
     relies on. Check the compression-path claim through
     `skills/_shared/relation-authoring.md`; research is not an implementation target.
 - Exit checks:
-  - blocking: the spec draft contains every mandatory section defined in
-    `skills/_shared/spec-contract.md`.
+  - blocking: the spec draft contains every mandatory section and one `surface`
+    profile ("Surface profiles") defined in `skills/_shared/spec-contract.md`.
   - blocking: no line in the spec draft restates a prd requirement; the
     content-kind ownership table in `skills/_shared/prd-contract.md` assigns
     each statement to one document.

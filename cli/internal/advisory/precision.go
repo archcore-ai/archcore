@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -346,6 +347,9 @@ func PrecisionFindings(docType templates.DocumentType, fm templates.Frontmatter,
 	switch docType {
 	case templates.TypeSpec:
 		out = append(out, specFindings(body, clauses)...)
+		if surface := fm.Surface(); surface != "" {
+			out = append(out, surfaceFindings(surface, lines)...)
+		}
 	case templates.TypePRD:
 		out = append(out, prdFindings(lines)...)
 		out = append(out, falsificationFindings(lines)...)
@@ -723,6 +727,96 @@ func specFindings(body string, clauses []string) []string {
 	}
 
 	return out
+}
+
+var (
+	sectionNormative   = templates.SectionRule{Name: "Normative Behavior"}
+	sectionFailure     = templates.SectionRule{Name: "Failure Behavior", Aliases: []string{"Error Handling"}}
+	sectionConstraints = templates.SectionRule{Name: "Constraints"}
+	sectionConformance = templates.SectionRule{Name: "Conformance"}
+	modesHeadingRe     = regexp.MustCompile(`(?m)^#{2,6}[ \t]+Modes and States\b`)
+	checkMapRefRe      = regexp.MustCompile(`(F?)([0-9]+)(?:\s*[–-]\s*F?([0-9]+))?`)
+	clauseNumberRe     = regexp.MustCompile(`^\s*([0-9]+)\.`)
+	digitRe            = regexp.MustCompile(`[0-9]`)
+	qualityWordRe      = buildLexiconRe(templates.QualityWords)
+)
+
+// surfaceFindings are the checks a surface profile adds to a spec. A spec
+// without surface never reaches them, so it keeps the findings of v0.15.13 —
+// spec-surface-selects-a-template-profile.adr.
+func surfaceFindings(surface string, lines []string) []string {
+	var out []string
+	if (surface == "runtime" || surface == "protocol") && !modesHeadingRe.MatchString(strings.Join(lines, "\n")) {
+		out = append(out, fmt.Sprintf("surface %s without a Modes and States heading — add ### Modes and States under ## Surface", surface))
+	}
+	if missing := checkMapOmissions(lines); len(missing) > 0 {
+		out = append(out, fmt.Sprintf("Conformance check map omits clause(s) %s — map each clause to the test or check that proves it",
+			strings.Join(missing, ", ")))
+	}
+	if hits := unmeasuredConstraints(lines); len(hits) > 0 {
+		out = append(out, fmt.Sprintf("constraint names a quality without a number (%s) — state the limit with a unit",
+			strings.Join(hits, "; ")))
+	}
+	return out
+}
+
+// checkMapOmissions returns the clause numbers a Conformance check map leaves
+// out: N for a Normative Behavior clause, FN for a Failure Behavior clause. A
+// Conformance section without a check map has nothing to compare.
+func checkMapOmissions(lines []string) []string {
+	conformance := strings.Split(sectionBody(lines, sectionConformance), "\n")
+	mapped := map[string]bool{}
+	inMap := false
+	for _, line := range conformance {
+		if strings.Contains(strings.ToLower(line), "check map") {
+			inMap = true
+			continue
+		}
+		item, isItem := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !inMap || !isItem {
+			continue
+		}
+		refs, _, _ := strings.Cut(item, ":")
+		for _, m := range checkMapRefRe.FindAllStringSubmatch(refs, -1) {
+			first, _ := strconv.Atoi(m[2])
+			last := first
+			if m[3] != "" {
+				last, _ = strconv.Atoi(m[3])
+			}
+			// A typo such as 1–99999 must not expand into a long loop.
+			for n := first; n <= last && n-first < 100; n++ {
+				mapped[m[1]+strconv.Itoa(n)] = true
+			}
+		}
+	}
+	if !inMap {
+		return nil
+	}
+	var missing []string
+	for _, part := range []struct {
+		prefix string
+		rule   templates.SectionRule
+	}{{"", sectionNormative}, {"F", sectionFailure}} {
+		for _, clause := range sectionItems(lines, []templates.SectionRule{part.rule}) {
+			if m := clauseNumberRe.FindStringSubmatch(clause); m != nil && !mapped[part.prefix+m[1]] {
+				missing = append(missing, part.prefix+m[1])
+			}
+		}
+	}
+	return missing
+}
+
+// unmeasuredConstraints returns the Constraints lines that name a quality and
+// carry no digit.
+func unmeasuredConstraints(lines []string) []string {
+	var hits []string
+	for line := range strings.SplitSeq(sectionBody(lines, sectionConstraints), "\n") {
+		line = strings.TrimSpace(line)
+		if qualityWordRe.MatchString(line) && !digitRe.MatchString(line) {
+			hits = append(hits, strings.TrimPrefix(line, "- "))
+		}
+	}
+	return distinctCapped(hits, maxPrecisionHits)
 }
 
 // findPassiveHits collects distinct subjectless passives from graded clauses,

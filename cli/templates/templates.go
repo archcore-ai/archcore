@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -71,6 +72,17 @@ type Frontmatter struct {
 	// Extra retains author-owned YAML in order without expanding the sync wire schema.
 	// See document-update-frontmatter.spec.
 	Extra []*yaml.Node `yaml:"-" json:"-"`
+}
+
+// Surface returns the value of the frontmatter key surface, or "" when the
+// document carries none.
+func (fm Frontmatter) Surface() string {
+	for i := 0; i+1 < len(fm.Extra); i += 2 {
+		if fm.Extra[i].Value == "surface" {
+			return fm.Extra[i+1].Value
+		}
+	}
+	return ""
 }
 
 // SkipFiles are non-document meta files that live in .archcore/ and should be
@@ -1276,6 +1288,66 @@ When [action]
 Then [expected outcome]
 ` + "```" + `
 `
+}
+
+// SpecSurfaces lists the values of the spec frontmatter key surface. A spec
+// without the key keeps the template and checks of v0.15.13 —
+// spec-surface-selects-a-template-profile.adr.
+func SpecSurfaces() []string {
+	return []string{"behavior", "interface", "schema", "protocol", "runtime"}
+}
+
+// IsValidSurface checks whether s is one of SpecSurfaces.
+func IsValidSurface(s string) bool {
+	return slices.Contains(SpecSurfaces(), s)
+}
+
+// SurfaceSubsections lists, per surface value, the ### headings its template
+// profile adds under ## Surface. The plugin spec contract mirrors this table.
+var SurfaceSubsections = map[string][]string{
+	"behavior":  {"Entry Points", "Conditions and Variants"},
+	"interface": {"Operations", "Errors", "Compatibility and Versioning"},
+	"schema":    {"Entities and Fields", "Evolution and Migration"},
+	"protocol":  {"Parties", "Modes and States", "Failure Windows"},
+	"runtime":   {"Configuration", "Limits and Health", "Modes and States"},
+}
+
+var surfaceSubsectionPlaceholders = map[string]string{
+	"Entry Points":                 "- [Command / handler / UI action]: @path/to/file — [who triggers it]",
+	"Conditions and Variants":      "- [Field / flag / input] drives [variant of the behavior]",
+	"Operations":                   "- [Operation]: @path/to/file — [input → output, who calls it]",
+	"Errors":                       "- [Error code or type]: [when the subject returns it, what the caller does]",
+	"Compatibility and Versioning": "- [What a caller relies on across versions; which change counts as breaking]",
+	"Entities and Fields":          "- [Entity]: @path/to/file — [key fields and the behavior each drives]",
+	"Evolution and Migration":      "- [How a field is added, renamed, or removed; how a reader reads an older record]",
+	"Parties":                      "- [Party]: [role — what it sends and what it receives]",
+	"Modes and States":             "- States: [state1 → state2 → ...] — [the trigger of each transition]",
+	"Failure Windows":              "- [Step after which a crash leaves partial state]: [what a reader observes, how recovery proceeds]",
+	"Configuration":                "- [Key / flag / variable]: [default] — [effect]",
+	"Limits and Health":            "- [Limit or health signal]: [LIMIT REQUIRED] — [what happens past it]",
+}
+
+// GenerateSpecTemplate returns the spec template of one surface profile. An
+// empty surface returns the template of GenerateTemplate(TypeSpec) unchanged.
+func GenerateSpecTemplate(surface string) string {
+	base := generateSpecTemplate()
+	subsections, ok := SurfaceSubsections[surface]
+	if !ok {
+		return base
+	}
+	var profile strings.Builder
+	profile.WriteString("## Surface\n\nWhat dependents see of the subject. Reference source definitions with @-notation\n" +
+		"(@path/to/file) — do NOT copy interface, type, or struct bodies; copies go stale.\n")
+	for _, name := range subsections {
+		fmt.Fprintf(&profile, "\n### %s\n\n%s\n", name, surfaceSubsectionPlaceholders[name])
+	}
+	profile.WriteString("\n")
+	start := strings.Index(base, "## Surface\n")
+	end := strings.Index(base, "## Normative Behavior\n")
+	out := base[:start] + profile.String() + base[end:]
+	conformance := strings.Index(out, "Optionally close with ONE")
+	return out[:conformance] + "Check map — every clause number with the test or check that proves it:\n\n" +
+		"- 1–3: [TEST OR CHECK REQUIRED]\n- F1–F2: [TEST OR CHECK REQUIRED]\n\n" + out[conformance:]
 }
 
 func generateMRDTemplate() string {
