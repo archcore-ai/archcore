@@ -28,7 +28,7 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 | `protocol` | Parties · Modes and States · Failure Windows |
 | `runtime` | Configuration · Limits and Health · Modes and States |
 
-- Journal patterns: a heading or paragraph that opens with `Revision`, `Редакция`, `Decision of <date>`, or `Решение от <date>`; a heading that is a bare ISO date; a struck-through list item (`~~…~~`); two items with one number in one numbered list.
+- Journal patterns: a heading or paragraph that opens with `Revision`, `Редакция`, `Decision of <date>`, or `Решение от <date>`; a heading that is a bare ISO date; a struck-through list item (`~~…~~`); two items with one number in one numbered list whose items do not all share that number.
 - `archcore status` type lines: @cli/cmd/status.go.
 
 ## Normative Behavior
