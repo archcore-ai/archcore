@@ -192,6 +192,14 @@ func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	if allTasksChecked(indented) {
 		t.Error("an indented delimiter closed the fence and the example box counted")
 	}
+	// A fenced example nested in a list item is not a task, and neither is one in a block quote.
+	if allTasksChecked("## Tasks\n\n1. Write the plan.\n\n   ```\n   - [x] example\n   ```\n") {
+		t.Error("a fenced example nested in a list item counted as a task")
+	}
+	mask := fenceMask(strings.Split("> ```\n> - [x] example\n> ```\nafter", "\n"))
+	if !mask[1] || mask[3] {
+		t.Errorf("block quote fence mask = %v, want the example line inside and the line after outside", mask)
+	}
 	all := map[string]docs.Document{"made.spec": {}}
 	plan := func(delta string) docs.Document {
 		return docs.Document{Slug: "p", Type: templates.TypePlan, Content: "## Declared Delta\n\n" + delta + "\n"}

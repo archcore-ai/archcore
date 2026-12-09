@@ -464,10 +464,11 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 // unchecked one. A checkbox inside a fence or outside Tasks is not a task.
 func allTasksChecked(content string) bool {
 	section, checked := "", 0
-	var fence fenceTracker
-	for line := range strings.SplitSeq(content, "\n") {
+	lines := strings.Split(content, "\n")
+	fenced := fenceMask(lines)
+	for i, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
-		if fence.next(line) {
+		if fenced[i] {
 			continue
 		}
 		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
@@ -491,10 +492,11 @@ func allTasksChecked(content string) bool {
 // create or adds target and the corpus holds every one of them.
 func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 	section, targets := "", 0
-	var fence fenceTracker
+	lines := strings.Split(plan.Content, "\n")
+	fenced := fenceMask(lines)
 	self := plan.Slug + "." + string(plan.Type)
-	for line := range strings.SplitSeq(plan.Content, "\n") {
-		if fence.next(line) {
+	for i, line := range lines {
+		if fenced[i] {
 			continue
 		}
 		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
