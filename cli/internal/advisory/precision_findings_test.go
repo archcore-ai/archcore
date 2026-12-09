@@ -595,6 +595,7 @@ func TestPrecisionFindings_SpecSurfaceModesAndStates(t *testing.T) {
 		{name: "a backtick line inside a tilde fence does not close it", surface: "runtime", section: "~~~\n```\n### Modes and States\n~~~\n", wantHit: true},
 		{name: "a shorter tilde run does not close a longer fence", surface: "runtime", section: "~~~~\n~~~\n### Modes and States\n~~~~\n", wantHit: true},
 		{name: "an unclosed fence runs to the end", surface: "runtime", section: "~~~\n### Modes and States\n", wantHit: true},
+		{name: "a tilde block with a level-2 heading does not end Surface", surface: "runtime", section: "~~~\n## Example\n~~~\n\n### Modes and States\n\n- idle\n"},
 		{name: "heading outside Surface", surface: "runtime", section: "### Configuration\n\n- k: v\n", constraints: "### Modes and States\n\n- idle\n", wantHit: true},
 	}
 	for _, tt := range tests {
@@ -639,6 +640,19 @@ func TestPrecisionFindings_SpecSurfaceCheckMap(t *testing.T) {
 	}
 }
 
+func TestCheckMapOmissions_WideRange(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	b.WriteString("## Normative Behavior\n\n")
+	for i := 1; i <= 101; i++ {
+		fmt.Fprintf(&b, "%d. The queue MUST accept job %d.\n", i, i)
+	}
+	b.WriteString("\n## Conformance\n\nCheck map:\n\n- 1–101: TestQueue\n")
+	if got := checkMapOmissions(strings.Split(b.String(), "\n")); len(got) != 0 {
+		t.Errorf("a range over 101 clauses omits %v", got)
+	}
+}
+
 func TestPrecisionFindings_SpecSurfaceQualityWords(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -648,6 +662,7 @@ func TestPrecisionFindings_SpecSurfaceQualityWords(t *testing.T) {
 		{name: "latency without a number", constraints: "- Constraint: latency stays low\n", wantHit: true},
 		{name: "case-insensitive CPU", constraints: "- Constraint: cpu use stays bounded\n", wantHit: true},
 		{name: "latency with a number", constraints: "- Constraint: p99 latency under 200 ms\n"},
+		{name: "fenced quality line is an example", constraints: "~~~\n- Constraint: latency stays low\n~~~\n"},
 		{name: "look-alike word is not a quality", constraints: "- Constraint: memorynotes are kept\n"},
 	}
 	for _, tt := range tests {
@@ -854,6 +869,7 @@ func TestPrecisionFindings_JournalPatterns(t *testing.T) {
 		{name: "Russian dated decision", body: "Решение от 02.11.2026: кэш перенесён.\n", want: "line 1: revision or dated decision"},
 		{name: "bare date heading", body: "## 2026-12-09\n\nShipped.\n", want: "line 1: heading is a bare date"},
 		{name: "struck-through item", body: "- ~~use Redis~~ use the file cache\n", want: "line 1: struck-through item"},
+		{name: "seven struck items cap with a count", body: strings.Repeat("- ~~a~~ b\n", 7), want: "+2 more"},
 		{name: "repeated number in one list", body: "1. First.\n2. Second.\n2. Second again.\n", want: "line 3: number 2 repeated in one list"},
 	}
 	for _, tt := range tests {
@@ -877,6 +893,7 @@ func TestPrecisionFindings_JournalLookAlikes(t *testing.T) {
 		{name: "strike-through in prose", body: "The old name ~~foo~~ is gone.\n"},
 		{name: "two lists separated by a paragraph", body: "1. One.\n2. Two.\n\nThen:\n\n1. One again.\n"},
 		{name: "two lists under two headings", body: "## A\n\n1. One.\n\n## B\n\n1. One.\n"},
+		{name: "lazy numbering of one number", body: "1. a\n1. b\n1. c\n"},
 		{name: "nested list numbers", body: "1. One.\n   1. Sub.\n   2. Sub.\n2. Two.\n"},
 		{name: "repeated number inside a fence", body: "```\n1. a\n1. b\n```\n"},
 	}
@@ -936,7 +953,7 @@ func TestPrecisionFindings_LongClauseNumberIsBounded(t *testing.T) {
 	if !strings.Contains(joined, "check map omits") || strings.Contains(joined, long[:50]) {
 		t.Errorf("long clause number unbounded or missing:\n%.300s", joined)
 	}
-	hits := strings.Join(journalHits([]string{long + ". a", long + ". b"}), "\n")
+	hits := strings.Join(journalHits([]string{long + ". a", long + ". b", "1. c"}), "\n")
 	if !strings.Contains(hits, "repeated") || strings.Contains(hits, long[:50]) {
 		t.Errorf("long repeated number unbounded or missing: %.300s", hits)
 	}

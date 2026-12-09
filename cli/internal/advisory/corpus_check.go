@@ -521,8 +521,13 @@ func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 				rest = rest[len(q[0]):]
 			}
 		} else {
-			first, _, _ := strings.Cut(rest, " ")
-			named = strings.FieldsFunc(strings.TrimRight(first, ".,;:"), func(r rune) bool { return r == ',' || r == ';' })
+			// A token continues the list only when the one before it ends in a comma or semicolon.
+			for _, token := range strings.Fields(rest) {
+				named = append(named, strings.FieldsFunc(strings.TrimRight(token, ".,;:"), func(r rune) bool { return r == ',' || r == ';' })...)
+				if !strings.HasSuffix(token, ",") && !strings.HasSuffix(token, ";") {
+					break
+				}
+			}
 		}
 		if len(named) == 0 {
 			return false

@@ -386,7 +386,7 @@ func journalFinding(lines []string) string {
 	if len(hits) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("journal (%s) — state the current truth; git keeps the history", strings.Join(hits, "; "))
+	return fmt.Sprintf("journal (%s) — state the current truth; git keeps the history", joinCapped(hits, "; "))
 }
 
 // overCapRemedies is what a finding tells the author to do past the body cap,
@@ -769,6 +769,14 @@ var (
 // without surface never reaches them, so it keeps the findings of v0.15.13 —
 // spec-surface-selects-a-template-profile.adr.
 func surfaceFindings(surface string, lines []string) []string {
+	// One CommonMark pass blanks every code line, so the section readers below
+	// (which keep v0.15.13's fence scan) never see a fenced heading or item.
+	lines = slices.Clone(lines)
+	for i, fenced := range fenceMask(lines) {
+		if fenced {
+			lines[i] = ""
+		}
+	}
 	var out []string
 	if (surface == "runtime" || surface == "protocol") && !hasModesHeading(lines) {
 		out = append(out, fmt.Sprintf("surface %s without a Modes and States heading — add ### Modes and States under ## Surface", surface))
@@ -803,13 +811,10 @@ func joinCapped(items []string, sep string) string {
 	return joined
 }
 
-// hasModesHeading reports whether ## Surface holds a Modes and States heading
-// outside a fenced block.
+// hasModesHeading reports whether ## Surface holds a Modes and States heading.
 func hasModesHeading(lines []string) bool {
-	surface := strings.Split(sectionBody(lines, sectionSurface), "\n")
-	fenced := fenceMask(surface)
-	for i, line := range surface {
-		if !fenced[i] && modesHeadingRe.MatchString(line) {
+	for line := range strings.SplitSeq(sectionBody(lines, sectionSurface), "\n") {
+		if modesHeadingRe.MatchString(line) {
 			return true
 		}
 	}
@@ -820,14 +825,13 @@ func hasModesHeading(lines []string) bool {
 // out: N for a Normative Behavior clause, FN for a Failure Behavior clause. A
 // Conformance section without a check map has nothing to compare.
 func checkMapOmissions(lines []string) []string {
-	conformance := strings.Split(sectionBody(lines, sectionConformance), "\n")
-	fenced := fenceMask(conformance)
-	mapped := map[string]bool{}
+	type interval struct {
+		prefix      string
+		first, last int
+	}
+	var mapped []interval
 	inMap := false
-	for i, line := range conformance {
-		if fenced[i] {
-			continue
-		}
+	for line := range strings.SplitSeq(sectionBody(lines, sectionConformance), "\n") {
 		if strings.Contains(strings.ToLower(line), "check map") {
 			inMap = true
 			continue
@@ -841,19 +845,24 @@ func checkMapOmissions(lines []string) []string {
 			continue
 		}
 		for _, m := range checkMapRefRe.FindAllStringSubmatch(refs, -1) {
-			first, _ := strconv.Atoi(m[2])
+			first, err := strconv.Atoi(m[2])
 			last := first
-			if m[3] != "" {
-				last, _ = strconv.Atoi(m[3])
+			if m[3] != "" && err == nil {
+				last, err = strconv.Atoi(m[3])
 			}
-			// A typo such as 1–99999 must not expand into a long loop.
-			for n := first; n <= last && n-first < 100; n++ {
-				mapped[m[1]+strconv.Itoa(n)] = true
+			if err == nil {
+				mapped = append(mapped, interval{m[1], first, last})
 			}
 		}
 	}
 	if !inMap {
 		return nil
+	}
+	isMapped := func(prefix, number string) bool {
+		n, err := strconv.Atoi(number)
+		return err == nil && slices.ContainsFunc(mapped, func(r interval) bool {
+			return r.prefix == prefix && r.first <= n && n <= r.last
+		})
 	}
 	var missing []string
 	for _, part := range []struct {
@@ -861,7 +870,7 @@ func checkMapOmissions(lines []string) []string {
 		rule   templates.SectionRule
 	}{{"", sectionNormative}, {"F", sectionFailure}} {
 		for _, clause := range sectionItems(lines, []templates.SectionRule{part.rule}) {
-			if m := clauseNumberRe.FindStringSubmatch(clause); m != nil && !mapped[part.prefix+m[1]] {
+			if m := clauseNumberRe.FindStringSubmatch(clause); m != nil && !isMapped(part.prefix, m[1]) {
 				missing = append(missing, part.prefix+shortNumber(m[1]))
 			}
 		}
@@ -898,9 +907,19 @@ func journalHits(lines []string) []string {
 	var hits []string
 	fenced := fenceMask(lines)
 	listNumbers := map[string]bool{}
+	var repeats []string
+	// A list numbered 1. 1. 1. is CommonMark's lazy numbering, not history: its
+	// repeats count only when the list holds more than one number.
+	endList := func() {
+		if len(listNumbers) > 1 {
+			hits = append(hits, repeats...)
+		}
+		repeats = nil
+		clear(listNumbers)
+	}
 	for i, line := range lines {
 		if fenced[i] {
-			clear(listNumbers)
+			endList()
 			continue
 		}
 		hit := func(what string) { hits = append(hits, fmt.Sprintf("line %d: %s", i+1, what)) }
@@ -922,14 +941,15 @@ func journalHits(lines []string) []string {
 		switch m := topLevelNumberRe.FindStringSubmatch(line); {
 		case m != nil:
 			if listNumbers[m[1]] {
-				hit("number " + shortNumber(m[1]) + " repeated in one list")
+				repeats = append(repeats, fmt.Sprintf("line %d: number %s repeated in one list", i+1, shortNumber(m[1])))
 			}
 			listNumbers[m[1]] = true
 		case isHeading, trimmed != "" && line[0] != ' ' && line[0] != '\t':
-			clear(listNumbers)
+			endList()
 		}
 	}
-	return hits[:min(len(hits), maxPrecisionHits)]
+	endList()
+	return hits
 }
 
 // findPassiveHits collects distinct subjectless passives from graded clauses,

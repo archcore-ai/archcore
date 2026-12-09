@@ -210,6 +210,11 @@ func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	if deltaTargetsExist(plan("- create: made.spec,missing.spec"), all) {
 		t.Error("a target list with a missing document completed")
 	}
+	for _, delta := range []string{"- create: made.spec, missing.spec", "- create: made.spec; missing.spec"} {
+		if deltaTargetsExist(plan(delta), all) {
+			t.Errorf("a spaced target list with a missing document completed: %s", delta)
+		}
+	}
 	if deltaTargetsExist(plan("- create: `made.spec`, `missing.spec` → x"), all) {
 		t.Error("a backticked target list with a missing document completed")
 	}
