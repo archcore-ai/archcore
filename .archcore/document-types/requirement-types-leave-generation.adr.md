@@ -9,7 +9,7 @@ tags:
 
 ## Context
 
-The skills generate `mrd`, `brd`, and `urd` through the acquisition instrument and `brs`, `strs`, `syrs`, and `srs` through the iso links instrument (@plugin/plugins/archcore/skills/_shared/tracks/requirements-cascade.md), but no review, closeout, or verdict step reads them, and four field corpora hold 0 documents of these seven types. Other generated types lack an exit: `closeout.discharge` deletes only `plan` (@plugin/plugins/archcore/skills/_shared/tracks/closeout.md), and no gate retires an `idea` or a `journey`. The enum of 23 types is pinned by `T/integration/actor-subject-vocabulary.bats` and read by scan, `status`, and filters through `IsValidType` (@cli/templates/templates.go), so removing a type would drop documents from existing corpora.
+Before this change, the acquisition and ISO instruments generated the seven requirement types: `mrd`, `brd`, and `urd` through acquisition, and `brs`, `strs`, `syrs`, and `srs` through the ISO links. No review, closeout, or verdict step read them, and four field corpora held 0 documents of these seven types. Other generated types lack an exit: `closeout.discharge` deletes only `plan` (@plugin/plugins/archcore/skills/_shared/tracks/closeout.md), and no gate retires an `idea` or a `journey`. The type registry of 23 types is covered by @plugin/test/integration/actor-subject-vocabulary.bats and read by scan, `status`, and filters through `IsValidType` (@cli/templates/templates.go), so removing a type would drop documents from existing corpora.
 
 ## Decision
 

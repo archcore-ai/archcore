@@ -49,6 +49,13 @@ The actor-subject vocabulary (`scenario`, `journey`) raises the registry to 23 t
 | Two compatibility files | Research at 0.8.3 and actor-subject at 0.8.4 run independently; a request engaging both runs both probes. |
 | Restart | The PATH probe identifies the binary a new server would run; a server started before an upgrade keeps the old engine until restarted. Observed on 2026-09-16: an MCP server started on 0.8.3 rejected `scenario` while `archcore --version` on PATH reported 0.8.4. |
 
+The type-system rework adds the `surface` key on `spec` and marks seven requirement types legacy. It adds no type and no relation value. The contract is `spec-surface-and-legacy-types.spec`.
+
+| Spec-surface skew | Current containment |
+|---|---|
+| New plugin with v0.15.13 CLI | The plugin composes the selected profile in `content` and omits `surface`. |
+| Old plugin with new CLI | All 23 types remain valid. A legacy create succeeds with the additive `legacy_type` warning. A spec created without `surface` keeps its previous template. |
+
 ### Audit of 2026-09-07 — old readers against a new-vocabulary corpus
 
 The audit ran CLI 0.8.3 next to 0.8.2, 0.7.3, and 0.6.7 built from their release tags, in isolated macOS arm64 projects, driving the MCP tools and the hook launchers through shell scripts. Every row below is a reproduced observation from that run; live host sessions (Cursor UI, Claude Code, Codex, Copilot) were not exercised, and nothing here describes them.

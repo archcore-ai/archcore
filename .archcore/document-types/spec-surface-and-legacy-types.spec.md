@@ -58,7 +58,7 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 - Findings of behaviors 10–13 are advice; no tool call fails because of them.
 - A `spec` without `surface` receives exactly the precision findings that v0.15.13 reports for it.
 - Quality words: latency, throughput, availability, response time, memory, CPU, error rate, uptime.
-- The tool schema of `surface` lists the five values as an enum. The server does not validate arguments against the schema (@cli/internal/mcp/server.go sets no `WithInputSchemaValidation`), so a value outside the five reaches the handler.
+- The tool schema of `surface` lists the five values as an enum. The server does not validate arguments against the schema (@cli/internal/mcp/server.go does not enable the input-schema validation option of mcp-go), so a value outside the five reaches the handler.
 
 ## Failure Behavior
 

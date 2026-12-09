@@ -12,7 +12,7 @@ tags:
 2. WHEN the author formalizes a source requirement, the author MUST write outcomes into a `prd` and behavior into a `spec`.
 3. The author MUST keep the formalization direction one-way: source to specification, never specification to source.
 4. WHEN the author links a specification to its source, the author MUST create an `implements` relation from the specification to the source.
-5. The author MUST NOT create a new `brs`, `strs`, `syrs`, or `srs` document.
+5. Unless the user explicitly requests the legacy type, the author MUST NOT create a new `brs`, `strs`, `syrs`, or `srs` document.
 6. The author MUST follow the two-layer model, the informality of sources, and the PRD hybrid exception as defined in the `archcore` global source `concepts/requirements-layers`. This rule does not restate them.
 
 ## Rationale
@@ -27,7 +27,7 @@ The conceptual model lives in one place — the global source — so the CLI rep
 
 ## Enforcement (CLI)
 
-- The `add_relation` tool description in `@cli/internal/mcp/tools/add_relation.go` carries the requirements-layer conventions and the direction hints.
+- The `add_relation` tool description in `@cli/internal/mcp/tools/add_relation.go` carries the requirements-layer conventions and the direction hints: `prd` and `spec` as the current path, and the ISO cascade relations as history of legacy corpora.
 - `create_document` in `@cli/internal/mcp/tools/create_document.go` enforces the section requirements that differ between source types and specification types.
 - Templates in `@cli/templates/templates.go` are structurally distinct: sources carry discovery sections (TAM/SAM/SOM, Personas, ROI); specifications carry ISO sections (Mission, ConOps, Verification).
 
