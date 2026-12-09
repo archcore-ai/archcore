@@ -27,14 +27,14 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/internal/mcp/integration/legacy_corpus_test.go
    - covers: spec-surface-and-legacy-types#F3-F4
    - done when: `cd cli && go test ./internal/mcp/integration -run TestLegacyCorpus` passes, and fails with `srs` removed from `categoryMap`
-   - proof: go test ./internal/mcp/integration -run TestLegacyCorpus passes, fails without srs @ 986fb494
+   - proof: go test ./internal/mcp/integration -run TestLegacyCorpus passes over the unknown-surface copy, fails when get_document refuses it @ bcc0facc
 
 3. [x] T3 Add `status` and `check` runs over the fixture corpus that assert zero errors and no file change
 
    - files: @cli/cmd/legacy_corpus_test.go
    - covers: spec-surface-and-legacy-types#F3-F4
    - done when: `cd cli && go test ./cmd -run TestLegacyCorpus` passes, and fails with `srs` removed from `categoryMap`
-   - proof: go test ./cmd -run TestLegacyCorpus passes, fails without srs @ 986fb494
+   - proof: go test ./cmd -run TestLegacyCorpus passes over the unknown-surface copy, fails when the scan drops it @ bcc0facc
 
 4. [x] T4 Add a script that runs the v0.15.13 plugin integration tests against a given CLI
 
@@ -57,21 +57,21 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/templates/templates.go @cli/internal/mcp/tools/create_document.go @cli/internal/mcp/tools/update_document.go @cli/internal/mcp/tools/common.go
    - covers: spec-surface-and-legacy-types#1-4, spec-surface-and-legacy-types#7, spec-surface-and-legacy-types#9, spec-surface-and-legacy-types#F1-F2
    - done when: `cd cli && go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus'` passes
-   - proof: go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus' passes @ 986fb494
+   - proof: go test ./internal/mcp/integration -run 'Surface|TestLegacyCorpus' passes with the invalid_surface warning @ bcc0facc
 
 7. [x] T7 Add the profile findings to the post-write precision check
 
    - files: @cli/internal/advisory/precision.go @cli/templates/precision.go
    - covers: spec-surface-and-legacy-types#10-12
    - done when: `cd cli && go test ./internal/advisory -run 'SpecSurface|GeneratedTemplatesAreClean|GeneratedSurface|SectionTables'` passes
-   - proof: go test ./internal/advisory -run 'SpecSurface|Generated|SectionTables' passes @ 986fb494
+   - proof: go test ./internal/advisory -run 'SpecSurface|Generated|SectionTables' passes, fails on fenced or out-of-Surface examples and on an uncapped list @ ba9c9766
 
 8. [x] T8 Add the surface profile table and the version gate to the plugin spec contract and gates
 
    - files: @plugin/plugins/archcore/skills/_shared/spec-contract.md @plugin/test/integration/spec-surface.bats
    - covers: none
    - done when: `make -C plugin test-integration` passes with the source CLI and with CLI v0.15.13
-   - proof: make -C plugin test-integration passes with source and v0.15.13 CLIs @ 986fb494
+   - proof: bats plugin/test/integration/spec-surface.bats passes with source 0.16.0 and v0.15.13 CLIs, fails with the unconditional surface-key exit check @ 5957373c
 
 ### Phase 3: Legacy requirement types and prd sections
 
@@ -80,14 +80,14 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/templates/templates.go @cli/internal/mcp/tools/create_document.go
    - covers: spec-surface-and-legacy-types#5-6
    - done when: `cd cli && go test ./templates ./internal/mcp/integration -run 'LegacyType|TestLegacyCorpus'` passes
-   - proof: go test ./templates ./internal/mcp/integration -run 'LegacyType|TestLegacyCorpus' passes @ 1d6f64c2
+   - proof: go test ./templates ./internal/mcp/integration -run 'LegacyType|TestLegacyCorpus' passes against the v0.15.13 fixture bodies, fails on an edited srs template @ bcc0facc
 
 10. [x] T10 Route market and traced requirements to research, prd, and spec, and retire the requirements-cascade track
 
    - files: @plugin/plugins/archcore/skills/_shared/delta-routing.md @plugin/plugins/archcore/skills/_shared/prd-contract.md
    - covers: none
    - done when: `bats plugin/test/structure/` passes and no fixture routes to `requirements-cascade`
-   - proof: bats plugin/test/structure/ passes @ 1d6f64c2
+   - proof: bats plugin/test/unit/ plugin/test/structure/ passes, python-benches and the former-wording routing test included @ 5957373c
 
 ### Phase 4: Balance table and type exits
 
@@ -103,7 +103,7 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @plugin/plugins/archcore/skills/_shared/tracks/closeout.md @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/plugins/archcore/skills/review/SKILL.md
    - covers: none
    - done when: `bats plugin/test/structure/` passes with the regenerated `closeout.golden`
-   - proof: bats plugin/test/structure/ passes @ 846d0979
+   - proof: bats plugin/test/structure/ passes with the migration and journey discharge routes @ 5957373c
 
 ### Phase 5: Write checks
 
@@ -119,7 +119,7 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/internal/advisory/precision.go
    - covers: spec-surface-and-legacy-types#13
    - done when: `cd cli && go test ./internal/advisory -run Journal` passes, look-alikes included
-   - proof: go test ./internal/advisory -run Journal passes @ 73477fb7
+   - proof: go test ./internal/advisory -run 'Journal|PlanUpdate' passes, fails when a plan update skips the journal check @ ba9c9766
 
 15. [x] T15 Print the document count per type in archcore status
 
@@ -133,7 +133,7 @@ Ship the owner's type decisions of 2026-12-09 in five deliveries without breakin
    - files: @cli/internal/advisory/corpus_delta.go
    - covers: none
    - done when: `cd cli && go test ./internal/advisory -run FinishedPlan` passes
-   - proof: go test ./internal/advisory -run FinishedPlan passes @ a1cb8020
+   - proof: go test ./internal/advisory -run 'FinishedPlan|NoBase' passes, fails on a revised plan and on a missing base @ 162df5d4
 
 ## Waiting on
 

@@ -38,7 +38,7 @@ Relation types:
   contradicts — challenger points to the statement it disputes
   supersedes  — newer document points to the older document it replaces
 
-Requirements layers: a prd or spec implements the source it formalizes (prd → mrd, brd, or urd; spec → prd). Legacy corpora also hold the retired ISO cascade as history: brs → mrd or brd, strs → urd, strs → brs, syrs → strs, srs → syrs.
+Requirements layers: a prd or spec implements the source it formalizes (prd → mrd, brd, or urd; spec → prd); legacy ISO cascade edges (brs, strs, syrs, srs) stay as history.
 
 Both endpoints must be distinct existing documents inside one project; for a global source, pass project=<its source_root>. The tool mutates the manifest only; it does not change document status or resolve contradictions. An invalid input or manifest leaves the manifest unchanged. Successful calls return whether the relation was added, plus warnings that name a reverse related edge or related beside a more specific edge. A warning never blocks the write. Paths can be given with or without the ".archcore/" prefix.`),
 		mcp.WithString("source",
