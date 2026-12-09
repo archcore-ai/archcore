@@ -12,8 +12,9 @@ set -eu
 bin=${1:?Usage: build-legacy-corpus.sh ARCHCORE_BIN OUT_DIR}
 out=${2:?Usage: build-legacy-corpus.sh ARCHCORE_BIN OUT_DIR}
 
-# A path with a slash is made absolute: the calls run from another directory.
-case $bin in */*) bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin") ;; esac
+# The calls run from another directory, so the binary is resolved to an absolute path first.
+case $bin in */*) ;; *) bin=$(command -v "$bin") || { echo "ARCHCORE_BIN not found on PATH: $1" >&2; exit 1; } ;; esac
+bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")
 
 command -v jq >/dev/null 2>&1 || { echo "jq not found" >&2; exit 1; }
 
