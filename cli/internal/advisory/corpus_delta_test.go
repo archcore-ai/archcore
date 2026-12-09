@@ -196,6 +196,12 @@ func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	if deltaTargetsExist(plan("- create: made.spec,missing.spec"), all) {
 		t.Error("a target list with a missing document completed")
 	}
+	if deltaTargetsExist(plan("- create: `made.spec`, `missing.spec` → x"), all) {
+		t.Error("a backticked target list with a missing document completed")
+	}
+	if !deltaTargetsExist(plan("- create: `made.spec` → also `x.go`"), all) {
+		t.Error("a code reference in the description counted as a target")
+	}
 	if deltaTargetsExist(plan("```\n~~~\n- create: made.spec\n```"), all) {
 		t.Error("a fenced example counted as a target")
 	}

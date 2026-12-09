@@ -126,7 +126,9 @@ var (
 	planHeadingRe  = regexp.MustCompile(`^##\s+(.+?)\s*$`)
 	taskCheckboxRe = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
 	// deltaTargetRe reads the document a Declared Delta line creates or adds to.
-	deltaTargetRe  = regexp.MustCompile("^\\s*[-*]\\s+(?:creates?|adds?):\\s*(?:`([^`\\s]+)`|([^\\s`]+))?")
+	deltaTargetRe = regexp.MustCompile(`^\s*[-*]\s+(?:creates?|adds?):\s*(.*)$`)
+	// deltaQuotedRe reads one backticked target, and the list separator after it.
+	deltaQuotedRe  = regexp.MustCompile("^`([^`\\s]+)`\\s*(?:[,;]\\s*)?")
 	wordRe         = regexp.MustCompile(`[\p{L}\p{N}_]+`)
 	packageMarkers = []string{"package.json", "go.mod", "Cargo.toml", "pyproject.toml"}
 )
@@ -508,9 +510,17 @@ func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 		}
 		// A bare name is a target too, and a comma or semicolon list names several;
 		// a line with no readable target withholds completion.
-		named := []string{m[1]}
-		if m[1] == "" {
-			named = strings.FieldsFunc(strings.TrimRight(m[2], ".,;:"), func(r rune) bool { return r == ',' || r == ';' })
+		var named []string
+		rest := strings.TrimSpace(m[1])
+		if strings.HasPrefix(rest, "`") {
+			// Every backticked target at the head of the line; prose after the list is not a target.
+			for q := deltaQuotedRe.FindStringSubmatch(rest); q != nil; q = deltaQuotedRe.FindStringSubmatch(rest) {
+				named = append(named, q[1])
+				rest = rest[len(q[0]):]
+			}
+		} else {
+			first, _, _ := strings.Cut(rest, " ")
+			named = strings.FieldsFunc(strings.TrimRight(first, ".,;:"), func(r rune) bool { return r == ',' || r == ';' })
 		}
 		if len(named) == 0 {
 			return false
