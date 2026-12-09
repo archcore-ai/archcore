@@ -81,8 +81,10 @@ type CheckFinding struct {
 	New bool `json:"new,omitempty"`
 	// landed marks a finished_plan that rests on the corpus holding the targets
 	// of the plan's Declared Delta; it is reported only when the merge base
-	// reported it too, so it is never new.
+	// reported it too for the same plan bytes, so it is never new.
 	landed bool
+	// plan holds the plan content of a landed finding.
+	plan string
 }
 
 // CorpusCheck is the bounded result: findings per kind, capped, with totals.
@@ -430,8 +432,9 @@ func (c *checkRun) machinePaths(live []docs.Document) {
 // finished when it has no frontier phase. A legacy plan is finished when every
 // checkbox of its Tasks is checked, or when the corpus holds every document its
 // Declared Delta creates or adds; the second case is kept only when the merge
-// base reported it too (dropUnlanded), so a branch that adds a plan together
-// with its documents is not reported (corpus-check.spec#24-25).
+// base reported it too for the same plan bytes (dropUnlanded), so a branch that
+// adds or revises a plan together with its documents is not reported
+// (corpus-check.spec#24-25b).
 func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Document) {
 	for _, d := range live {
 		if d.Type != templates.TypePlan || d.Status != templates.StatusDraft {
@@ -446,7 +449,7 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 		if allTasksChecked(d.Content) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
 		} else if deltaTargetsExist(d, all) {
-			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true})
+			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: d.Content})
 		}
 	}
 }

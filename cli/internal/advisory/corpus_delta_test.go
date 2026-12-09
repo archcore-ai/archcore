@@ -101,7 +101,7 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 // TestCheckCorpus_FinishedPlanLanded pins corpus-check.spec#25: a legacy plan
 // whose Declared Delta targets all exist is reported only when the merge base
 // holds the plan too, so it is never new, and a branch that adds a plan with
-// its targets is not reported.
+// its targets, or revises a landed plan to add targets, is not reported.
 func TestCheckCorpus_FinishedPlanLanded(t *testing.T) {
 	t.Parallel()
 	base := stalenessRepo(t)
@@ -139,6 +139,12 @@ func TestCheckCorpus_FinishedPlanLanded(t *testing.T) {
 	}
 	if len(got.Blocking) != 0 {
 		t.Errorf("a landed plan blocked the gate: %v", got.Blocking)
+	}
+	writeArchcoreDoc(t, base, "landed.plan.md", plan("- create: `made.spec` → the contract.\n- create: `revised-made.spec` → more."))
+	writeArchcoreDoc(t, base, "revised-made.spec.md", specDoc("Made on the branch."))
+	gitCommit(t, base, "revise")
+	if got := checkCorpus(t, base); len(landed(got)) != 0 || got.Totals[CheckFinishedPlan] != 0 {
+		t.Errorf("revised plan: %v, want none; %s", landed(got), state(got))
 	}
 }
 
@@ -266,6 +272,8 @@ func TestCheckCorpus_NoBase(t *testing.T) {
 
 	outside := setupArchcoreDir(t)
 	writeArchcoreDoc(t, outside, "a.spec.md", specDoc("See `/tmp/acme/log`."))
+	writeArchcoreDoc(t, outside, "made.spec.md", specDoc("Made."))
+	writeArchcoreDoc(t, outside, "landed.plan.md", "---\ntitle: P\nstatus: draft\n---\n\n## Declared Delta\n\n- create: `made.spec` → the contract.\n")
 
 	for name, tc := range map[string]struct{ dir, reason string }{
 		"shallow clone": {shallow, "shallow clone"},
@@ -278,6 +286,9 @@ func TestCheckCorpus_NoBase(t *testing.T) {
 		}
 		if got.Blocking[CheckMachinePath] != 1 {
 			t.Errorf("%s: blocking = %v, want the machine path", name, got.Blocking)
+		}
+		if got.Totals[CheckFinishedPlan] != 0 {
+			t.Errorf("%s: a landed plan without a base was reported: %v", name, got.Totals)
 		}
 	}
 }

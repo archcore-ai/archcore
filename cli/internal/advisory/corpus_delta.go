@@ -134,15 +134,18 @@ func (c *checkRun) markNew(before []CheckFinding) {
 	}
 }
 
-// dropUnlanded removes each landed finding that the merge base did not report.
-// With no base to read, none is kept: nothing shows the plan was already merged.
+// dropUnlanded removes each landed finding that the merge base did not report
+// as landed for the same plan bytes. With no base to read, none is kept:
+// nothing shows the plan was already merged.
 func (c *checkRun) dropUnlanded(before []CheckFinding) {
-	inBase := make(map[findingID]bool, len(before))
+	inBase := make(map[findingID]string, len(before))
 	for _, f := range before {
-		inBase[identify(f)] = true
+		if f.landed {
+			inBase[identify(f)] = f.plan
+		}
 	}
 	c.out.Findings = slices.DeleteFunc(c.out.Findings, func(f CheckFinding) bool {
-		if !f.landed || inBase[identify(f)] {
+		if plan, seen := inBase[identify(f)]; !f.landed || seen && plan == f.plan {
 			return false
 		}
 		if c.out.Totals[f.Kind]--; c.out.Totals[f.Kind] == 0 {
