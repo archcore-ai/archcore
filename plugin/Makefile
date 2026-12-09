@@ -115,7 +115,7 @@ test-copilot-smoke:
 lint:
 	@command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not found, skipping"; exit 0; }
 	@cd $(PLUGIN_ROOT)/bin && shellcheck -s sh -x $(addprefix $(REPO_ROOT)/,$(ALL_SCRIPTS))
-	@shellcheck -s sh $(TEST_SH_SCRIPTS) $(WORKSPACE_ROOT)/scripts/export-plugin.sh plugins/opencode/scripts/pack.sh
+	@shellcheck -s sh $(TEST_SH_SCRIPTS) $(WORKSPACE_ROOT)/scripts/export-plugin.sh $(WORKSPACE_ROOT)/scripts/build-legacy-corpus.sh $(WORKSPACE_ROOT)/scripts/old-plugin-integration.sh plugins/opencode/scripts/pack.sh
 	@shellcheck -s bash $(TEST_BASH_SCRIPTS)
 	@echo "ShellCheck: all clean"
 

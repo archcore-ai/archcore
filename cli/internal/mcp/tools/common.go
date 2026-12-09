@@ -308,5 +308,5 @@ func sizeCapWarning(docType, body string) (writeWarning, bool) {
 }
 
 func surfaceIgnoredWarning() writeWarning {
-	return writeWarning{Code: warningSurfaceIgnored, Message: fmt.Sprintf("surface applies to spec only; the argument was ignored")}
+	return writeWarning{Code: warningSurfaceIgnored, Message: "surface applies to spec only; the argument was ignored"}
 }

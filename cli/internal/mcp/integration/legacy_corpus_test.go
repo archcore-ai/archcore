@@ -1,14 +1,12 @@
 package integration
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"archcore-cli/internal/testsupport"
 	"archcore-cli/templates"
 )
 
@@ -18,65 +16,15 @@ import (
 const legacyCorpusDir = "testdata/legacy-v0.15.13"
 
 // legacyCorpusDocs counts the fixture documents plus the unknown-surface copy
-// copyLegacyCorpus adds.
+// CopyLegacyCorpus adds.
 const legacyCorpusDocs = 25
 
-// unknownSurfaceDoc is a copy of the fixture spec that carries a surface value
-// outside the five, so the reads meet one (spec-surface-and-legacy-types.spec F3).
+// unknownSurfaceDoc is the copy that carries a surface value outside the five.
 const unknownSurfaceDoc = "acme-spec-unknown-surface.spec.md"
-
-func copyLegacyCorpus(t *testing.T, dst string) {
-	t.Helper()
-	err := filepath.WalkDir(legacyCorpusDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(legacyCorpusDir, path)
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, 0o644)
-	})
-	if err != nil {
-		t.Fatalf("copy legacy corpus: %v", err)
-	}
-	spec, err := os.ReadFile(filepath.Join(legacyCorpusDir, "acme-spec.spec.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFixtureFile(t, filepath.Join(dst, unknownSurfaceDoc), strings.Replace(string(spec), "status: draft\n", "status: draft\nsurface: cli\n", 1))
-}
-
-func hashTree(t *testing.T, root string) map[string]string {
-	t.Helper()
-	sums := map[string]string{}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		sum := sha256.Sum256(data)
-		rel, _ := filepath.Rel(root, path)
-		sums[rel] = hex.EncodeToString(sum[:])
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("hash %s: %v", root, err)
-	}
-	return sums
-}
 
 func assertTreeUnchanged(t *testing.T, root string, before map[string]string) {
 	t.Helper()
-	after := hashTree(t, root)
+	after := testsupport.HashTree(t, root)
 	if len(after) != len(before) {
 		t.Errorf("%s: %d files after the read calls, %d before", root, len(after), len(before))
 	}
@@ -92,11 +40,11 @@ func assertTreeUnchanged(t *testing.T, root string, before map[string]string) {
 func legacyCorpusProjects(t *testing.T) map[string]struct{ base, corpus string } {
 	t.Helper()
 	local := t.TempDir()
-	copyLegacyCorpus(t, filepath.Join(local, ".archcore"))
+	testsupport.CopyLegacyCorpus(t, legacyCorpusDir, filepath.Join(local, ".archcore"))
 
 	parent := t.TempDir()
 	mounted := filepath.Join(parent, "shared", ".archcore")
-	copyLegacyCorpus(t, mounted)
+	testsupport.CopyLegacyCorpus(t, legacyCorpusDir, mounted)
 	primary := filepath.Join(parent, "primary")
 	writeFixtureFile(t, filepath.Join(primary, ".archcore", "settings.json"),
 		"{\n  \"sync\": \"none\",\n  \"globals\": [\n    { \"id\": \"acme\", \"path\": \"../shared/.archcore\" }\n  ]\n}\n")
@@ -110,8 +58,8 @@ func legacyCorpusProjects(t *testing.T) map[string]struct{ base, corpus string }
 func TestLegacyCorpus_ReadCallsServeEveryType(t *testing.T) {
 	for name, project := range legacyCorpusProjects(t) {
 		t.Run(name, func(t *testing.T) {
-			before := hashTree(t, project.corpus)
-			beforeBase := hashTree(t, project.base)
+			before := testsupport.HashTree(t, project.corpus)
+			beforeBase := testsupport.HashTree(t, project.base)
 			c := newTestClient(t, project.base)
 
 			docs := decodeListedDocs(t, mustCallTool(t, c, "list_documents", map[string]any{"limit": 100}))
@@ -159,7 +107,7 @@ func TestLegacyCorpus_ReadCallsServeEveryType(t *testing.T) {
 
 func TestLegacyCorpus_WritesKeepWorking(t *testing.T) {
 	base := t.TempDir()
-	copyLegacyCorpus(t, filepath.Join(base, ".archcore"))
+	testsupport.CopyLegacyCorpus(t, legacyCorpusDir, filepath.Join(base, ".archcore"))
 	spec := filepath.Join(base, ".archcore", "acme-spec.spec.md")
 	raw, err := os.ReadFile(spec)
 	if err != nil {

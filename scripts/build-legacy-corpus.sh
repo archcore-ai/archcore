@@ -12,6 +12,9 @@ set -eu
 bin=${1:?Usage: build-legacy-corpus.sh ARCHCORE_BIN OUT_DIR}
 out=${2:?Usage: build-legacy-corpus.sh ARCHCORE_BIN OUT_DIR}
 
+# A path with a slash is made absolute: the calls run from another directory.
+case $bin in */*) bin=$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin") ;; esac
+
 command -v jq >/dev/null 2>&1 || { echo "jq not found" >&2; exit 1; }
 
 root=$(mktemp -d)
@@ -31,8 +34,9 @@ call() {
       "$(jq -cn --arg tool "$tool" --argjson args "$args" '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:$tool,arguments:$args}}')" |
       (cd "$root" && "$bin" mcp 2>/dev/null) | jq -c 'select(.id==2)'
   )
-  if [ "$(printf '%s' "$reply" | jq -r '.result.isError // false')" != "false" ]; then
-    echo "$tool failed: $(printf '%s' "$reply" | jq -r '.result.content[0].text')" >&2
+  # An error reply, an isError result, and an empty reply all stop the build.
+  if ! printf '%s' "$reply" | jq -e '.result and (.result.isError | not)' >/dev/null 2>&1; then
+    echo "$tool failed: $(printf '%s' "$reply" | jq -c '.error // .result.content[0].text // "no reply"' 2>/dev/null)" >&2
     exit 1
   fi
 }

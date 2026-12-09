@@ -2,12 +2,8 @@ package cmd
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
-	"io/fs"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"archcore-cli/internal/testsupport"
@@ -19,58 +15,15 @@ const legacyCorpusDir = "../internal/mcp/integration/testdata/legacy-v0.15.13"
 func legacyCorpusProject(t *testing.T) string {
 	t.Helper()
 	base := testsupport.NewGitRepo(t, t.TempDir())
-	err := filepath.WalkDir(legacyCorpusDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, _ := filepath.Rel(legacyCorpusDir, path)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		testsupport.WriteFile(t, base, filepath.Join(".archcore", rel), string(data))
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("copy legacy corpus: %v", err)
-	}
-	// A spec with a surface value outside the five: status and check must read it
-	// (spec-surface-and-legacy-types.spec F3).
-	spec, err := os.ReadFile(filepath.Join(legacyCorpusDir, "acme-spec.spec.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	testsupport.WriteFile(t, base, ".archcore/acme-spec-unknown-surface.spec.md", strings.Replace(string(spec), "status: draft\n", "status: draft\nsurface: cli\n", 1))
+	testsupport.CopyLegacyCorpus(t, legacyCorpusDir, filepath.Join(base, ".archcore"))
 	testsupport.GitCommit(t, base, "seed")
 	testsupport.GitPublish(t, base)
 	return base
 }
 
-func hashArchcoreDir(t *testing.T, base string) map[string][32]byte {
-	t.Helper()
-	sums := map[string][32]byte{}
-	root := filepath.Join(base, ".archcore")
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(root, path)
-		sums[rel] = sha256.Sum256(data)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sums
-}
-
 func TestLegacyCorpus_StatusAndCheckReadWithoutWriting(t *testing.T) {
 	base := legacyCorpusProject(t)
-	before := hashArchcoreDir(t, base)
+	before := testsupport.HashTree(t, filepath.Join(base, ".archcore"))
 
 	if out, err := runCmdInDir(t, base, "status"); err != nil {
 		t.Fatalf("status on the legacy corpus: %v\n%s", err, out)
@@ -95,7 +48,7 @@ func TestLegacyCorpus_StatusAndCheckReadWithoutWriting(t *testing.T) {
 		t.Errorf("check counted %d documents, want 25", report.Documents)
 	}
 
-	after := hashArchcoreDir(t, base)
+	after := testsupport.HashTree(t, filepath.Join(base, ".archcore"))
 	if len(after) != len(before) {
 		t.Fatalf("file count changed: %d before, %d after", len(before), len(after))
 	}
