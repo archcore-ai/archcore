@@ -13,6 +13,10 @@ type fenceTracker struct {
 
 // fenceRun returns the fence run at the start of line, "" when the line has none.
 func fenceRun(line string) (run string, bare bool) {
+	// An opener or closer may be indented 0-3 spaces; 4 or more, or a tab, is content.
+	if indent := len(line) - len(strings.TrimLeft(line, " ")); indent > 3 || strings.HasPrefix(line[indent:], "\t") {
+		return "", false
+	}
 	t := strings.TrimSpace(line)
 	if t == "" || (t[0] != '`' && t[0] != '~') {
 		return "", false

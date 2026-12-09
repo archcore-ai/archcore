@@ -186,6 +186,12 @@ func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	if allTasksChecked(stripFrontmatter(example)) {
 		t.Error("a checked box in an example after a tilde line counts as a task")
 	}
+	// A delimiter indented 4+ spaces is fence content: the example box stays an example
+	// and the real unchecked task after it keeps the plan unfinished.
+	indented := "## Tasks\n\n```\n    ```\n- [x] example\n```\n\n- [ ] real task\n"
+	if allTasksChecked(indented) {
+		t.Error("an indented delimiter closed the fence and the example box counted")
+	}
 	all := map[string]docs.Document{"made.spec": {}}
 	plan := func(delta string) docs.Document {
 		return docs.Document{Slug: "p", Type: templates.TypePlan, Content: "## Declared Delta\n\n" + delta + "\n"}
