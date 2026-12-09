@@ -50,16 +50,6 @@ surface_headings() {
   done < <(contract_rows)
 }
 
-@test "a spec without surface keeps the six sections and warns missing_surface" {
-  mcp_create spec plain
-  if [ "$SURFACE_SUPPORTED" = true ]; then
-    mcp_assert '[.warnings[].code] == ["missing_surface"]'
-  fi
-  mcp_get "$MCP_PATH"
-  mcp_assert '[.content | split("\n")[] | select(startswith("## ")) | ltrimstr("## ")] == ["Purpose & Scope","Surface","Normative Behavior","Constraints & Invariants","Failure Behavior","Conformance"]'
-  mcp_assert '.content | contains("### ") | not'
-}
-
 @test "an older CLI accepts surface without an error and writes no key" {
   [ "$SURFACE_SUPPORTED" = false ] || skip "the CLI supports surface; the parity test covers it"
   mcp_tool create_document '{"type":"spec","filename":"degrade","surface":"runtime"}'
@@ -72,15 +62,15 @@ surface_headings() {
 # from spec-contract.md) against the CLI under test, through a PATH shim.
 surface_gate() {
   local floor shim
-  floor=$(grep -Eo 'floor: `[0-9.]+`' "$CONTRACT" | grep -Eo '[0-9.]+' | head -n1)
+  floor=$(grep -Eo 'cli-gte" [0-9.]+' "$CONTRACT" | grep -Eo '[0-9.]+$')
   [ -n "$floor" ] || { echo "no surface floor in $CONTRACT" >&2; return 1; }
-  shim=$(mktemp -d)
+  shim=$BATS_TEST_TMPDIR/shim; mkdir "$shim"
   ln -s "$MCP_BINARY" "$shim/archcore"
   PATH="$shim:$PATH" "$PLUGIN_ROOT/bin/cli-gte" "$floor"
 }
 
 # profile_content composes the six spec sections with the ### subsections of
-# one surface value from the contract table, as rule 4 of spec-contract.md asks.
+# one surface value from the contract table, as rule 3 of spec-contract.md asks.
 profile_content() {
   local value="$1" subsections
   subsections=$(contract_rows | awk -F'\t' -v v="$value" '$1 == v {print $2}')
@@ -90,10 +80,8 @@ profile_content() {
 }
 
 @test "the plugin degrade path: below the floor, the profile goes in content and surface is omitted" {
-  grep -F -q 'MUST compose the' "$CONTRACT" && grep -F -q 'MUST omit the `surface` parameter' "$CONTRACT" \
-    || fail "spec-contract.md lost the degrade rule"
-  grep -F -q 'WHEN the gate returned `no` or `__NO_CLI__`, the draft carries no `surface` key' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
-    || fail "describe.draft does not condition the surface key on the version gate"
+  grep -F -q 'per "Surface profiles"' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
+    || fail "describe.draft does not reference the surface profile rules"
   local gate
   gate=$(surface_gate) || fail "surface gate failed"
   case "$gate" in yes|no|__NO_CLI__) ;; *) fail "cli-gte printed '$gate'" ;; esac

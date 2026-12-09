@@ -132,7 +132,7 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    A plan with open tasks and recent activity on its paths, or one carrying
    an `archcore:track` state block, is `ok`. `git log` on the plan file only
    — never read every document to find plans.
-8. **Migration candidates.** List the documents in scope that the migration fix forms cover: a `spec` without `surface`, a document of a legacy type (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`), and an `idea` with no relation whose last change (`git log -1 --format=%aI`) is more than 60 days ago [assumption]. Each candidate is a migration line, not a drift finding; it carries no verdict. A migration line alone opens `actualize.fix`.
+8. **Migration candidates.** List the documents in scope that the migration fix forms cover: a `spec` without `surface` when the version gate in `skills/_shared/spec-contract.md` returns `yes`, a document of a legacy type (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`), and an `idea` with no relation whose last change (`git log -1 --format=%aI`) is more than 60 days ago [assumption]. Each candidate is a migration line, not a drift finding; it carries no verdict. A migration line alone opens `actualize.fix`.
 
 **Deep checks.** WHEN the request asks for a full documentation audit ("audit
 all docs", "full audit", "deep review"), also run these, within one budget:
@@ -235,8 +235,8 @@ draft. The forms per finding:
   asking. Residue a `shipped` plan still carries — an open decision, a
   repeated procedure — goes in its line as a note; the batch creates no
   document.
-- Spec without `surface` in scope: one line per spec in the same batch with the value that "Surface profiles" in `skills/_shared/spec-contract.md` selects, recommended answer "apply"; call `update_document` with `surface` only when its version gate returns `yes`, otherwise drop these lines.
-- Legacy-type document (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`) in scope: one line per document in the same batch that proposes moving its content into a `prd` section or a `spec`, recommended answer "keep". `idea` of check 8 in scope: one line per idea in the same batch with three choices — "develop into a `prd` through `/archcore:plan <idea title>`", "reject" (status `rejected`), or "keep" — recommended answer "keep". A missing relation alone does not show that an idea is abandoned.
+- Spec without `surface` in scope: one line per spec in the same batch with the value that "Surface profiles" in `skills/_shared/spec-contract.md` selects, recommended answer "apply"; call `update_document` with `surface` only when its version gate returns `yes`.
+- Legacy-type document of check 8 in scope: one line per document in the same batch that proposes moving its content into a `prd` section or a `spec`, recommended answer "keep". `idea` of check 8 in scope: one line per idea in the same batch with three choices — "develop into a `prd` through `/archcore:plan <idea title>`", "reject" (status `rejected`), or "keep" — recommended answer "keep".
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
 - `add` line: call `add_relation` for each `add` line the user keeps.

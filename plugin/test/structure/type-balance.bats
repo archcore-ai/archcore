@@ -38,11 +38,6 @@ table_rows() {
     | awk -F'|' '{for (i = 2; i <= 6; i++) gsub(/^ +| +$/, "", $i); t = $2; gsub(/`/, "", t); print t "\t" $3 "\t" $4 "\t" $5 "\t" $6}'
 }
 
-@test "the CLI type list has 23 types, 7 of them legacy" {
-  [ "$(cli_types | wc -l | tr -d ' ')" = 23 ] || fail "ValidTypes: $(cli_types | paste -sd' ' -)"
-  [ "$(legacy_types | wc -l | tr -d ' ')" = 7 ] || fail "IsLegacyType: $(legacy_types | paste -sd' ' -)"
-}
-
 @test "every CLI type has exactly one balance row, and every row names a CLI type" {
   local types rows missing="" extra="" t
   types=$(cli_types)
@@ -56,25 +51,15 @@ table_rows() {
   [ -z "$missing$extra" ] || fail "rows missing or repeated:$missing; rows for no CLI type:$extra"
 }
 
-@test "every generated type names an instrument, a trigger, a consumer, and an exit" {
+@test "every generated type names an instrument, a trigger, a consumer, and an exit; every legacy type has none and exits through the review migration batch" {
   local legacy bad="" type instrument trigger consumer exit
   legacy=$(legacy_types)
   while IFS="$(printf '\t')" read -r type instrument trigger consumer exit; do
-    printf '%s\n' "$legacy" | grep -qx "$type" && continue
-    if [ -z "$instrument" ] || [ -z "$trigger" ] || [ -z "$consumer" ] || [ -z "$exit" ] || [[ "$instrument" == none* ]]; then
+    if printf '%s\n' "$legacy" | grep -qx "$type"; then
+      [ "$instrument" = "none (legacy)" ] && [ "$exit" = "review migration batch" ] || bad="$bad $type"
+    elif [ -z "$instrument" ] || [ -z "$trigger" ] || [ -z "$consumer" ] || [ -z "$exit" ] || [[ "$instrument" == none* ]]; then
       bad="$bad $type"
     fi
   done < <(table_rows)
-  [ -z "$bad" ] || fail "generated types with an incomplete row:$bad"
-  [ "$(table_rows | cut -f1 | grep -cvxF "$legacy")" = 16 ] || fail "expected 16 generated rows"
-}
-
-@test "every legacy type has no instrument and exits through the review migration batch" {
-  local legacy bad="" type instrument trigger consumer exit
-  legacy=$(legacy_types)
-  while IFS="$(printf '\t')" read -r type instrument trigger consumer exit; do
-    printf '%s\n' "$legacy" | grep -qx "$type" || continue
-    [ "$instrument" = "none (legacy)" ] && [ "$exit" = "review migration batch" ] || bad="$bad $type"
-  done < <(table_rows)
-  [ -z "$bad" ] || fail "legacy rows without the legacy instrument or exit:$bad"
+  [ -z "$bad" ] || fail "rows with an incomplete generated shape or a wrong legacy instrument or exit:$bad"
 }

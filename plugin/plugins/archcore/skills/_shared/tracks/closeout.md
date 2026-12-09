@@ -229,8 +229,9 @@ not apply on this track.
 
 ### gate: closeout.discharge
 
-- Purpose: Remove the completed `plan` from the corpus, and each scoped
-  `journey` whose path a covering `spec` and its `scenario` now hold.
+- Purpose: Remove the completed `plan` from the corpus, and each covered
+  `journey`: a scoped `journey` with a covering `spec` and a `scenario` that
+  `implements` it.
 - Entry conditions:
   - skip_when: the branch scope matches no `plan` and no covered `journey`. The gate names the unmet condition in the report and exits.
   - A matched plan stays when a task or acceptance criterion of that plan carries a verdict other than fulfilled. The gate still offers each covered `journey`.
@@ -253,8 +254,7 @@ not apply on this track.
   - blocking: every `remove_document` call was preceded by the user's
     confirmation naming that specific plan or `journey`.
   - blocking: the confirmation request for a covered `journey` named its covering `spec`, its `scenario`, and the recovery notice of the trigger.
-  - blocking: `remove_document` targeted only `plan` documents and `journey`
-    documents with a covering `spec` and a `scenario` that `implements` the `journey`.
+  - blocking: `remove_document` targeted only `plan` documents and covered `journey` documents.
   - blocking: the executing skill modified no code file.
   - advisory: the report names each removed plan and `journey`, the units written at
     `closeout.capture` or their absence, and any verified recovery commit.

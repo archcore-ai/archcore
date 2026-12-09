@@ -55,9 +55,7 @@ This gate is the reverse direction of the routing gate in
 
 A `prd` MAY add `## Out of Scope`, `## Dependencies`, and `## Clarifications`.
 
-A `prd` for a product-scale outcome, or under a named compliance obligation,
-MAY add three optional sections. They hold the content that the legacy types
-`mrd`, `brd`, `urd`, `brs`, and `strs` held:
+A `prd` MAY add three optional sections:
 
 - `## Stakeholders` — each stakeholder class, its need, and its influence on
   the outcome. Fill it only for a product-scale outcome.

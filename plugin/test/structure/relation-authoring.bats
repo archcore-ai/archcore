@@ -156,6 +156,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
   [[ "$actualize" == *'A relation candidate with the outcome `add` is an `add` line in the fix batch, whatever the verdict of its finding.'* ]] || { fail "an add candidate depends on a verdict"; return 1; }
   [[ "$actualize" == *'one line per `add`, and one confirmation for the list'* ]] || { fail "the batch form lists no add line"; return 1; }
   [[ "$actualize" == *'at least one finding is `spec-wrong` or `code-wrong`, or the fix batch holds a `cut`, `add`, or migration line (check 8); otherwise exit'* ]] || { fail "actualize.verdict exits before the add lines"; return 1; }
+  [[ "$actualize" == *'a `spec` without `surface` when the version gate in `skills/_shared/spec-contract.md` returns `yes`'* ]] || { fail "check 8 does not gate the surface migration line on the version gate"; return 1; }
   gate=$(sed -n '/^### gate: actualize.fix/,$p' "$PLUGIN_ROOT/skills/_shared/tracks/actualize.md" | tr '\n' ' ' | tr -s ' ')
   [[ "$gate" == *'no cut passed the cut test, no relation candidate became an `add` line'* ]] || { fail "actualize.fix skips the add lines"; return 1; }
   [[ "$gate" == *'Purpose: '*'cuts, `add` lines, hung-plan removals'*'- trigger: a `spec-wrong` finding, a cut, an `add` line, or a migration line awaits'*'`add` lines, and migration lines included, is one confirmation'*'adds relations via `add_relation`; it creates no document'*'added relations, declined lines'* ]] || { fail "actualize.fix does not name relations in each field"; return 1; }

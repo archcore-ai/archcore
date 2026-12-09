@@ -107,7 +107,7 @@ ROWS
   [[ "$c" == *'MUST NOT create an `idea` beside a `prd` in one invocation'* ]] || fail "no idea beside prd rule missing"
   [[ "$c" == *'It engages requirement documents only under a named compliance obligation.'* ]] || fail "security-without-compliance rule missing"
   [[ "$c" == *'the conductor MUST create an `adr` through the decision instrument'* ]] || fail "adr on named alternatives rule missing"
-  [[ "$c" == *'The result can be zero documents.'* ]] || fail "zero-document result missing"
+  [[ "$c" == *'WHEN no need passes, the conductor creates no document and reports one line.'* ]] || fail "zero-document result missing"
 }
 
 @test "unknown table maps the four kinds" {

@@ -52,8 +52,7 @@ Run after context resolution, before any question and any document creation:
    name the future reader task, the missing content kind, the owning type or
    existing owner, the evidence, and why no existing document holds it. A
    need without a named reader, consumer, or observable use in the request,
-   code, or graph fails the test. The result can be zero documents. Zero
-   documents is the default: WHEN no need passes, the conductor creates no
+   code, or graph fails the test. WHEN no need passes, the conductor creates no
    document and reports one line.
 5. Merge claims that share one owner and one verification.
 6. Map each passing need to an owner per the owner table, then to its
@@ -97,11 +96,8 @@ Selection rules:
 
 ## Balance table
 
-Every type the CLI accepts has one row. A generated type names the instrument
-that produces it, the trigger that engages it, the consumer that reads it, and
-the exit that ends it. A legacy type has no instrument; an explicit type request
-still creates it (`explicit-type-request-wins.adr`). `type-balance.bats` checks
-this table against `ValidTypes` in `@cli/templates/templates.go`.
+One row per CLI type. `type-balance.bats` checks this table against
+`ValidTypes` in `@cli/templates/templates.go`.
 
 | Type | Instrument | Trigger | Consumer | Exit |
 |---|---|---|---|---|

@@ -129,3 +129,12 @@ has_section() {
   grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills/review/SKILL.md" \
     || fail "review/SKILL.md grounding does not load the actor-subject compatibility file"
 }
+
+@test "plain review discharges only the covered journeys that no matched plan's scope holds" {
+  local review closeout discharge
+  review=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/review/SKILL.md" | tr -s ' ')
+  closeout='For each matched `plan`, run the closeout track'
+  discharge='Run `closeout.discharge`'
+  [[ "$review" == *"$closeout"*"$discharge"* ]] || fail "review runs the journey discharge before the per-plan closeout track"
+  [[ "$review" == *"$discharge"*"that no matched plan's scope holds"* ]] || fail "review discharge does not exclude journeys inside a matched plan's scope"
+}

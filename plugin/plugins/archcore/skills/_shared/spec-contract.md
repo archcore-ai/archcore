@@ -81,21 +81,18 @@ Rules for the composing skill:
 
 1. WHEN two values fit one subject, the skill MUST select the first value in the
    order `protocol` > `schema` > `interface` > `runtime` > `behavior`.
-2. WHEN two subjects need two values, the skill MUST compose two specs.
-3. WHEN the version gate below returns `yes`, the skill MUST pass the value as the
+2. WHEN the version gate below returns `yes`, the skill MUST pass the value as the
    `surface` parameter of `create_document`.
-4. WHEN the version gate returns `no` or `__NO_CLI__`, the skill MUST compose the
-   subsections of the value in `content` and MUST omit the `surface` parameter.
+3. WHEN the version gate returns `no` or `__NO_CLI__`, the skill MUST compose the
+   subsections of the value in `content`.
+4. WHEN the version gate returns `no` or `__NO_CLI__`, the skill MUST omit the
+   `surface` parameter.
 5. The skill MUST NOT add a `surface` key to an existing spec without the user's
    confirmation in the review migration batch.
 
-A spec without `surface` stays valid. The CLI checks it exactly as before.
-
 ### Version gate
 
-The floor is the first CLI release that ships the `surface` parameter. Surface
-floor: `0.16.0`. The release step sets this value; nothing else in the plugin
-repeats it.
+The floor is the first CLI release that ships the `surface` parameter.
 
 ```sh
 spec_surface_skill_dir="${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}"
@@ -242,11 +239,8 @@ body is and where its mass sits; it cannot say whether that mass is one contract
 
 ## Rationale
 
-One form with surface profiles — one type, six sections, and per-surface
-subsections inside Surface. A subject's surface decides what its contract must
-state: compatibility for an interface, evolution for a schema, modes and failure
-windows for a protocol. Pre-code requirement bundles stay in `prd`, and
-`spec` holds the durable behavior contract.
+Pre-code requirement bundles stay in `prd`, and `spec` holds the durable
+behavior contract.
 The notation is a deliberate hybrid: EARS clause templates force the trigger or
 state to be stated explicitly — exactly where LLM agents otherwise guess —
 while BCP 14 keywords add the MUST/SHOULD/MAY grading that plain-`shall` EARS
