@@ -26,8 +26,6 @@ const (
 	outlineHeadingRunes = 40
 )
 
-const moreGeneralCall = `list_documents(types=["rule","cpat"], status="accepted")`
-
 // searchFileContext serves search_documents for_path: the file-context result
 // the pre-edit hook renders, filtered by source, types, and status, then capped
 // (search-documents.spec §1.12).
@@ -122,7 +120,7 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 		omitted.MoreMatched = fmt.Sprintf("search_documents(path_ref=%q)", rel)
 	}
 	if omitted.General > 0 {
-		omitted.MoreGeneral = moreGeneralCall
+		omitted.MoreGeneral = advisory.MoreGeneralCall(general[shownGeneral:])
 	}
 	if omitted != (fileContextOmission{}) {
 		response.Omitted = &omitted

@@ -180,7 +180,7 @@ func ResolveFileContext(baseDir, filePath string) (FileContext, error) {
 				fc.General = append(fc.General, ContextRow{Doc: doc, Reason: reason, depth: depth})
 			} else if token, hits := firstMatchingToken(doc.Content, tokens); hits > 0 {
 				fc.Matched = append(fc.Matched, ContextRow{Doc: doc, Reason: ReasonDirectory, depth: len(token), hits: hits})
-			} else if isGeneralRule(baseDir, doc) {
+			} else if isGeneralDocument(baseDir, doc) {
 				fc.General = append(fc.General, ContextRow{Doc: doc, Reason: ReasonGeneral})
 			}
 		}
@@ -357,12 +357,13 @@ func countDirectoryMentions(content, dir string) int {
 	return n
 }
 
-// isGeneralRule reports whether doc is an accepted rule or cpat that names no
-// path of this project (pathless-rules-are-general.adr). A reference such as
-// `@testing-library/react` is a package, not a path here, so it does not scope
-// the rule.
-func isGeneralRule(baseDir string, doc docs.Document) bool {
-	if !isAcceptedRule(doc) {
+// isGeneralDocument reports whether doc is an accepted rule, cpat, or adr that
+// names no path of this project (pathless-rules-are-general.adr). The type
+// priority sorts a pathless adr after every rule and cpat, so the general-row
+// cap drops an adr before a rule. A reference such as `@testing-library/react`
+// is a package, not a path here, so it does not scope the document.
+func isGeneralDocument(baseDir string, doc docs.Document) bool {
+	if !isAcceptedRule(doc) && (doc.Status != templates.StatusAccepted || doc.Type != templates.TypeADR) {
 		return false
 	}
 	for _, ref := range docs.FilterBareMentions(docs.ExtractPathRefs(doc.Content)) {
@@ -492,9 +493,20 @@ func writeFileContext(fc FileContext, matched, general int) string {
 		writeContextRow(&b, row)
 	}
 	if rest := len(fc.General) - general; rest > 0 {
-		fmt.Fprintf(&b, "  … and %d more — list_documents(types=[\"rule\",\"cpat\"], status=\"accepted\")\n", rest)
+		fmt.Fprintf(&b, "  … and %d more — %s\n", rest, MoreGeneralCall(fc.General[general:]))
 	}
 	return b.String()
+}
+
+// MoreGeneralCall names the call that lists the general rows a cap left out;
+// it adds adr only when an omitted row is one.
+func MoreGeneralCall(omitted []ContextRow) string {
+	for _, row := range omitted {
+		if row.Doc.Type == templates.TypeADR {
+			return `list_documents(types=["rule","cpat","adr"], status="accepted")`
+		}
+	}
+	return `list_documents(types=["rule","cpat"], status="accepted")`
 }
 
 func writeContextRow(b *strings.Builder, row ContextRow) {

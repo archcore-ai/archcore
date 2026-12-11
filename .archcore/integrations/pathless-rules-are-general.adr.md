@@ -16,6 +16,8 @@ The pre-edit hint in @cli/internal/advisory/code_alignment.go matches a document
 
 Adopted the rule that an accepted `rule` or `cpat` whose body carries no code reference recognised by the `path_ref` matcher is general and enters every file-context result as a title row, under a row cap with the remainder stated, with no new frontmatter field (user choice, 2026-10-09).
 
+An accepted `adr` that names no code path is general too, and ranks after every general `rule` and `cpat`, so the row cap drops an `adr` before a rule (owner decision D4 of the v0.16.0 field audit). The case: no document names @cli/internal/docs/plan_progress.go, yet the pathless `proof-tracked-plans` decision governs it, and the pre-edit hint showed nothing for it. This part supersedes the restriction of general rows to `rule` and `cpat`.
+
 ## Alternatives Considered
 
 1. An `applies_to` frontmatter field with glob masks such as `**/*.test.*` — deferred because a rule reaches an edit only after someone tags it, and the CLI must first validate the field; it stays the refinement path for rules that apply to one kind of file.
@@ -32,6 +34,7 @@ Positive:
 Negative:
 
 - A general rule unrelated to the file still takes a row, for example `oauth-security.rule.md` beside `Button.tsx`.
+- A pathless `adr` unrelated to the file takes a general row whenever fewer than 10 rules and code patterns fill the cap.
 - [expected] A title row costs about 100 characters, so the cap on general rows has to hold inside the 2 048-rune hook budget beside the matched rows.
 - A rule that mentions one example path stops being general, even when its obligation covers every file.
 

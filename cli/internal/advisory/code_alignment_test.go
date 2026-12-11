@@ -52,7 +52,7 @@ func TestCodeAlignment_SilentCases(t *testing.T) {
 			name:     "source edit with no matching docs",
 			filePath: "src/api/handlers.go",
 			setup: func(t *testing.T, base string) {
-				writeAlignmentDoc(t, base, "knowledge/unrelated.adr.md", "Unrelated", "Nothing about that tree.")
+				writeAlignmentDoc(t, base, "knowledge/unrelated.spec.md", "Unrelated", "Nothing about that tree.")
 			},
 		},
 		{
@@ -393,7 +393,8 @@ func TestResolveFileContext_Ranking(t *testing.T) {
 }
 
 // TestResolveFileContext_GeneralRules pins pathless-rules-are-general.adr and
-// behavior 7: only an accepted rule or cpat naming no path of this project.
+// behavior 7: an accepted rule, cpat, or adr naming no path of this project,
+// every rule and cpat before the first adr.
 func TestResolveFileContext_GeneralRules(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
@@ -404,6 +405,8 @@ func TestResolveFileContext_GeneralRules(t *testing.T) {
 	writeAlignmentDoc(t, base, "naming.cpat.md", "Naming Change", "Handlers are named handle*.")
 	writeAlignmentDoc(t, base, "why.adr.md", "Decision", "No path here.")
 	writeStatusDoc(t, base, "draft.rule.md", "Draft Rule", "draft", "No path here.")
+	writeStatusDoc(t, base, "draft.adr.md", "Draft Decision", "draft", "No path here.")
+	writeAlignmentDoc(t, base, "scoped.adr.md", "Scoped Decision", "Only for lib/shared/ helpers.")
 
 	fc, err := ResolveFileContext(base, "src/api/h.go")
 	if err != nil {
@@ -413,7 +416,7 @@ func TestResolveFileContext_GeneralRules(t *testing.T) {
 	for _, row := range fc.General {
 		got = append(got, row.Doc.Path)
 	}
-	want := []string{".archcore/guard.rule.md", ".archcore/tests.rule.md", ".archcore/naming.cpat.md"}
+	want := []string{".archcore/guard.rule.md", ".archcore/tests.rule.md", ".archcore/naming.cpat.md", ".archcore/why.adr.md"}
 	if !slices.Equal(got, want) {
 		t.Errorf("general = %v, want %v", got, want)
 	}
@@ -761,5 +764,53 @@ func TestResolveFileContext_NarrowestScopeLeads(t *testing.T) {
 	want := []string{".archcore/b-narrow.rule.md", ".archcore/a-broad.rule.md", ".archcore/c-pathless.rule.md"}
 	if !slices.Equal(got, want) {
 		t.Errorf("rules part = %v, want %v", got, want)
+	}
+}
+
+// TestResolveFileContext_PathlessADRsAreSurfaced pins the D4 amendment of
+// pathless-rules-are-general.adr: an accepted adr that names no path reaches the
+// hook and for_path as a general row.
+func TestResolveFileContext_PathlessADRsAreSurfaced(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	writeAlignmentDoc(t, base, "proof.adr.md", "Proof-Tracked Plans", "A checked task carries its proof.")
+
+	got := CodeAlignment(base, "src/docs/plan_progress.go")
+
+	for _, want := range []string{"Rules that apply to this file:", "- adr: Proof-Tracked Plans [.archcore/proof.adr.md]"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q:\n%s", want, got)
+		}
+	}
+}
+
+// TestResolveFileContext_PathlessADRsDoNotDisplaceRules: with more general rows
+// than the cap, the cut drops every adr before any rule, and the remainder call
+// names adr so the agent can list what was cut.
+func TestResolveFileContext_PathlessADRsDoNotDisplaceRules(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	for i := range 3 {
+		writeAlignmentDoc(t, base, fmt.Sprintf("a-%d.adr.md", i), fmt.Sprintf("Decision %d", i), "No path here.")
+	}
+	for i := range MaxContextGeneral {
+		writeAlignmentDoc(t, base, fmt.Sprintf("z-%02d.rule.md", i), fmt.Sprintf("Rule %d", i), "Return early.")
+	}
+
+	fc, err := ResolveFileContext(base, "src/api/h.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range fc.General[:MaxContextGeneral] {
+		if row.Doc.Type != "rule" {
+			t.Errorf("general row %d is %s %s; every rule must rank before an adr", i, row.Doc.Type, row.Doc.Path)
+		}
+	}
+	got := CodeAlignment(base, "src/api/h.go")
+	if strings.Contains(got, "Decision 0") {
+		t.Errorf("an adr displaced a rule under the cap:\n%s", got)
+	}
+	if !strings.Contains(got, `… and 3 more — list_documents(types=["rule","cpat","adr"], status="accepted")`) {
+		t.Errorf("the remainder line does not name the cut adrs:\n%s", got)
 	}
 }
