@@ -203,3 +203,34 @@ func TestCheckOversize(t *testing.T) {
 		t.Errorf("oversize = %+v, want one on past-cap.spec.md with count 121 and cap 120", got)
 	}
 }
+
+// TestCheckJournal pins corpus-check.spec#36: a revision paragraph is one journal
+// finding with the hit count and the first hit; a fenced look-alike, a plan, and
+// a spec without surface are none.
+func TestCheckJournal(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	revision := "Revision 2026-12-01: the cap moved to 120.\n\nRevision 2026-12-05: the cap moved back.\n"
+	writeArchcoreDoc(t, base, "dated.rule.md", "---\ntitle: A\nstatus: accepted\n---\n\nThe author MUST cite.\n\n"+revision)
+	writeArchcoreDoc(t, base, "fenced.rule.md", "---\ntitle: B\nstatus: accepted\n---\n\nThe author MUST cite.\n\n```text\n"+revision+"```\n")
+	writeArchcoreDoc(t, base, "dated.plan.md", "---\ntitle: C\nstatus: draft\n---\n\n"+revision)
+	writeArchcoreDoc(t, base, "legacy.spec.md", "---\ntitle: D\nstatus: draft\n---\n\n"+revision)
+	writeArchcoreDoc(t, base, "surfaced.spec.md", "---\ntitle: E\nstatus: draft\nsurface: behavior\n---\n\n"+revision)
+	gitCommit(t, base, "seed")
+
+	got := map[string]CheckFinding{}
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckJournal {
+			got[f.Doc] = f
+		}
+	}
+	if len(got) != 2 {
+		t.Errorf("journal findings = %+v, want dated.rule.md and surfaced.spec.md only", got)
+	}
+	for _, doc := range []string{".archcore/dated.rule.md", ".archcore/surfaced.spec.md"} {
+		f := got[doc]
+		if f.Count != 2 || !strings.Contains(f.Line, "revision or dated decision") {
+			t.Errorf("%s: finding = %+v, want count 2 and the first hit in line", doc, f)
+		}
+	}
+}

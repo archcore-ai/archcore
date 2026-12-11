@@ -117,7 +117,7 @@ func (c *checkRun) markNew(before []CheckFinding) {
 		grown := false
 		//exhaustive:ignore
 		switch f.Kind {
-		case CheckLineAnchor, CheckDraftCitedByCode, CheckDanglingCodeCite:
+		case CheckLineAnchor, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckJournal:
 			grown = f.Count > count
 		}
 		if seen && !grown {

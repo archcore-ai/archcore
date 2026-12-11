@@ -196,6 +196,7 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	c.duplicates(live)
 	c.machinePaths(live)
 	c.oversize(live)
+	c.journals(live)
 	c.finishedPlans(live, all)
 	if trackedErr != nil {
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
@@ -449,6 +450,24 @@ func (c *checkRun) oversize(live []docs.Document) {
 		_, body, _ := templates.SplitDocument([]byte(c.raw[d.Path]))
 		if n := templates.BodyLines(body); n > limit {
 			c.add(CheckFinding{Kind: CheckOversize, Doc: d.Path, Count: n, Evidence: fmt.Sprintf("cap %d", limit)})
+		}
+	}
+}
+
+// journals reports a document whose body records history, by the write-time
+// journal predicate. A plan is a work order, and a spec without surface keeps
+// the findings of v0.15.13 — spec-surface-and-legacy-types.spec (corpus-check.spec#36).
+func (c *checkRun) journals(live []docs.Document) {
+	for _, d := range live {
+		if d.Type == templates.TypePlan {
+			continue
+		}
+		fm, body, _ := templates.SplitDocument([]byte(c.raw[d.Path]))
+		if d.Type == templates.TypeSpec && fm.Surface() == "" {
+			continue
+		}
+		if hits := journalHits(strings.Split(body, "\n")); len(hits) > 0 {
+			c.add(CheckFinding{Kind: CheckJournal, Doc: d.Path, Count: len(hits), Line: clip(hits[0])})
 		}
 	}
 }
