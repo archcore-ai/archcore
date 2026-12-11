@@ -27,73 +27,193 @@ Every change is additive: released plugins read `findings`, tool names, paramete
 
 ### Phase 1: Read cost and corpus-level findings
 
-1. [ ] T1 Report an oversize finding for a document past its type's write size cap
+1. [x] T1 Report an oversize finding for a document past its type's write size cap
 
    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md @.archcore/document-types/spec-surface-and-legacy-types.spec.md
    - covers: corpus-check#35
    - done when: `cd cli && go test ./internal/advisory -run TestCheckOversize -v` reports PASS
-   - proof: —
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckOversize -v` @ 700d4a1b
 
-2. [ ] T2 Report a journal finding from journalHits, skipping plans and specs without a surface
+2. [x] T2 Report a journal finding from journalHits, skipping plans
 
    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/precision.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
    - covers: corpus-check#36
    - done when: `cd cli && go test ./internal/advisory -run TestCheckJournal -v` reports PASS
-   - proof: —
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckJournal -v` @ 299a699c
 
-3. [ ] T3 Keep the exit code 0 when oversize and journal are the only new findings
+3. [x] T3 Keep the exit code 0 when oversize and journal are the only new findings
 
    - files: @cli/internal/advisory/corpus_delta_test.go @.archcore/integrations/corpus-check.spec.md
    - covers: corpus-check#37
    - done when: `cd cli && go test ./internal/advisory -run TestCheckNewAdvisoryKindsDoNotBlock -v` reports PASS
-   - proof: —
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckNewAdvisoryKindsDoNotBlock -v` @ d56df171
 
-4. [ ] T4 Return only the named H2 sections from get_document when sections is given
+4. [x] T4 Return only the named H2 sections from get_document when sections is given
 
    - files: @cli/internal/mcp/tools/get_document.go @cli/internal/mcp/tools/get_document_test.go @cli/internal/docs/sections.go @cli/internal/docs/sections_test.go @.archcore/mcp/get-document.spec.md
    - covers: get-document#1-4
    - done when: `cd cli && go test ./internal/mcp/tools -run 'TestGetDocumentSections|TestHandleGetDocument_NoSectionsIsByteIdentical' -v` reports PASS for both
-   - proof: —
+   - proof: `cd cli && go test ./internal/mcp/tools -run 'TestGetDocumentSections|TestHandleGetDocument_NoSectionsIsByteIdentical' -v` @ 36553e29
 
-5. [ ] T5 Add body size and the H2 outline to each for_path result row
+5. [x] T5 Add body size and the H2 outline to each for_path result row
 
    - files: @cli/internal/mcp/tools/search_file_context.go @cli/internal/mcp/tools/search_file_context_test.go @cli/internal/mcp/tools/search_envelope_spec_test.go @.archcore/integrations/file-context-resolution.spec.md @.archcore/mcp/search-documents.spec.md
    - covers: file-context-resolution#23
    - done when: `cd cli && go test ./internal/mcp/tools -run 'TestFileContextRowsCarrySizeAndOutline|TestSearchForPath_StaysInsideTheByteBudget' -v` reports PASS for both
-   - proof: —
+   - proof: `cd cli && go test ./internal/mcp/tools -run 'TestFileContextRowsCarrySizeAndOutline|TestSearchForPath_StaysInsideTheByteBudget' -v` @ a62231d9
 
-6. [ ] T6 Close out read-tool-cost: move its Waiting on bullets here, discharge it, accept its two ADRs
+6. [x] T6 Close out read-tool-cost: move its Waiting on bullets here and discharge it
 
-   - files: @.archcore/mcp/read-tool-cost.plan.md @.archcore/mcp/read-tools-load-upfront-in-claude-code.adr.md @.archcore/mcp/full-mode-names-the-next-ranked-rows.adr.md @.archcore/integrations/field-audit-quality-economy-performance.plan.md
+   - files: @.archcore/mcp/read-tool-cost.plan.md @.archcore/integrations/field-audit-quality-economy-performance.plan.md
    - covers: none
-   - done when: `test ! -e .archcore/mcp/read-tool-cost.plan.md && grep -l '^status: accepted' .archcore/mcp/read-tools-load-upfront-in-claude-code.adr.md .archcore/mcp/full-mode-names-the-next-ranked-rows.adr.md | wc -l` prints 2
-   - proof: —
+   - done when: `test ! -e .archcore/mcp/read-tool-cost.plan.md` exits 0
+   - proof: `test ! -e .archcore/mcp/read-tool-cost.plan.md` @ 85506579
 
 ### Phase 2: Review consumers, gate pins, and status output
 
-Covers: none; expand when Phase 1 is proven. Scope: the actualize verdict table, the three auditor kind lists, the `archcore check` help text and @cli/README.md name `oversize` and `journal`; a pin test that a proven phase followed by an unexpanded phase is not a `finished_plan`; one summary line for single-use tags in `archcore status`; review check 6 ranks a draft that code cites first in the promotion batch; review offers journal cleanup in one confirm batch behind `cli-gte`; closeout moves each open Waiting on bullet to a surviving document before discharge, in the same confirm batch.
+7. [x] T7 Name oversize and journal in the verdict table, auditor kind lists, check help, and README
+
+   - files: @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/plugins/archcore/agents/archcore-auditor.md @plugin/plugins/archcore/agents/archcore-auditor.toml @plugin/plugins/archcore/copilot-agents/archcore-auditor.agent.md @cli/cmd/check.go @cli/README.md @plugin/test/structure/agent-contracts.bats
+   - covers: none
+   - done when: `cd plugin && bats test/structure/agent-contracts.bats -f 'actualize and auditors name every check kind'` reports ok
+   - proof: `cd plugin && bats test/structure/agent-contracts.bats -f 'actualize and auditors name every check kind'` @ 6ed98e12
+
+8. [x] T8 Pin that a proven phase before an unexpanded phase is not a finished plan
+
+   - files: @cli/internal/advisory/corpus_delta_test.go
+   - covers: corpus-check#24
+   - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_UnexpandedPhaseIsNotFinished -v` reports PASS
+   - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_UnexpandedPhaseIsNotFinished -v` @ 8586dc15
+
+9. [x] T9 Summarize the single-use tags of archcore status in one sorted, capped line
+
+   - files: @cli/cmd/status.go @cli/cmd/status_test.go
+   - covers: none
+   - done when: `cd cli && go test ./cmd -run TestStatus_SingletonTagsSummarizeInOneLine -v` reports PASS
+   - proof: `cd cli && go test ./cmd -run TestStatus_SingletonTagsSummarizeInOneLine -v` @ c80049bc
+
+10. [x] T10 Rank a draft that code cites first in the review promotion batch
+
+    - files: @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/test/structure/loop-integrity.bats
+    - covers: none
+    - done when: `cd plugin && bats test/structure/loop-integrity.bats -f 'a draft that code cites ranks first'` reports ok
+    - proof: `cd plugin && bats test/structure/loop-integrity.bats -f 'a draft that code cites ranks first'` @ 6ed98e12
+
+11. [x] T11 Offer journal cleanup as one strikable line per finding behind cli-gte 0.16.1
+
+    - files: @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/test/structure/loop-integrity.bats
+    - covers: none
+    - done when: `cd plugin && bats test/structure/loop-integrity.bats -f 'journal cleanup is one strikable line'` reports ok
+    - proof: `cd plugin && bats test/structure/loop-integrity.bats -f 'journal cleanup is one strikable line'` @ 6ed98e12
+
+12. [x] T12 Move each open Waiting on bullet to a successor before closeout discharges a plan
+
+    - files: @plugin/plugins/archcore/skills/_shared/tracks/closeout.md @plugin/test/structure/plan-contract.bats
+    - covers: none
+    - done when: `cd plugin && bats test/structure/plan-contract.bats -f 'closeout moves open Waiting on bullets'` reports ok
+    - proof: `cd plugin && bats test/structure/plan-contract.bats -f 'closeout moves open Waiting on bullets'` @ 10762e73
 
 ### Phase 3: Tool-schema cost and for_path reach
 
-Covers: file-context-resolution#7; expand when Phase 2 is proven. Scope: cut `tools/list` to at most 24,000 bytes without a cut to the type catalog, a renamed parameter, or a changed `required` or enum, with the writer bench before and after; let accepted ADRs without a code reference into the general rows after every rule and cpat, in the hook and in `for_path`.
+13. [x] T13 Cut tools/list to at most 24,000 bytes and keep the type catalog and every parameter
+
+    - files: @cli/internal/mcp/integration/tool_meta_test.go @cli/internal/mcp/tools/add_relation.go @cli/internal/mcp/tools/common.go @cli/internal/mcp/tools/create_document.go @cli/internal/mcp/tools/get_document.go @cli/internal/mcp/tools/init_project.go @cli/internal/mcp/tools/install_host_config.go @cli/internal/mcp/tools/list_documents.go @cli/internal/mcp/tools/list_relations.go @cli/internal/mcp/tools/project.go @cli/internal/mcp/tools/remove_document.go @cli/internal/mcp/tools/remove_relation.go @cli/internal/mcp/tools/search_documents.go @cli/internal/mcp/tools/update_document.go
+    - covers: none
+    - done when: `cd cli && go test ./internal/mcp/integration -run TestToolsList_FitsTheSchemaBudget -v` reports PASS
+    - proof: `cd cli && go test ./internal/mcp/integration -run TestToolsList_FitsTheSchemaBudget -v` @ 3370d10f
+
+14. [x] T14 Surface accepted ADRs without a code reference as general rows after every rule
+
+    - files: @cli/internal/advisory/code_alignment.go @cli/internal/advisory/code_alignment_test.go @cli/internal/mcp/tools/search_file_context.go @.archcore/integrations/file-context-resolution.spec.md @.archcore/integrations/pathless-rules-are-general.adr.md
+    - covers: file-context-resolution#7
+    - done when: `cd cli && go test ./internal/advisory -run 'TestResolveFileContext_PathlessADRsAreSurfaced|TestResolveFileContext_PathlessADRsDoNotDisplaceRules' -v` reports PASS for both
+    - proof: `cd cli && go test ./internal/advisory -run 'TestResolveFileContext_PathlessADRsAreSurfaced|TestResolveFileContext_PathlessADRsDoNotDisplaceRules' -v` @ 39351f40
 
 ### Phase 4: Check runtime and dead paths
 
-Covers: corpus-check#2-4; expand when Phase 3 is proven. Scope: one `git log` pass builds the last-commit and rename maps for every unresolved path; an unresolved path under a moved directory names its target with the literal `moved to`; `scanCode` drops the per-file `os.Stat`; a bounded worker pool with a sorted merge only if corpus A still takes more than 3 s.
+15. [x] T15 Read the evidence of every unresolved path from one git log pass
+
+    - files: @cli/internal/git/git.go @cli/internal/git/git_test.go @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#2, corpus-check#38
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_RenameMapCallsGitOnce -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_RenameMapCallsGitOnce -v` @ 0472d45a
+
+16. [x] T16 Name the target of a cited directory that moved as a whole with moved to
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#3-4
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MovedDirectoryNamesItsTarget -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_MovedDirectoryNamesItsTarget -v` @ 0472d45a
+
+17. [x] T17 Size each scanned file on its open descriptor instead of a stat by path
+
+    - files: @cli/internal/advisory/code_scan.go @cli/internal/advisory/bench_test.go @cli/internal/advisory/corpus_check_test.go
+    - covers: none
+    - done when: `cd cli && go test ./internal/advisory -run TestReadScanned_SkipsFilesPastTheCap -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestReadScanned_SkipsFilesPastTheCap -v` @ 37413b9c
+
+18. [x] T18 Scan code files on a bounded worker pool with a schedule-independent merge
+
+    - files: @cli/internal/advisory/code_scan.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: none
+    - done when: `cd cli && go test ./internal/advisory -run TestScanCode_OrderIsDeterministic -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestScanCode_OrderIsDeterministic -v` @ 3ec9286f
 
 ### Phase 5: Finding precision
 
-Covers: corpus-check#7-12, corpus-check#19-20; expand when Phase 4 is proven. Scope: identifiers and strings inside fenced code are not claims; a prohibition line suppresses `missing_string` as it does `missing_identifier`; `duplicate_text` ignores fenced text, counts distinct shared runs, and names the document that keeps the text.
+19. [x] T19 Stop taking identifiers and quoted strings inside code blocks as claims
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#7, corpus-check#9-12, corpus-check#39
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_IdentifierInFenceIsNotACitation -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_IdentifierInFenceIsNotACitation -v` @ 9ea54c07
+
+20. [x] T20 Stop reporting a quoted string that a prohibition line forbids as missing
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#8, corpus-check#40
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_ProhibitedStringIsNotMissing -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_ProhibitedStringIsNotMissing -v` @ 42a435ef
+
+21. [x] T21 Ignore code blocks in duplicate_text and count distinct shared passages
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#19-20, corpus-check#41-42
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_DuplicateInFenceIsIgnored -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_DuplicateInFenceIsIgnored -v` @ 80cd8391
+
+22. [x] T22 Name the document that keeps a duplicated passage by type in an owner field
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#43
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_DuplicateTextSuggestsOwner -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_DuplicateTextSuggestsOwner -v` @ 19114756
+
+23. [x] T24 Report two or more dated entries as a journal, specs without a surface included
+
+    - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - covers: corpus-check#36, corpus-check#44
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckJournal_DatedEntries -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckJournal_DatedEntries -v` @ 2cba01bf
 
 ### Phase 6: Instruction-file drift
 
-Covers: none; expand when Phase 5 is proven. Scope: review actualize reports an agent instruction file line that restates or contradicts an accepted document, report-only, outside the managed block, within the Deep checks budget.
+24. [x] T23 Report an instruction-file line that restates or contradicts an accepted document, report-only
+
+    - files: @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/test/structure/loop-integrity.bats
+    - covers: none
+    - done when: `cd plugin && bats test/structure/loop-integrity.bats -f 'instruction-file drift is a report-only'` reports ok
+    - proof: `cd plugin && bats test/structure/loop-integrity.bats -f 'instruction-file drift is a report-only'` @ 6ed98e12
 
 ## Waiting on
 
 - Fresh blind labelling of 40–50 specs not used before, two raters, κ ≥ 0.8 on `surface` (owner: repository owner).
 - Cleanup of the field corpora — hung plans, drafts already implemented, specs without `surface` — through the review batch in each corpus; out of scope for this plan (owner: repository owner).
 - Acceptance of the amended constraint in `spec-surface-and-legacy-types.spec`: no blocking `archcore check` kind is added; the spec keeps its status until then (owner: repository owner).
+- A bench run of sessions that never call archcore, to price the always-loaded schemas of about 6.1 KB (owner: bench maintainer).
+- Human review of the paraphrased task set that carries the candidates evidence (owner: user).
+- Acceptance of the two draft ADRs `read-tools-load-upfront-in-claude-code.adr` and `full-mode-names-the-next-ranked-rows.adr` (owner: repository owner).
+- Confirmation that release 0.16.1 ships the `journal` kind; the review journal cleanup is gated on `cli-gte 0.16.1` (owner: repository owner).
 
 ## Acceptance Criteria
 
@@ -117,7 +237,7 @@ Covers: none; expand when Phase 5 is proven. Scope: review actualize reports an 
 
 ## Declared Delta
 
-- amend spec corpus-check — Normative Behavior: the `oversize` and `journal` kinds, `journal` skips plans and specs without `surface`; neither kind joins the blocking set; rename map and directory moves for `unresolved_path`; fenced text is not a claim; `duplicate_text` counting and the owner suggestion.
+- amend spec corpus-check — Normative Behavior: the `oversize` and `journal` kinds, `journal` skips plans, and a spec without `surface` reports dated entries only (T24 reverses the earlier exemption of such specs); neither kind joins the blocking set; rename map and directory moves for `unresolved_path`; fenced text is not a claim; `duplicate_text` counting and the owner suggestion.
 - amend spec spec-surface-and-legacy-types — Constraints: "No `archcore check` kind is added" becomes "No blocking `archcore check` kind is added".
 - amend spec search-documents — the file-context row carries the body size and the H2 outline.
 - amend spec file-context-resolution — Surface row fields; behavior 7 admits accepted ADRs without a code reference after every rule and cpat.
