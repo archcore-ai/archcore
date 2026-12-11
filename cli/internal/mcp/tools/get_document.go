@@ -8,6 +8,7 @@ import (
 	"io/fs"
 
 	"archcore-cli/internal/config"
+	"archcore-cli/internal/docs"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
@@ -21,6 +22,8 @@ Pass a path an Archcore tool or hook returned — list_documents, search_documen
 
 Returns: the document's YAML frontmatter (title, type, status), its full Markdown body, and any outgoing_relations and incoming_relations from the knowledge graph.
 
+To read part of a long document, pass sections with H2 heading names, such as a for_path row's outline lists: content keeps the frontmatter and only those sections, and sections_missing names each heading not found.
+
 Use this tool when you need to:
 - Read the reasoning or content of a specific document
 - Verify what a document says before creating a related one
@@ -29,10 +32,21 @@ Use this tool when you need to:
 			mcp.Description(`Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: ".archcore/knowledge/use-postgres.adr.md"`),
 			mcp.Required(),
 		),
+		mcp.WithArray("sections",
+			mcp.Description(`Optional. H2 heading names to return, without "## ", matched case-insensitively. Omit to read the whole document.`),
+			mcp.WithStringItems(),
+		),
 		mcp.WithTitleAnnotation("Get Document"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		alwaysLoad(),
 	)
+}
+
+// sectionedDocument is the get_document reply when sections is given; without
+// sections the reply stays the plain EnrichedDocument (get-document.spec).
+type sectionedDocument struct {
+	EnrichedDocument
+	SectionsMissing []string `json:"sections_missing,omitempty"`
 }
 
 // HandleGetDocument handles the get_document tool call.
@@ -91,7 +105,14 @@ func HandleGetDocument(root RootProvider) func(ctx context.Context, request mcp.
 			})
 		}
 
-		data, err := json.Marshal(enriched)
+		var payload any = enriched
+		if names := request.GetStringSlice("sections", nil); len(names) > 0 {
+			sectioned := sectionedDocument{EnrichedDocument: enriched}
+			sectioned.Content, sectioned.SectionsMissing = docs.SelectSections(doc.Content, names)
+			payload = sectioned
+		}
+
+		data, err := json.Marshal(payload)
 		if err != nil {
 			return nil, fmt.Errorf("marshaling result: %w", err)
 		}
