@@ -503,7 +503,9 @@ func TestScanCode_OrderIsDeterministic(t *testing.T) {
 func TestCheckJournal_DatedEntries(t *testing.T) {
 	t.Parallel()
 	base := stalenessRepo(t)
-	head := func(extra string) string { return "---\ntitle: T\nstatus: accepted\n" + extra + "---\n\nThe service MUST retry.\n\n" }
+	head := func(extra string) string {
+		return "---\ntitle: T\nstatus: accepted\n" + extra + "---\n\nThe service MUST retry.\n\n"
+	}
 	writeArchcoreDoc(t, base, "log.spec.md", head("")+
 		"Updated on 2026-11-02 to add the retry cap.\n\n## Changed 2026-11-19: the cap moved\n\nSession of 2026-12-01, the owner asked for jitter.\n")
 	writeArchcoreDoc(t, base, "labels.adr.md", head("")+
