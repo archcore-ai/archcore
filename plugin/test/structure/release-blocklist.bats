@@ -123,3 +123,29 @@ setup() {
   done
   [ ! -e "$OUTPUT" ]
 }
+
+# Under a root plugin.json, Copilot CLI ignores .plugin/plugin.json and reads
+# hooks, agents and commands only from com.github.copilot/ (measured on Copilot
+# CLI 1.0.94). awesome-copilot rejects any other top-level manifest field.
+@test "export builds the Agent Plugins v1.0.0 package for the Copilot marketplace" {
+  run "$EXPORT" "$OUTPUT" 1.2.3
+  assert_success
+  local pkg="$OUTPUT/plugins/archcore-copilot"
+  [ "$(jq -r '."$schema"' "$pkg/plugin.json")" = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json' ] \
+    || fail "plugin.json lacks the Agent Plugins 1.0.0 \$schema"
+  [ "$(jq -r .version "$pkg/plugin.json")" = '1.2.3' ] || fail "plugin.json was not stamped"
+  [ "$(jq -r .name "$pkg/plugin.json")" = 'archcore' ] || fail "plugin name changed"
+  local extra
+  extra=$(jq -r 'keys[] | select(IN("$schema","name","version","description","author","homepage","repository","license","keywords","extensions") | not)' "$pkg/plugin.json")
+  [ -z "$extra" ] || fail "fields outside Agent Plugins 1.0.0: $extra"
+  cmp -s "$pkg/com.github.copilot/hooks/hooks.json" "$OUTPUT/plugins/archcore/hooks/copilot.hooks.json" \
+    || fail "the Copilot hooks file differs from hooks/copilot.hooks.json"
+  [ -n "$(find "$pkg/com.github.copilot/agents" -name '*.agent.md')" ] || fail "no Copilot agents"
+  [ -f "$pkg/com.github.copilot/commands/init.md" ] || fail "no command wrappers"
+  [ -f "$pkg/skills/init/SKILL.md" ] && [ -f "$pkg/skills/_shared/relation-authoring.md" ] || fail "skills incomplete"
+  [ -x "$pkg/bin/session-start" ] || fail "hook scripts lost their executable bit"
+  # No MCP for Copilot from the plugin (copilot-mcp-architecture.adr), and no
+  # other host's manifest that Copilot could fall back to.
+  [ ! -e "$pkg/mcp.json" ] && [ ! -e "$pkg/.mcp.json" ] || fail "the Copilot package ships an MCP config"
+  [ -z "$(find "$pkg" -name 'plugin.json' -path '*/.*/*')" ] || fail "a host manifest directory leaked into the package"
+}

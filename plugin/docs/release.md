@@ -27,7 +27,11 @@ lives under `cli/`.
    `go test ./...`, the inertness self-test, and the examples fixture check.
 4. `publish-plugin` exports the public tree with `scripts/export-plugin.sh`,
    writes the tag's version into the four manifests, commits the tree as an
-   orphan, and force-pushes `main`.
+   orphan, and force-pushes `main`. It then tags that exported commit
+   `plugin-vX.Y.Z`. The `vX.Y.Z` tag stays on the `dev` source, whose manifests
+   carry `0.0.0`; awesome-copilot pins a ref and checks the manifest version at
+   it, so it uses `plugin-vX.Y.Z`. The name does not match the `v*` trigger, so
+   it starts no release.
 5. `publish-opencode` runs after `publish-plugin`, so the lineage check gates
    the npm package too. It writes the tag's version into
    `plugin/plugins/opencode/package.json` and runs `npm publish` with the
@@ -50,6 +54,7 @@ that `archcore update` and both installers consume.
 | Source on dev | Path on main |
 | --- | --- |
 | `plugin/plugins/archcore/` | `plugins/archcore/` |
+| built from `plugins/archcore/` by the exporter | `plugins/archcore-copilot/` |
 | `plugin/.agents/plugins/marketplace.json` | `.agents/plugins/marketplace.json` |
 | `plugin/.claude-plugin/marketplace.json` | `.claude-plugin/marketplace.json` |
 | `plugin/.cursor-plugin/marketplace.json` | `.cursor-plugin/marketplace.json` |
@@ -63,6 +68,15 @@ its four host manifests, MCP configs, skills, agents, copilot-agents, commands,
 rules, hooks, bin scripts, and assets/. Codex composerIcon and logo paths still
 resolve from the plugin root. Copilot still installs the published
 `archcore-ai/archcore:plugins/archcore` subdirectory.
+
+`plugins/archcore-copilot/` is the Agent Plugins v1.0.0 package for the GitHub
+Copilot marketplace (github/awesome-copilot). Under a root `plugin.json`,
+Copilot CLI ignores `.plugin/plugin.json` and reads hooks, agents and commands
+only from `com.github.copilot/`. The exporter therefore copies `skills/` and
+`bin/` to the package root, `copilot-agents/` to `com.github.copilot/agents/`,
+`commands/` to `com.github.copilot/commands/`, and `hooks/copilot.hooks.json` to
+`com.github.copilot/hooks/hooks.json`. It writes a root `plugin.json` with only
+the v1.0.0 fields and the stamped version, and no MCP config.
 
 ## Excluded files
 

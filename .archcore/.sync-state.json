@@ -2677,6 +2677,16 @@
       "source": "plugin/move-open-waiting-items-before-plan-discharge.adr.md",
       "target": "plugin/plan-discharge-by-deletion.adr.md",
       "type": "extends"
+    },
+    {
+      "source": "plugin/copilot-marketplace-v1-package.adr.md",
+      "target": "plugin/copilot-adapter-design.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "plugin/copilot-marketplace-v1-package.adr.md",
+      "target": "plugin/copilot-mcp-architecture.adr.md",
+      "type": "depends_on"
     }
   ]
 }

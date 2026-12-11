@@ -35,6 +35,19 @@ setup() {
   [ -z "$missing" ] || fail "Skills missing description: $missing"
 }
 
+# The Agent Skills spec caps description at 1024 characters. Copilot CLI refuses
+# to load a longer skill, and awesome-copilot's lint gate rejects the plugin.
+@test "every skill description fits the Agent Skills 1024-character limit" {
+  local long="" skill len
+  for skill in "$PLUGIN_ROOT"/skills/*/SKILL.md; do
+    len=$(awk '/^---$/{n++; next} n==1' "$skill" \
+      | awk '/^description:/{d=1; sub(/^description:[ ]*/, ""); print; next} d && /^[a-zA-Z_-]+:/{d=0} d' \
+      | tr -d '\n' | sed -e 's/^"//' -e 's/"$//' | LC_ALL=C.UTF-8 wc -m | tr -d ' ')
+    [ "$len" -le 1024 ] || long="$long $(basename "$(dirname "$skill")")=$len"
+  done
+  [ -z "$long" ] || fail "skill descriptions over 1024 characters:$long"
+}
+
 @test "skill name matches directory name" {
   local mismatches=""
   for skill in "$PLUGIN_ROOT"/skills/*/SKILL.md; do

@@ -53,6 +53,26 @@ for host in .claude-plugin .cursor-plugin .codex-plugin .plugin; do
   fi
 done
 
+# Agent Plugins v1.0.0 package for the GitHub Copilot marketplace (awesome-copilot).
+# Under a root plugin.json, Copilot CLI ignores .plugin/plugin.json and reads its
+# hooks, agents and commands only from the com.github.copilot/ namespace
+# directory (measured on Copilot CLI 1.0.94), so this is a separate folder built
+# from the stamped runtime above. It ships no mcp.json: Copilot gets MCP from
+# project wiring (copilot-mcp-architecture.adr).
+copilot="$output/plugins/archcore-copilot"
+mkdir -p "$copilot/com.github.copilot/hooks"
+cp -R "$output/plugins/archcore/skills" "$output/plugins/archcore/bin" "$copilot/"
+cp -R "$output/plugins/archcore/copilot-agents" "$copilot/com.github.copilot/agents"
+cp -R "$output/plugins/archcore/commands" "$copilot/com.github.copilot/commands"
+cp "$output/plugins/archcore/hooks/copilot.hooks.json" "$copilot/com.github.copilot/hooks/hooks.json"
+jq '{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+     name, version, description, author, repository, license}' \
+  "$output/plugins/archcore/.plugin/plugin.json" > "$copilot/plugin.json"
+if [ "$(jq -r .version "$copilot/plugin.json")" != "$version" ]; then
+  echo "Version was not written to $copilot/plugin.json" >&2
+  exit 1
+fi
+
 forbidden=$(find "$output" \( -type l -o -name .archcore -o -name AGENTS.md -o -name CLAUDE.md \
   -o -name .mcp.json -o -name .git -o -name .gitmodules -o -name .github \
   -o -name .claude -o -name .codex -o -name reference-materials -o -name test \) -print)

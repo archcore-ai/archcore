@@ -116,6 +116,15 @@ jobs:
       - name: Force-push to main
         run: git push --force origin HEAD:main
 
+      # The vX.Y.Z tag stays on the dev source, whose manifests carry 0.0.0.
+      # Marketplaces that pin a ref and check the manifest version against it
+      # (awesome-copilot) need a tag on the exported commit. The name does not
+      # match the v* trigger or check-release-tag.sh, so it starts no release.
+      - name: Tag the exported tree
+        run: |
+          git tag "plugin-${GITHUB_REF_NAME}" HEAD
+          git push origin "refs/tags/plugin-${GITHUB_REF_NAME}"
+
   # @archcore/opencode-plugin (opencode-adapter.spec). npm publish runs the
   # package's prepack script, which bundles dist/ with Bun and copies bin/,
   # skills/, and agents/ from plugins/archcore/ at this tag.
