@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"archcore-cli/internal/docs"
@@ -486,22 +487,73 @@ func (c *checkRun) oversize(live []docs.Document) {
 	}
 }
 
-// journals reports a document whose body records history, by the write-time
-// journal predicate. A plan is a work order, and a spec without surface keeps
-// the findings of v0.15.13 — spec-surface-and-legacy-types.spec (corpus-check.spec#36).
+// journals reports a document whose body records history: the write-time
+// journal patterns, or two or more dated entries. A plan is a work order and is
+// skipped. A spec without surface keeps the write-time findings of v0.15.13 —
+// spec-surface-and-legacy-types.spec — so only its dated entries count
+// (corpus-check.spec#36, #44).
 func (c *checkRun) journals(live []docs.Document) {
 	for _, d := range live {
 		if d.Type == templates.TypePlan {
 			continue
 		}
 		fm, body, _ := templates.SplitDocument([]byte(c.raw[d.Path]))
-		if d.Type == templates.TypeSpec && fm.Surface() == "" {
-			continue
+		lines := strings.Split(body, "\n")
+		var hits []string
+		if d.Type != templates.TypeSpec || fm.Surface() != "" {
+			hits = journalHits(lines)
 		}
-		if hits := journalHits(strings.Split(body, "\n")); len(hits) > 0 {
+		// One dated line is a record of when a decision was taken; a run of
+		// them is a log that grows with every session.
+		if entries := datedEntries(lines); len(entries) >= minDatedEntries {
+			hits = append(hits, entries...)
+		}
+		if len(hits) > 0 {
+			slices.SortStableFunc(hits, func(a, b string) int { return cmp.Compare(hitLine(a), hitLine(b)) })
 			c.add(CheckFinding{Kind: CheckJournal, Doc: d.Path, Count: len(hits), Line: clip(hits[0])})
 		}
 	}
+}
+
+// minDatedEntries is the number of dated entries that makes a journal.
+const minDatedEntries = 2
+
+var (
+	// datedOpenerRe matches a paragraph, heading, or list item that opens with
+	// an event word and a date: "Updated on 2026-12-01", "## Changed 2026-12-01",
+	// "Session of 2026-12-01". A bare "On <date>" opens a measurement as often as
+	// a log entry and is not matched.
+	datedOpenerRe = regexp.MustCompile(`(?i)^(?:#{1,6}\s+|[-*+]\s+|[0-9]+\.\s+)?[*_]*(?:session of|(?:amended|updated|changed|reopened|revised|reviewed|settled|added)(?: on)?|сессия от|(?:обновлено|изменено|дополнено|пересмотрено)(?: от)?)\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b`)
+	// datedLabelRe matches a list item whose label carries a date in
+	// parentheses before a colon: "- Rule 5 (owner, 2026-11-05): ...".
+	datedLabelRe = regexp.MustCompile(`^\s*[-*+]\s+[^()\n]{1,60}\((?:[^()\n]{1,40},\s*)?[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\):|:)`)
+)
+
+// datedEntries returns the body lines, numbered from 1, that open a dated
+// entry, outside code blocks.
+func datedEntries(lines []string) []string {
+	var hits []string
+	fenced := fenceMask(lines)
+	for i, line := range lines {
+		if fenced[i] {
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		opens := i == 0 || strings.TrimSpace(lines[i-1]) == "" || journalHeadingMarks.MatchString(lines[i-1]) ||
+			journalHeadingMarks.MatchString(line) || listItemRe.MatchString(line)
+		if opens && datedOpenerRe.MatchString(trimmed) || datedLabelRe.MatchString(line) {
+			hits = append(hits, fmt.Sprintf("line %d: dated entry", i+1))
+		}
+	}
+	return hits
+}
+
+var listItemRe = regexp.MustCompile(`^\s*(?:[-*+]|[0-9]+\.)\s`)
+
+// hitLine reads the line number of a "line N: ..." hit.
+func hitLine(hit string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(strings.SplitN(hit, ":", 2)[0], "line "))
+	return n
 }
 
 // finishedPlans reports a draft plan that is finished. A proof-tracked plan is

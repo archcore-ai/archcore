@@ -495,3 +495,37 @@ func TestScanCode_OrderIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckJournal_DatedEntries pins corpus-check.spec#44: two or more dated
+// entries make a journal in any type but a plan, a spec without surface
+// included; one dated line, a bare "On <date>", a status line, and a fenced
+// look-alike do not.
+func TestCheckJournal_DatedEntries(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	head := func(extra string) string { return "---\ntitle: T\nstatus: accepted\n" + extra + "---\n\nThe service MUST retry.\n\n" }
+	writeArchcoreDoc(t, base, "log.spec.md", head("")+
+		"Updated on 2026-11-02 to add the retry cap.\n\n## Changed 2026-11-19: the cap moved\n\nSession of 2026-12-01, the owner asked for jitter.\n")
+	writeArchcoreDoc(t, base, "labels.adr.md", head("")+
+		"## Decision\n\n- Rule 1 (owner, 2026-11-05): retry twice.\n- Rule 2 (owner, 2026-11-08: \"no jitter\"): fixed delay.\n")
+	writeArchcoreDoc(t, base, "ru.rule.md", head("")+"Обновлено 2026-11-02: лимит.\n\nИзменено от 2026-11-09: снова.\n")
+	writeArchcoreDoc(t, base, "once.adr.md", head("")+"Updated on 2026-11-02 after the review.\n\nAccepted by the owner, 2026-11-03.\n")
+	writeArchcoreDoc(t, base, "status.adr.md", head("")+"## Status update\n\nThe status was updated on 2026-11-02.\n\nOn 2026-11-04 the run took 9 s.\n\nOn 2026-11-05 the run took 8 s.\n")
+	writeArchcoreDoc(t, base, "fenced.doc.md", head("")+"```text\nUpdated on 2026-11-02.\n\nUpdated on 2026-11-03.\n```\n")
+	writeArchcoreDoc(t, base, "log.plan.md", "---\ntitle: P\nstatus: draft\n---\n\nUpdated on 2026-11-02.\n\nUpdated on 2026-11-03.\n")
+	gitCommit(t, base, "seed")
+
+	got := map[string]int{}
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckJournal {
+			got[f.Doc] = f.Count
+			if !strings.HasPrefix(f.Line, "line ") {
+				t.Errorf("%s: line = %q, want the first hit", f.Doc, f.Line)
+			}
+		}
+	}
+	want := map[string]int{".archcore/log.spec.md": 3, ".archcore/labels.adr.md": 2, ".archcore/ru.rule.md": 2}
+	if !maps.Equal(got, want) {
+		t.Errorf("journals = %v, want %v", got, want)
+	}
+}
