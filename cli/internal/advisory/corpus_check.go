@@ -195,8 +195,12 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	slices.SortFunc(live, func(a, b docs.Document) int { return cmp.Compare(a.Path, b.Path) })
 	c.out = CorpusCheck{Documents: len(live), Totals: map[CheckKind]int{}}
 
+	prose := make(map[string][]string, len(live))
+	for _, d := range live {
+		prose[d.Path] = proseLines(d.Content)
+	}
 	c.references(live, tracked)
-	c.duplicates(live)
+	c.duplicates(live, prose)
 	c.machinePaths(live)
 	c.oversize(live)
 	c.journals(live)
@@ -207,7 +211,7 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 		}
 		return nil
 	}
-	ids, texts, blocks := collectIdentifiers(live), collectStrings(live), collectBlocks(live)
+	ids, texts, blocks := collectIdentifiers(live, prose), collectStrings(live, prose), collectBlocks(live)
 	var substrings []string
 	for t := range texts {
 		substrings = append(substrings, t)
@@ -721,13 +725,13 @@ type citedToken struct {
 func (t citedToken) normative() bool { return normativeRe.MatchString(t.line) }
 
 // collectIdentifiers returns the code identifiers that claim-type documents cite.
-func collectIdentifiers(live []docs.Document) map[string][]citedToken {
+func collectIdentifiers(live []docs.Document, prose map[string][]string) map[string][]citedToken {
 	cites := map[string][]citedToken{}
 	for _, d := range live {
 		if !claimTypes[d.Type] {
 			continue
 		}
-		for _, line := range proseLines(d.Content) {
+		for _, line := range prose[d.Path] {
 			for _, m := range backtickRe.FindAllStringSubmatch(line, -1) {
 				if codeLike(m[1]) && !placeholderRe.MatchString(m[1]) {
 					id := strings.TrimSuffix(m[1], "()")
@@ -755,7 +759,7 @@ func proseLines(content string) []string {
 
 // collectStrings returns the «quoted» interface text that specs, scenarios, and
 // rules state.
-func collectStrings(live []docs.Document) map[string][]citedToken {
+func collectStrings(live []docs.Document, prose map[string][]string) map[string][]citedToken {
 	cites := map[string][]citedToken{}
 	for _, d := range live {
 		// A rule quotes phrasing as often as interface text; a spec or a scenario
@@ -763,7 +767,7 @@ func collectStrings(live []docs.Document) map[string][]citedToken {
 		if d.Type != templates.TypeSpec && d.Type != templates.TypeScenario {
 			continue
 		}
-		for _, line := range proseLines(d.Content) {
+		for _, line := range prose[d.Path] {
 			for _, m := range guillemetRe.FindAllStringSubmatch(line, -1) {
 				cites[m[1]] = append(cites[m[1]], citedToken{doc: d.Path, line: line})
 			}
@@ -853,31 +857,54 @@ func (c *checkRun) codeCitations(all map[string]docs.Document, scope []string, c
 // code blocks. A run that four or more documents share is template boilerplate
 // and does not count. Count is the number of distinct shared passages: one
 // copied paragraph of twenty words is one passage, not thirteen overlapping runs.
-func (c *checkRun) duplicates(live []docs.Document) {
-	owners := map[string][]int{}
-	shingles := make([][]string, len(live))
+//
+// A run is keyed by a 64-bit hash of its words, not by its text: the text of
+// every run of every document was the peak of the check's memory. A hash
+// collision merges two runs; at 2^64 it is not expected on any corpus.
+func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
+	ids := map[uint64]int32{}
+	// first is the document and position a run first appears at; more lists
+	// the other documents, up to boilerplateShingleDocs in total.
+	var first [][2]int32
+	more := map[int32][]int32{}
+	words := make([][]string, len(live))
+	positions := make([][]int32, len(live))
 	for i, d := range live {
-		words := wordRe.FindAllString(strings.ToLower(strings.Join(proseLines(d.Content), "\n")), -1)
-		seen := map[string]bool{}
-		for j := 0; j+shingleWords <= len(words); j++ {
-			s := strings.Join(words[j:j+shingleWords], " ")
-			shingles[i] = append(shingles[i], s)
-			if !seen[s] {
-				seen[s] = true
-				owners[s] = append(owners[s], i)
+		words[i] = wordRe.FindAllString(strings.ToLower(strings.Join(prose[d.Path], "\n")), -1)
+		for j := 0; j+shingleWords <= len(words[i]); j++ {
+			key := hashRun(words[i][j : j+shingleWords])
+			id, ok := ids[key]
+			if !ok {
+				id = int32(len(first))
+				ids[key] = id
+				first = append(first, [2]int32{int32(i), int32(j)})
+			}
+			positions[i] = append(positions[i], id)
+			o := more[id]
+			if ok && int(first[id][0]) != i && (len(o) == 0 || int(o[len(o)-1]) != i) && len(o) < boilerplateShingleDocs-1 {
+				more[id] = append(o, int32(i))
 			}
 		}
+	}
+	clear(ids)
+	owners := func(id int32) []int32 { return append([]int32{first[id][0]}, more[id]...) }
+	text := func(id int32) string {
+		at := first[id]
+		return strings.Join(words[at[0]][at[1]:at[1]+shingleWords], " ")
 	}
 	type pair struct{ a, b int }
 	shared := map[pair]int{}
 	sample := map[pair]string{}
-	for s, docsWith := range owners {
-		if len(docsWith) < 2 || len(docsWith) >= boilerplateShingleDocs {
+	for id, docsWith := range more {
+		// more holds the documents after the first, so one entry is two documents.
+		if len(docsWith)+1 >= boilerplateShingleDocs {
 			continue
 		}
-		for x := 0; x < len(docsWith); x++ {
-			for y := x + 1; y < len(docsWith); y++ {
-				p := pair{docsWith[x], docsWith[y]}
+		all := owners(id)
+		s := text(id)
+		for x := 0; x < len(all); x++ {
+			for y := x + 1; y < len(all); y++ {
+				p := pair{int(all[x]), int(all[y])}
 				shared[p]++
 				if sample[p] == "" || s < sample[p] {
 					sample[p] = s
@@ -889,14 +916,15 @@ func (c *checkRun) duplicates(live []docs.Document) {
 	// continue the run before it.
 	passages := map[pair]int{}
 	last := map[pair]int{}
-	for i, runs := range shingles {
-		for j, s := range runs {
-			if len(owners[s]) >= boilerplateShingleDocs {
+	for i, runs := range positions {
+		for j, id := range runs {
+			docsWith := more[id]
+			if len(docsWith) == 0 || len(docsWith)+1 >= boilerplateShingleDocs {
 				continue
 			}
-			for _, other := range owners[s] {
-				p := pair{i, other}
-				if other <= i || shared[p] < minDuplicateShingles {
+			for _, other := range owners(id) {
+				p := pair{i, int(other)}
+				if int(other) <= i || shared[p] < minDuplicateShingles {
 					continue
 				}
 				if at, ok := last[p]; !ok || at != j-1 {
@@ -913,6 +941,19 @@ func (c *checkRun) duplicates(live []docs.Document) {
 	for _, p := range pairs {
 		c.add(CheckFinding{Kind: CheckDuplicateText, Doc: live[p.a].Path, Other: live[p.b].Path, Count: passages[p], Evidence: sample[p], Owner: owner(live[p.a], live[p.b])})
 	}
+}
+
+// hashRun is FNV-1a over the words of a run, each followed by a space.
+func hashRun(words []string) uint64 {
+	const offset, prime = 14695981039346656037, 1099511628211
+	h := uint64(offset)
+	for _, w := range words {
+		for k := 0; k < len(w); k++ {
+			h = (h ^ uint64(w[k])) * prime
+		}
+		h = (h ^ ' ') * prime
+	}
+	return h
 }
 
 // ownerRank orders the types that keep a shared statement, a binding type
