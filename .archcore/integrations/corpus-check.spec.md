@@ -89,6 +89,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 - Constraint: each kind MUST NOT exceed 40 findings; `omitted` counts the rest.
 - Constraint: the pass MUST read each scanned file at most once.
+- Constraint: the code scan MUST NOT run more than 8 workers; its result and sorted citing-file lists do not depend on the schedule.
+- Constraint: each code-scan worker MUST hold at most one file in memory.
 - Constraint: an `unresolved_path`, `missing_identifier`, or `missing_string` finding MUST carry in `line` the first live cited line, trimmed and cut to 200 runes, so the review decides it without a second lookup.
 - Invariant: a finding is a settled lookup, never a verdict; the review decides each one. The exit code reflects only new blocking findings.
 - Invariant: the `findings` list stays the full list of today, so a reader of the earlier output keeps working; `new`, `new_totals`, and `base` are additive.

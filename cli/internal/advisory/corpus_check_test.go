@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -450,5 +452,46 @@ func TestCheckCorpus_DuplicateTextSuggestsOwner(t *testing.T) {
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("owners = %q, want %q", got, want)
+	}
+}
+
+// TestCodeTokens_MatchesThePattern pins that the byte tokenizer yields what the
+// identifier pattern it replaced finds.
+func TestCodeTokens_MatchesThePattern(t *testing.T) {
+	t.Parallel()
+	re := regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	for _, content := range []string{
+		"func Handle9(a_b int) { return 9abc + _x1 }",
+		"9lives __init__ ÿname a.b.c x-y Привет z",
+		"", "_", "a", "1", "tail_",
+	} {
+		got := slices.Collect(codeTokens(content))
+		if want := re.FindAllString(content, -1); !slices.Equal(got, want) {
+			t.Errorf("codeTokens(%q) = %q, want %q", content, got, want)
+		}
+	}
+}
+
+// TestScanCode_OrderIsDeterministic pins the merge of the scan pool: the same
+// tree gives the same sets and the same sorted file lists on every run.
+func TestScanCode_OrderIsDeterministic(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	var tracked []string
+	for i := range 64 {
+		rel := fmt.Sprintf("src/p%d/f%02d.go", i%4, i)
+		writeAt(t, base, rel, fmt.Sprintf("package p\n// contract: feed-cards.spec and the feed-cards spec\nfunc Handle%02d() {}\n", i))
+		tracked = append(tracked, rel)
+	}
+	wanted := map[string][]citedToken{"Handle07": nil, "Missing": nil}
+	first := scanCode(base, tracked, wanted, []string{"func Handle63"})
+	if len(first.citations["feed-cards.spec"]) != 64 || !slices.IsSorted(first.citations["feed-cards.spec"]) ||
+		!first.identifiers["Handle07"] || first.identifiers["Missing"] || !first.substrings["func Handle63"] {
+		t.Fatalf("scan = %+v, want 64 sorted citing files, Handle07, and the substring", first)
+	}
+	for range 10 {
+		if got := scanCode(base, tracked, wanted, []string{"func Handle63"}); !reflect.DeepEqual(got, first) {
+			t.Fatalf("a second scan differs:\n%+v\n%+v", got, first)
+		}
 	}
 }
