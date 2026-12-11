@@ -532,3 +532,27 @@ func TestCheckJournal_DatedEntries(t *testing.T) {
 		t.Errorf("journals = %v, want %v", got, want)
 	}
 }
+
+// R1-09: corpus-check.spec#42 counts distinct shared passages, so a passage one
+// document repeats counts once in either filename order.
+func TestCheckCorpus_DuplicateCountIgnoresFilenameOrder(t *testing.T) {
+	t.Parallel()
+	passage := "The robot reads the cache but never writes it, so a crawler cannot poison an entry for the people who use it."
+	repeated := "---\ntitle: R\nstatus: accepted\n---\n\n" + passage + "\n\nUnrelated words between the two copies here.\n\n" + passage + "\n"
+	once := "---\ntitle: O\nstatus: accepted\n---\n\n" + passage + "\n"
+	for _, names := range [][2]string{{"a.doc.md", "b.doc.md"}, {"b.doc.md", "a.doc.md"}} {
+		base := stalenessRepo(t)
+		writeArchcoreDoc(t, base, names[0], repeated)
+		writeArchcoreDoc(t, base, names[1], once)
+		gitCommit(t, base, "seed")
+		var counts []int
+		for _, f := range checkCorpus(t, base).Findings {
+			if f.Kind == CheckDuplicateText {
+				counts = append(counts, f.Count)
+			}
+		}
+		if len(counts) != 1 || counts[0] != 1 {
+			t.Errorf("repeated in %s: counts = %v, want one finding with count 1", names[0], counts)
+		}
+	}
+}

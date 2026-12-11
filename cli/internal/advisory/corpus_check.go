@@ -974,9 +974,11 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 			}
 		}
 	}
-	// A passage starts at each shared run of the first document that does not
-	// continue the run before it.
-	passages := map[pair]int{}
+	// A passage starts at each shared run of a document that does not continue
+	// the run before it. Each side of a pair counts its own passages, and the
+	// pair keeps the smaller count, so a passage one side repeats counts once
+	// whatever the filename order.
+	sides := map[pair]int{}
 	last := map[pair]int{}
 	for i, runs := range positions {
 		for j, id := range runs {
@@ -985,15 +987,22 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 				continue
 			}
 			for _, other := range owners(id) {
-				p := pair{i, int(other)}
-				if int(other) <= i || shared[p] < minDuplicateShingles {
+				o := int(other)
+				if o == i || shared[pair{min(i, o), max(i, o)}] < minDuplicateShingles {
 					continue
 				}
-				if at, ok := last[p]; !ok || at != j-1 {
-					passages[p]++
+				side := pair{i, o}
+				if at, ok := last[side]; !ok || at != j-1 {
+					sides[side]++
 				}
-				last[p] = j
+				last[side] = j
 			}
+		}
+	}
+	passages := map[pair]int{}
+	for side, n := range sides {
+		if side.a < side.b {
+			passages[side] = min(n, sides[pair{side.b, side.a}])
 		}
 	}
 	pairs := slices.Collect(maps.Keys(passages))
