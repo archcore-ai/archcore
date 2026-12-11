@@ -78,7 +78,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 36. WHEN a body that is not a plan or a spec without `surface` holds a write-time journal pattern, the check MUST report `journal`.
 37. The check MUST NOT count an `oversize` or `journal` finding as blocking.
 38. The check MUST read the evidence of every `unresolved_path` from one `git log` without a full diff and one `git show` of the newest commits.
-38a. IF that pass fails or is cut, THEN the check MUST ask git again once for each distinct path the complete commits left unanswered.
+38a. IF that pass fails or is cut, THEN the check MUST ask `git log -1` once for each distinct path the complete commits left unanswered.
+38b. IF git cannot list a known commit's renames whole, THEN the check MUST keep that commit in `evidence` with `rename unknown`.
 39. The check MUST NOT take a code identifier or «interface text» inside a code block as a claim.
 40. The check MUST NOT report `missing_string` for «interface text» that a prohibition line quotes after its keyword.
 41. The check MUST NOT count an eight-word run inside a code block toward `duplicate_text`.
@@ -101,8 +102,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 - Invariant: the base run finds a cited path wherever `os.Stat` finds it in the working tree: through a symbolic link of the base tree, and in any letter case when the working tree's file system ignores case. A link that leaves the tree counts as existing, so the base reports less and the head's finding stays new.
 - Invariant: a path inside a submodule exists in the base run only when the working tree holds a checkout of that submodule (`<submodule>/.git` exists); for a submodule the clone never initialized, the base answers "missing", as `os.Stat` does at head.
 - Invariant: within one priority, findings keep the order each check produced them in.
-- Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug; `data.plan` in code is a field access.
-- Invariant: a `<slug> <type>` citation counts only for a document that exists; "the plan" in a comment is a phrase.
+- Invariant: a `<slug>.<type>` code citation needs a hyphen in its slug, so `data.plan` in code is a field access; a `<slug> <type>` citation counts only for a document that exists, so "the plan" in a comment is a phrase.
 - Invariant: a `<slug>.<type>` followed by `.` and a file-name character is a file name (`checkout-flow.spec.ts`), not a citation; a sentence-final `.` or `.md` ends a citation.
 - Invariant: on 2026-11-18 the pass took 9.5 s over the 265 documents and 15 341 tracked files of a field corpus. A `git grep -F -f` over the 3 953 cited identifiers did not finish in 300 s.
 
@@ -126,4 +126,4 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–44, including 3a, 25a, 25b, and 38a, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.
+An implementation is conformant when it satisfies behaviors 1–44, including 3a, 25a, 25b, 38a, and 38b, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.
