@@ -241,3 +241,44 @@ func TestBaseNameShared_OutsideARepo(t *testing.T) {
 		t.Error("BaseNameShared outside a repository returned no error")
 	}
 }
+
+func TestMovedTo(t *testing.T) {
+	t.Parallel()
+	renames := [][2]string{{"src/old/a.go", "src/new/a.go"}, {"src/old/b.go", "src/new/b.go"}, {"lib/x.go", "pkg/y.go"}, {"mix/a.go", "one/a.go"}, {"mix/b.go", "two/b.go"}}
+	for key, want := range map[string]string{
+		"src/old":   "src/new",
+		"lib/x.go":  "pkg/y.go",
+		"lib":       "",
+		"mix":       "",
+		"src/other": "",
+	} {
+		if got := movedTo(key, renames); got != want {
+			t.Errorf("movedTo(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestPathHistory_OnePassAnswersEveryPath(t *testing.T) {
+	requireGit(t)
+	t.Parallel()
+	dir := initRepo(t, map[string]string{"src/old/a.go": "package old // alpha\n", "keep.txt": "1\n", "gone.txt": "2\n"})
+	runGit(t, dir, "mv", "src/old", "src/new")
+	runGit(t, dir, "rm", "-q", "gone.txt")
+	testsupport.GitCommit(t, dir, "move")
+	testsupport.WriteFile(t, dir, "keep.txt", "3\n")
+	testsupport.GitCommit(t, dir, "edit")
+
+	got, err := PathHistory(context.Background(), dir, []string{"src/old/", "src/old/a.go", "gone.txt", "never.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["src/old"].MovedTo != "src/new" || got["src/old/a.go"].MovedTo != "src/new/a.go" {
+		t.Errorf("moves = %+v, want the directory and the file target", got)
+	}
+	if got["gone.txt"].Commit == "" || got["gone.txt"].MovedTo != "" || got["gone.txt"].Commit != got["src/old"].Commit {
+		t.Errorf("gone.txt = %+v, want the move commit and no target", got["gone.txt"])
+	}
+	if _, ok := got["never.txt"]; ok || len(got) != 3 {
+		t.Errorf("history = %+v, want three paths and none for never.txt", got)
+	}
+}

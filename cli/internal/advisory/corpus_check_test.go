@@ -5,9 +5,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"archcore-cli/internal/testsupport"
 )
 
 // TestCheckCorpus_SettlesEachKind pins corpus-check.spec: every kind reports its
@@ -233,4 +236,79 @@ func TestCheckJournal(t *testing.T) {
 			t.Errorf("%s: finding = %+v, want count 2 and the first hit in line", doc, f)
 		}
 	}
+}
+
+// TestCheckCorpus_RenameMapCallsGitOnce pins corpus-check.spec#38: the evidence
+// of every unresolved path comes from one git log pass, not two git processes
+// per path, and keeps the moved-to form.
+func TestCheckCorpus_RenameMapCallsGitOnce(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not found")
+	}
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n\nfunc KeepAlpha() {}\n")
+	writeAt(t, base, "src/b.go", "package src\n\nfunc KeepBravo() {}\n")
+	writeAt(t, base, "src/c.go", "package src\n\nfunc KeepCharlie() {}\n")
+	gitCommit(t, base, "add")
+	testsupport.RunGit(t, base, "mv", "src/a.go", "src/alpha.go")
+	testsupport.RunGit(t, base, "rm", "-q", "src/b.go")
+	gitCommit(t, base, "move")
+	writeArchcoreDoc(t, base, "a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\nSee `src/a.go`, `src/b.go`, and `src/never.go`.\n")
+	gitCommit(t, base, "doc")
+
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	wrapper := "#!/bin/sh\necho \"$*\" >> '" + calls + "'\nexec '" + realGit + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(wrapper), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	evidence := map[string]string{}
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckUnresolvedPath {
+			evidence[f.Subject] = f.Evidence
+		}
+	}
+	if !strings.HasSuffix(evidence["src/a.go"], " moved to src/alpha.go") || strings.Contains(evidence["src/b.go"], "moved") ||
+		evidence["src/b.go"] == "never-tracked" || evidence["src/never.go"] != "never-tracked" {
+		t.Errorf("evidence = %q, want a move, a commit, and never-tracked", evidence)
+	}
+	log, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs, shows int
+	for line := range strings.SplitSeq(string(log), "\n") {
+		logs += strings.Count(line, " log ")
+		shows += strings.Count(line, " show ")
+	}
+	if logs != 1 || shows != 0 {
+		t.Errorf("git log calls = %d, git show calls = %d, want 1 and 0:\n%s", logs, shows, log)
+	}
+}
+
+// TestCheckCorpus_MovedDirectoryNamesItsTarget pins corpus-check.spec#3 for a
+// directory: a cited directory moved as a whole names its new directory.
+func TestCheckCorpus_MovedDirectoryNamesItsTarget(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/old/a.go", "package old\n\nfunc KeepAlpha() {}\n")
+	writeAt(t, base, "src/old/b.go", "package old\n\nfunc KeepBravo() {}\n")
+	gitCommit(t, base, "add")
+	testsupport.RunGit(t, base, "mv", "src/old", "src/next")
+	gitCommit(t, base, "move")
+	writeArchcoreDoc(t, base, "a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\nThe handlers live in `src/old/`.\n")
+	gitCommit(t, base, "doc")
+
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckUnresolvedPath && f.Subject == "src/old/" {
+			if !strings.HasSuffix(f.Evidence, " moved to src/next/") {
+				t.Errorf("evidence = %q, want the moved-to directory", f.Evidence)
+			}
+			return
+		}
+	}
+	t.Errorf("no unresolved_path finding on the moved directory")
 }

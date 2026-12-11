@@ -354,6 +354,7 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 		_, err := os.Stat(filepath.Join(c.head, filepath.FromSlash(rel)))
 		return err == nil
 	}
+	var unresolved []int
 	for _, d := range live {
 		if lines := lineAnchorRe.FindAllString(d.Content, -1); len(lines) > 0 {
 			c.add(CheckFinding{Kind: CheckLineAnchor, Doc: d.Path, Count: len(lines), Subject: lines[0]})
@@ -382,24 +383,48 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 				continue
 			}
 			line := lineNaming(d.Content, p)
-			f := CheckFinding{Kind: CheckUnresolvedPath, Doc: d.Path, Subject: p, Evidence: "never-tracked", Normative: normativeMention(d.Content, p), Historical: historicalRe.MatchString(line), Line: clip(line)}
-			// The base run needs identities only, and its tree is no repository.
-			if sha, err := c.lastCommit(p); err == nil && sha != "" {
-				f.Evidence = sha[:min(len(sha), 10)]
-				if moved := git.RenamedTo(c.ctx, c.base, sha, p); moved != "" {
-					f.Evidence += " moved to " + moved
-				}
-			}
-			c.add(f)
+			unresolved = append(unresolved, len(c.out.Findings))
+			c.add(CheckFinding{Kind: CheckUnresolvedPath, Doc: d.Path, Subject: p, Evidence: "never-tracked", Normative: normativeMention(d.Content, p), Historical: historicalRe.MatchString(line), Line: clip(line)})
 		}
 	}
+	c.pathEvidence(unresolved)
 }
 
-func (c *checkRun) lastCommit(p string) (string, error) {
-	if c.head != "" {
-		return "", nil
+// pathEvidence sets the evidence of the unresolved_path findings at the given
+// indexes: the last commit that touched each path, and where it moved the path.
+// One git pass answers every path; when it fails or is cut, each path it left
+// unanswered is asked alone. The base run needs identities only, and its tree is
+// no repository.
+func (c *checkRun) pathEvidence(indexes []int) {
+	if c.head != "" || len(indexes) == 0 {
+		return
 	}
-	return git.LastCommitTouching(c.ctx, c.base, p)
+	paths := make([]string, 0, len(indexes))
+	for _, i := range indexes {
+		paths = append(paths, c.out.Findings[i].Subject)
+	}
+	slices.Sort(paths)
+	history, err := git.PathHistory(c.ctx, c.base, slices.Compact(paths))
+	for _, i := range indexes {
+		f := &c.out.Findings[i]
+		move, known := history[strings.TrimSuffix(f.Subject, "/")]
+		if !known && err != nil {
+			move.Commit, _ = git.LastCommitTouching(c.ctx, c.base, f.Subject)
+			if move.Commit != "" {
+				move.MovedTo = git.RenamedTo(c.ctx, c.base, move.Commit, f.Subject)
+			}
+		}
+		if move.Commit == "" {
+			continue
+		}
+		f.Evidence = move.Commit[:min(len(move.Commit), 10)]
+		if move.MovedTo != "" {
+			if strings.HasSuffix(f.Subject, "/") && !strings.HasSuffix(move.MovedTo, "/") {
+				move.MovedTo += "/"
+			}
+			f.Evidence += " moved to " + move.MovedTo
+		}
+	}
 }
 
 // machinePaths reports cited paths that name one machine's home, temp, or drive.
