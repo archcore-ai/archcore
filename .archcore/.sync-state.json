@@ -2687,6 +2687,21 @@
       "source": "code-quality/mask-code-examples-before-checking-markdown.cpat.md",
       "target": "cli/new-markdown-checks-use-goldmark.adr.md",
       "type": "related"
+    },
+    {
+      "source": "integrations/field-audit-quality-economy-performance.plan.md",
+      "target": "integrations/corpus-check.spec.md",
+      "type": "implements"
+    },
+    {
+      "source": "integrations/field-audit-quality-economy-performance.plan.md",
+      "target": "cli/mcp-token-optimization.idea.md",
+      "type": "implements"
+    },
+    {
+      "source": "integrations/field-audit-quality-economy-performance.plan.md",
+      "target": "mcp/search-documents.spec.md",
+      "type": "implements"
     }
   ]
 }
