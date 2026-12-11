@@ -131,14 +131,18 @@ func (out codeScan) scanFile(baseDir, rel string, wanted map[string][]citedToken
 	if !ok {
 		return
 	}
-	content := string(data)
+	out.scanContent(rel, string(data), wanted, index)
+}
+
+// scanContent adds what content, the text of file rel, holds to out. A map key
+// is never cut from content: it would keep the whole file alive in the result.
+func (out codeScan) scanContent(rel, content string, wanted map[string][]citedToken, index map[string][]string) {
 	for _, m := range codeCiteTextRe.FindAllStringSubmatchIndex(content, -1) {
 		// A "." that continues as a file name ("Foo.spec.ts") ends no citation;
 		// a sentence-final "." or ".md" does.
 		if end := m[3]; end+1 < len(content) && content[end] == '.' && isFileNameByte(content[end+1]) && !strings.HasPrefix(content[end:], ".md") {
 			continue
 		}
-		// A key cut from content would keep the whole file alive in the map.
 		cite := strings.Clone(content[m[2]:m[3]])
 		out.citations[cite] = append(out.citations[cite], rel)
 	}
@@ -154,8 +158,8 @@ func (out codeScan) scanFile(baseDir, rel string, wanted map[string][]citedToken
 		return
 	}
 	for tok := range codeTokens(content) {
-		if _, ok := wanted[tok]; ok {
-			out.identifiers[tok] = true
+		if _, ok := wanted[tok]; ok && !out.identifiers[tok] {
+			out.identifiers[strings.Clone(tok)] = true
 		}
 	}
 	for i := 0; i+prefixBytes <= len(content); i++ {
