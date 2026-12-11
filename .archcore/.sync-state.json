@@ -2649,21 +2649,6 @@
       "type": "related"
     },
     {
-      "source": "mcp/read-tool-cost.plan.md",
-      "target": "mcp/search-documents.spec.md",
-      "type": "implements"
-    },
-    {
-      "source": "mcp/read-tool-cost.plan.md",
-      "target": "mcp/read-tools-load-upfront-in-claude-code.adr.md",
-      "type": "depends_on"
-    },
-    {
-      "source": "mcp/read-tool-cost.plan.md",
-      "target": "mcp/full-mode-names-the-next-ranked-rows.adr.md",
-      "type": "depends_on"
-    },
-    {
       "source": "document-types/spec-surface-selects-a-template-profile.adr.md",
       "target": "plugin/spec-single-narrative-ears-bcp14.adr.md",
       "type": "extends"

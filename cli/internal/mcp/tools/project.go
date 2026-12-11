@@ -15,7 +15,7 @@ import (
 // address a project other than the session's (call-root-resolution.spec).
 const ProjectArgument = "project"
 
-const projectArgumentDescription = `Absolute path to the root of the project to use: the directory that holds .archcore/, never .archcore/ itself. Omit it to use this session's project. Every response names the project it used in its "project" field; pass that value back to address the same project again.`
+const projectArgumentDescription = `Absolute root holding .archcore/ (not .archcore/ itself); omit for this session's project.`
 
 // WithProjectArgument adds the optional project argument to tool's input
 // schema.

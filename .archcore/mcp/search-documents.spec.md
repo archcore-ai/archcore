@@ -58,7 +58,7 @@ A JSON object whose keys serialize in this order: `coverage`, `hits`, `truncated
 - `project` is the absolute root the call resolved (@.archcore/mcp/call-root-resolution.spec.md).
 - `omitted` appears only under `for_path` when a cap cut rows, with `more_matched` and `more_general` naming the call that returns them.
 
-Each `searchResult` row carries `path`, `title`, `type`, `status`, `mtime`, `tags`, `source_id`, `source_kind` (`local` or `global`), `source_root` (global rows), `matches`, `reason` (only under `for_path`), `matches_total`, `body`, `body_truncated`, `body_bytes`, and the relation arrays with their `_total` fields. Field names and omit rules follow the struct in @cli/internal/mcp/tools/search_documents.go. `matches` is always an array. Each `Match` has `kind` (`path_ref_explicit`, `path_ref_mention`, `content`), `ref`, `specificity`, and a UTF-8-safe `excerpt` of about 120 characters.
+Each `searchResult` row carries `path`, `title`, `type`, `status`, `mtime`, `tags`, `source_id`, `source_kind` (`local` or `global`), `source_root` (global rows), `matches`, `reason`, `size`, `outline`, and `outline_more` (only under `for_path`; see @.archcore/integrations/file-context-resolution.spec.md behavior 23 and @.archcore/mcp/get-document.spec.md), `matches_total`, `body`, `body_truncated`, `body_bytes`, and the relation arrays with their `_total` fields. Field names and omit rules follow the struct in @cli/internal/mcp/tools/search_documents.go. `matches` is always an array. Each `Match` has `kind` (`path_ref_explicit`, `path_ref_mention`, `content`), `ref`, `specificity`, and a UTF-8-safe `excerpt` of about 120 characters.
 
 ## Normative Behavior
 

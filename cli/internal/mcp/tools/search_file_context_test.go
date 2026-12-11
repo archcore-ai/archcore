@@ -185,3 +185,86 @@ func TestSearchForPath_StaysInsideTheByteBudget(t *testing.T) {
 		t.Errorf("a budget cut must set truncated and count the omitted rows: %+v", resp.Omitted)
 	}
 }
+
+// TestFileContextRowsCarrySizeAndOutline pins file-context-resolution.spec
+// clause 23: a for_path row names its body size and H2 outline, and only
+// for_path rows carry them.
+func TestFileContextRowsCarrySizeAndOutline(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	var b strings.Builder
+	b.WriteString("Applies to src/app/ code.\n")
+	for i := range 10 {
+		fmt.Fprintf(&b, "\n## Heading %d\n\ntext\n", i)
+	}
+	b.WriteString("\n## " + strings.Repeat("ж", 50) + "\n")
+	b.WriteString("\n```md\n## fenced\n```\n")
+	body := b.String()
+	writeDoc(t, base, "web", "dir.rule.md", acceptedDoc("Dir Rule", body))
+
+	result, err := callTool(HandleSearchDocuments(StaticRoot(base)), map[string]any{"for_path": "src/app/a.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp struct {
+		Results []struct {
+			Size        int      `json:"size"`
+			Outline     []string `json:"outline"`
+			OutlineMore int      `json:"outline_more"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(resultText(t, result)), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 1 {
+		t.Fatalf("results = %+v, want one row", resp.Results)
+	}
+	row := resp.Results[0]
+	if row.Size != len(body)+1 {
+		t.Errorf("size = %d, want %d (body bytes without frontmatter)", row.Size, len(body)+1)
+	}
+	want := []string{"Heading 0", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6", "Heading 7"}
+	if strings.Join(row.Outline, "|") != strings.Join(want, "|") {
+		t.Errorf("outline = %q, want %q", row.Outline, want)
+	}
+	if row.OutlineMore != 3 {
+		t.Errorf("outline_more = %d, want 3 (two headings past the cap plus the long one)", row.OutlineMore)
+	}
+
+	content, err := callTool(HandleSearchDocuments(StaticRoot(base)), map[string]any{"content": "Heading"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := resultText(t, content); strings.Contains(text, `"size"`) || strings.Contains(text, `"outline"`) {
+		t.Errorf("a content search row must not carry size or outline: %s", text)
+	}
+}
+
+func TestRowOutline_CutsLongHeadings(t *testing.T) {
+	t.Parallel()
+	outline, more := rowOutline("## " + strings.Repeat("ж", 50) + "\n")
+	if more != 0 || len(outline) != 1 || len([]rune(outline[0])) != outlineHeadingRunes || !strings.HasSuffix(outline[0], "…") {
+		t.Errorf("outline = %q, more = %d", outline, more)
+	}
+}
+
+func TestSearchForPath_OutlineStaysInsideTheByteBudget(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	var b strings.Builder
+	b.WriteString("Applies to src/api/ code.\n")
+	for i := range 8 {
+		fmt.Fprintf(&b, "\n## %s %d\n", strings.Repeat("Заголовок ", 6), i)
+	}
+	for i := range 15 {
+		writeDoc(t, base, "api", fmt.Sprintf("d-%02d.rule.md", i), acceptedDoc(fmt.Sprintf("Rule %d", i), b.String()))
+	}
+
+	resp, text := searchForPath(t, base, map[string]any{"for_path": "src/api/h.go"})
+	if len(text) > forPathByteBudget {
+		t.Errorf("response holds %d bytes, budget %d", len(text), forPathByteBudget)
+	}
+	if len(resp.Results) == 0 {
+		t.Error("the budget cut every row")
+	}
+}

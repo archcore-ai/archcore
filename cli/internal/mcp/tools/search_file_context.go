@@ -19,7 +19,12 @@ import (
 // file the agent may never open (file-context-resolution.spec).
 const forPathByteBudget = 8_000
 
-const moreGeneralCall = `list_documents(types=["rule","cpat"], status="accepted")`
+// outlineCap and outlineHeadingRunes bound the H2 outline of one for_path row,
+// so the outline cannot spend the byte budget that keeps rows inline.
+const (
+	outlineCap          = 8
+	outlineHeadingRunes = 40
+)
 
 // searchFileContext serves search_documents for_path: the file-context result
 // the pre-edit hook renders, filtered by source, types, and status, then capped
@@ -97,6 +102,8 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 	}
 	for _, row := range rows {
 		d := row.Doc
+		_, body, _ := templates.SplitDocument([]byte(d.Content))
+		outline, outlineMore := rowOutline(body)
 		response.Index = append(response.Index, searchIndexEntry{Path: d.Path, Title: d.Title, SourceID: d.SourceID})
 		// Relations stay empty under for_path: five per direction per row would
 		// spend the byte budget that keeps the result inline.
@@ -104,6 +111,7 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 			Path: d.Path, Title: d.Title, Type: d.Type, Status: d.Status, ModTime: d.ModTime, Tags: d.Tags,
 			SourceID: d.SourceID, SourceKind: d.SourceKind, SourceRoot: d.SourceRoot,
 			Matches: []searchMatch{}, Reason: row.Reason,
+			Size: len(body), Outline: outline, OutlineMore: outlineMore,
 			IncomingRelations: []DocumentRelation{}, OutgoingRelations: []DocumentRelation{},
 		})
 	}
@@ -112,10 +120,25 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 		omitted.MoreMatched = fmt.Sprintf("search_documents(path_ref=%q)", rel)
 	}
 	if omitted.General > 0 {
-		omitted.MoreGeneral = moreGeneralCall
+		omitted.MoreGeneral = advisory.MoreGeneralCall(general[shownGeneral:])
 	}
 	if omitted != (fileContextOmission{}) {
 		response.Omitted = &omitted
 	}
 	return response
+}
+
+// rowOutline returns the first outlineCap H2 headings of body, each cut to
+// outlineHeadingRunes runes, and the number of headings left out.
+func rowOutline(body string) ([]string, int) {
+	sections := docs.SplitSections(body)
+	outline := make([]string, 0, min(len(sections), outlineCap))
+	for _, s := range sections[:min(len(sections), outlineCap)] {
+		heading := []rune(s.Heading)
+		if len(heading) > outlineHeadingRunes {
+			heading = append(heading[:outlineHeadingRunes-1], '…')
+		}
+		outline = append(outline, string(heading))
+	}
+	return outline, len(sections) - len(outline)
 }

@@ -30,20 +30,18 @@ func agentIDStrings() []string {
 
 func NewInstallHostConfigTool() mcp.Tool {
 	return mcp.NewTool("install_host_config",
-		mcp.WithDescription(`GATED — call ONLY when the user has explicitly asked to set up/wire Archcore into this coding agent (hooks, MCP config, usage hint) AND has confirmed a plan you stated first (which agent, which files). Do NOT call this proactively — not because you noticed missing hooks or MCP config, not for a generic "set up my project" request, not as part of routine document work. When in doubt, ask the user first; never call speculatively.
+		mcp.WithDescription(`GATED — call ONLY when the user explicitly asked to wire Archcore into this coding agent AND confirmed a plan you stated first (which agent, which files). Never call it proactively: not for missing hooks or MCP config, not for a generic "set up my project" request, not in document work. When in doubt, ask.
 
-Writes host config outside .archcore/: MCP server entry, SessionStart hook (hosts that support hooks), and the Archcore usage hint in the agent's instructions file (e.g. .mcp.json, .claude/settings.json, AGENTS.md) — the same artifacts 'archcore init' writes. All writes land under the project root of this call: the project argument, or this session's project.
+Writes the artifacts 'archcore init' writes, under this call's project root: the MCP server entry, the SessionStart hook where the host supports hooks, and the usage hint in the agent's instructions file. Idempotent: archcore entries converge in place; foreign config is never touched.
 
-Idempotent: existing archcore entries are kept or updated in place; foreign config content is never touched — safe to call again to converge. Complements init_project, which only initializes .archcore/ itself and never touches host config.
-
-Returns: JSON report per agent — artifact paths written (project-relative), hook support, and any per-artifact errors.`),
+Returns: JSON report per agent — project-relative paths written, hook support, and per-artifact errors.`),
 		mcp.WithString("host",
 			mcp.Required(),
 			mcp.Description(`Agent id of the current host to install wiring for.`),
 			mcp.Enum(agentIDStrings()...),
 		),
 		mcp.WithBoolean("all_detected",
-			mcp.Description(`Also install wiring for every agent whose marker directory already exists in the project (same auto-detection as 'archcore init'). Default false: only the given host.`),
+			mcp.Description(`Also wire every agent whose marker directory exists in the project. Default false.`),
 		),
 		mcp.WithTitleAnnotation("Install Host Config"),
 		mcp.WithReadOnlyHintAnnotation(false),

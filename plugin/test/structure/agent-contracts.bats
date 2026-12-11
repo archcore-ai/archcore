@@ -124,3 +124,20 @@ md_body() {
   [[ "$exception" == *'resolve the path with `list_documents`, then call `get_document`'* ]] \
     || { fail "the single-read exception bypasses path discovery"; return 1; }
 }
+
+@test "actualize and auditors name every check kind" {
+  local actualize="$PLUGIN_ROOT/skills/_shared/tracks/actualize.md" kinds k f missing=""
+  # The CLI kind constants plus the two kinds the field-audit plan adds.
+  kinds=$(grep -ho 'CheckKind = "[a-z_]*"' "$WORKSPACE_ROOT/cli/internal/advisory/corpus_check.go" | sed 's/.*"\(.*\)"/\1/')
+  for k in $kinds oversize journal; do
+    grep -F -q "| \`$k\`" "$actualize" || grep -F -q "\`$k\`, \`" "$actualize" || grep -F -q ", \`$k\` |" "$actualize" \
+      || missing="$missing $k"
+  done
+  [ -z "$missing" ] || fail "the actualize verdict table has no row for:$missing"
+  for f in agents/archcore-auditor.md agents/archcore-auditor.toml copilot-agents/archcore-auditor.agent.md; do
+    grep -F -q 'oversize documents, journal paragraphs' "$PLUGIN_ROOT/$f" || fail "$f does not name the oversize and journal kinds"
+  done
+  grep -F -q '(oversize)' "$WORKSPACE_ROOT/cli/cmd/check.go" || fail "check Long text does not name oversize"
+  grep -F -q '(journal)' "$WORKSPACE_ROOT/cli/cmd/check.go" || fail "check Long text does not name journal"
+  grep -F -q 'oversize documents, journal paragraphs' "$WORKSPACE_ROOT/cli/README.md" || fail "cli/README.md does not name the new kinds"
+}

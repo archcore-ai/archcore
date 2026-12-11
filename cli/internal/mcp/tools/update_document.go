@@ -21,46 +21,42 @@ func NewUpdateDocumentTool() mcp.Tool {
 	return mcp.NewTool("update_document",
 		mcp.WithDescription(`Update an existing document in the .archcore/ knowledge base.
 
-Before updating, confirm the intended changes with the user if possible.
+Confirm the intended changes with the user if possible. Read the current content with get_document first.
 
-Call list_documents first to get the document's path, then pass that path to get_document to review current content before updating.
+Update any combination of title, status, tags, surface (spec only), and content or edits (not both); omitted fields stay unchanged. To change part of the body, pass edits: only the changed text is sent.
 
-You can update any combination of: title, status, tags, surface (spec only), and either content or edits (not both). Fields not provided are left unchanged. Pass an empty tags array to clear all tags.
-
-To change part of the body, pass edits instead of content: only the changed text is sent, not the whole body.
-
-Returns: JSON with the path of the updated file, its type, category, title, status, tags and surface (when present), and warnings (when any apply; a warning never blocks the write).`),
+Returns: JSON with the document fields and warnings; a warning never blocks the write.`),
 		mcp.WithString("path",
-			mcp.Description("Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: \".archcore/knowledge/use-postgres.adr.md\""),
+			mcp.Description("Document path a tool or hook returned; do not construct one."),
 			mcp.Required(),
 		),
 		mcp.WithString("title",
-			mcp.Description("New title for the document frontmatter. If omitted, the existing title is preserved."),
+			mcp.Description("New frontmatter title."),
 		),
 		mcp.WithString("status",
-			mcp.Description("New document status. Valid values: draft, accepted, rejected."),
+			mcp.Description("New status."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",
-			mcp.Description("New markdown body for the document. Replaces everything after the frontmatter. If omitted, the existing body is preserved. Cannot be combined with edits."),
+			mcp.Description("New Markdown body; replaces everything after the frontmatter. Not with edits."),
 		),
 		mcp.WithArray("edits",
-			mcp.Description("Exact-match replacements applied in order to the markdown body (frontmatter excluded). Each old_string must occur exactly once in the body as the previous edits left it. If any edit fails, nothing is written. Cannot be combined with content."),
+			mcp.Description("Exact-match replacements applied in order to the body. Each old_string must occur once; if any fails, nothing is written. Not with content."),
 			mcp.Items(map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"old_string": map[string]any{"type": "string", "description": "Exact text to replace, copied from get_document. Must match exactly once."},
-					"new_string": map[string]any{"type": "string", "description": "Replacement text. An empty string deletes old_string."},
+					"old_string": map[string]any{"type": "string", "description": "Exact text from get_document; must match once."},
+					"new_string": map[string]any{"type": "string", "description": "Replacement; empty deletes old_string."},
 				},
 				"required": []string{"old_string", "new_string"},
 			}),
 		),
 		mcp.WithString("surface",
-			mcp.Description(surfaceParameterDescription+" Sets or replaces the surface key and keeps the body; every other frontmatter key keeps its order."),
+			mcp.Description("Spec only. Sets the surface key and keeps the body."),
 			mcp.Enum(templates.SpecSurfaces()...),
 		),
 		mcp.WithArray("tags",
-			mcp.Description(`New tags for the document. Format: lowercase letters, digits, and the characters - _ : |, e.g. "frontend", "team:payments". Pass an empty array to clear all tags; omit to preserve existing.`),
+			mcp.Description(`New tags: lowercase letters, digits, and - _ : |. An empty array clears them; omit to keep them.`),
 			mcp.WithStringItems(),
 		),
 		mcp.WithTitleAnnotation("Update Document"),

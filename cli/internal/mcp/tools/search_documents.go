@@ -95,22 +95,22 @@ const (
 // hit (bounded-and-deterministic-output.rule).
 const contentFreqCap = 20
 
-const searchDocumentsDescriptionTemplate = `Search .archcore/ documents of the local project and every mounted global source. Prefer it to list_documents + get_document.
+const searchDocumentsDescriptionTemplate = `Search .archcore/ documents of the local project and every mounted global source.
 
-Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents that name the file or its directories, then the accepted rules that name no path. for_path combines with types, status, and source only.
+Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents naming the file or its directories, then accepted rules naming no path. for_path combines with types, status, and source only.
 
-Otherwise give at least one filter (path_ref, content, types, status); filters combine as AND. content matches every word by default, in any order; match="exact" takes one literal substring, match="any" at least one word.
+Otherwise give at least one filter (path_ref, content, types, status), combined as AND.
 
 Returns JSON, summary first:
-- coverage: documents scanned per source. Empty results under match="all" mean no document passing the filters holds every word; near_misses then lists up to 3 that hold at least half, and missing names the words each lacks. Open those documents before you broaden the words or conclude absence.
+- coverage: documents scanned per source. Empty results under match="all" mean no admitted document holds every word; near_misses then lists up to 3 holding at least half, and missing names the words each lacks. Open those documents before you broaden the words or conclude absence.
 - hits: matches per source before the cut; truncated: true when the byte budget cut rows.
 - index: path, title, source_id of every admitted row; under mode="full", candidates names the next %d, candidates_more the rest. Open one with get_document, not a new search.
-- results: at most 5 matches and 5 relations per direction per row; matches_total and the relation totals count the rest. Under for_path a row's reason says why it applies to the file; omitted counts the matched and general rows the caps cut, and more_matched and more_general name the calls that return them.
-Read source_kind and source_root per row; the top-level source names the call's project. A global row is part of the answer; on a conflict the local one is authoritative.
+- results: at most 5 matches and 5 relations per direction per row; matches_total and the relation totals count the rest. Under for_path a row's reason says why it applies to the file, size is its body bytes, outline its H2 headings for get_document sections; omitted counts matched and general rows the caps cut; more_matched and more_general name the calls returning them.
+Read source_kind and source_root per row; top-level source is the call's project. A global row is part of the answer; on a conflict the local one is authoritative.
 
-mode="full" adds each body inline, default limit 3; a long body arrives shortened with body_truncated: true and body_bytes. Call get_document for the rest and before update_document — never write back a shortened body.
+mode="full" adds each body inline, default limit 3; a long body arrives cut, with body_truncated: true and body_bytes. Call get_document for the rest and before update_document; never write back a shortened body.
 
-IF the host shows only part of this result, THEN hits and index at its start still name every source that matched. Read those documents before you answer.`
+If the host shows only part of this result, hits and index at its start still name every matching source; read those before you answer.`
 
 var searchDocumentsDescription = fmt.Sprintf(searchDocumentsDescriptionTemplate, searchCandidateCap)
 
@@ -237,6 +237,11 @@ type searchResult struct {
 	Reason advisory.ContextReason `json:"reason,omitempty"`
 	// The three totals appear only on a row the caps below cut.
 	MatchesTotal int `json:"matches_total,omitempty"`
+	// Size, Outline, and OutlineMore appear only under for_path, so an agent can
+	// ask get_document for the sections it needs (file-context-resolution.spec).
+	Size        int      `json:"size,omitempty"`
+	Outline     []string `json:"outline,omitempty"`
+	OutlineMore int      `json:"outline_more,omitempty"`
 	// Body is the full document body (frontmatter stripped), populated only in
 	// mode=full so callers can read the matched doc without a get_document call.
 	Body string `json:"body,omitempty"`
@@ -265,42 +270,42 @@ func NewSearchDocumentsTool() mcp.Tool {
 	return mcp.NewTool("search_documents",
 		mcp.WithDescription(searchDocumentsDescription),
 		mcp.WithString("for_path",
-			mcp.Description("One repository file, relative to the project or absolute. Returns the documents that constrain an edit to it, ranked, then the accepted rules that name no path. An absolute path in another project searches that project. Cannot be combined with path_ref or content."),
+			mcp.Description("One repository file, relative or absolute: the documents that constrain an edit to it, then accepted rules and decisions that name no path. Not with path_ref or content."),
 		),
 		mcp.WithString("path_ref",
-			mcp.Description("Match documents that reference this path (either @-notation or qualified bare paths) in their body."),
+			mcp.Description("Documents whose body references this path, as @path or a qualified bare path."),
 		),
 		mcp.WithString("content",
-			mcp.Description("Case-insensitive word search against title + body. Default: every whitespace-separated word must occur somewhere in the document, in any order (match=\"all\"). No stemming — singular/plural forms do not match."),
+			mcp.Description("Case-insensitive words against title and body; no stemming, so a plural does not match a singular."),
 		),
 		mcp.WithString("match",
-			mcp.Description("How content words must match. \"all\" (default): every word occurs somewhere in the document. \"any\": at least one word occurs. \"exact\": the whole content string as one literal substring."),
+			mcp.Description("\"all\" (default): every word; \"any\": one word; \"exact\": the whole string as one substring."),
 			mcp.Enum(string(matchModeAll), string(matchModeAny), string(matchModeExact)),
 		),
 		mcp.WithString("source",
-			mcp.Description("Scope the search to one source: \"local\" (the project's own documents), \"global\" (every mounted global source), or a declared global source id."),
+			mcp.Description("\"local\", \"global\" (every mounted source), or a declared source id."),
 		),
 		mcp.WithArray("types",
-			mcp.Description("Filter by one or more document types (e.g. [\"adr\", \"rule\"])."),
+			mcp.Description("Filter by document types."),
 			mcp.WithStringItems(),
 		),
 		mcp.WithString("status",
-			mcp.Description("Filter by frontmatter status."),
+			mcp.Description("Filter by status."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("mtime_after",
-			mcp.Description("Only include documents modified after this time. Accepts RFC3339 (ISO-8601) or a relative value like \"24h\", \"30d\", \"90d\"."),
+			mcp.Description("Modified after: RFC3339, or relative such as \"24h\" or \"30d\"."),
 		),
 		mcp.WithString("sort",
-			mcp.Description("Result ordering. \"relevance\" (default) = match score DESC (summed match specificity plus a capped content occurrence count) → type priority → mtime DESC (a global's mtime ranks as zero) → path. \"mtime\" = pure mtime DESC."),
+			mcp.Description("\"relevance\" (default): match score, then type priority, mtime, and path. \"mtime\": newest first."),
 			mcp.Enum("relevance", "mtime"),
 		),
 		mcp.WithString("mode",
-			mcp.Description("Output detail. \"snippets\" (default) returns only excerpt windows around matches. \"full\" additionally returns each matched document's body inline (frontmatter stripped); a long body arrives shortened with body_truncated: true. Full mode defaults to limit=3 (max 20)."),
+			mcp.Description("\"snippets\" (default): excerpts around matches. \"full\": also each body inline, without frontmatter."),
 			mcp.Enum(string(searchModeSnippets), string(searchModeFull)),
 		),
 		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of results to return. Defaults and caps are mode-dependent: snippets=50 default/200 max, full=3 default/20 max. Values above the cap are clamped; 0 or omitted maps to the mode default. The response byte budget can return fewer rows than the limit; truncated then reads true. Ignored under for_path, which has its own caps."),
+			mcp.Description("snippets: default 50, max 200; full: default 3, max 20; 0 maps to the default. Ignored under for_path."),
 		),
 		mcp.WithTitleAnnotation("Search Documents"),
 		mcp.WithReadOnlyHintAnnotation(true),

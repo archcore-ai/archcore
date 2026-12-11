@@ -8,6 +8,7 @@ import (
 	"io/fs"
 
 	"archcore-cli/internal/config"
+	"archcore-cli/internal/docs"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
@@ -17,22 +18,30 @@ func NewGetDocumentTool() mcp.Tool {
 	return mcp.NewTool("get_document",
 		mcp.WithDescription(`Read the full content of a single .archcore/ document by its file path.
 
-Pass a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one.
+Returns: the frontmatter fields, content (the whole file), outgoing_relations, and incoming_relations.
 
-Returns: the document's YAML frontmatter (title, type, status), its full Markdown body, and any outgoing_relations and incoming_relations from the knowledge graph.
+For part of a long document, pass sections, such as names from a for_path row's outline: content keeps the frontmatter and those H2 sections; sections_missing names any not found.
 
-Use this tool when you need to:
-- Read the reasoning or content of a specific document
-- Verify what a document says before creating a related one
-- Retrieve a document to summarize or reference in a response`),
+Use it to read a document's reasoning before you rely on it, link to it, or update it.`),
 		mcp.WithString("path",
-			mcp.Description(`Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: ".archcore/knowledge/use-postgres.adr.md"`),
+			mcp.Description(`Document path a tool or hook returned, such as ".archcore/auth/jwt.adr.md"; do not construct one.`),
 			mcp.Required(),
+		),
+		mcp.WithArray("sections",
+			mcp.Description(`Optional H2 heading names, without "## ", matched case-insensitively. Omit for the whole document.`),
+			mcp.WithStringItems(),
 		),
 		mcp.WithTitleAnnotation("Get Document"),
 		mcp.WithReadOnlyHintAnnotation(true),
 		alwaysLoad(),
 	)
+}
+
+// sectionedDocument is the get_document reply when sections is given; without
+// sections the reply stays the plain EnrichedDocument (get-document.spec).
+type sectionedDocument struct {
+	EnrichedDocument
+	SectionsMissing []string `json:"sections_missing,omitempty"`
 }
 
 // HandleGetDocument handles the get_document tool call.
@@ -91,7 +100,14 @@ func HandleGetDocument(root RootProvider) func(ctx context.Context, request mcp.
 			})
 		}
 
-		data, err := json.Marshal(enriched)
+		var payload any = enriched
+		if names := request.GetStringSlice("sections", nil); len(names) > 0 {
+			sectioned := sectionedDocument{EnrichedDocument: enriched}
+			sectioned.Content, sectioned.SectionsMissing = docs.SelectSections(doc.Content, names)
+			payload = sectioned
+		}
+
+		data, err := json.Marshal(payload)
 		if err != nil {
 			return nil, fmt.Errorf("marshaling result: %w", err)
 		}

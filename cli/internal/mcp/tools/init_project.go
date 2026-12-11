@@ -15,24 +15,20 @@ import (
 
 func NewInitProjectTool() mcp.Tool {
 	return mcp.NewTool("init_project",
-		mcp.WithDescription(`Initialize the .archcore/ knowledge base for this session's project, or for the project the project argument names.
+		mcp.WithDescription(`Initialize .archcore/ for this session's project or the one project names. Call it once, before creating documents, when list_documents reports "initialized": false; it is idempotent.
 
-Call this tool ONCE per project, before creating any documents, if list_documents reports the project is not yet initialized (empty result with "initialized": false). Idempotent — safe to call on an already-initialized project (existing settings preserved and returned).
-
-From a folder below an existing project, a call without project returns that project and creates nothing. To create a store in the folder itself, name the folder in project.
-
-Creates the .archcore/ directory and settings.json only — no host wiring (hooks, MCP registration, instructions file). For that, during an explicit init/setup flow, call install_host_config (or run 'archcore init --agent <id>' from a shell).
+Below an existing project, a call without project returns that project and creates nothing; name the folder in project to create a store there. Creates .archcore/ and settings.json only; host wiring is install_host_config, in an explicit setup flow.
 
 Returns: JSON with { initialized: true, settings: {...}, already_initialized: bool }.`),
 		mcp.WithString("language",
-			mcp.Description(`Optional BCP-47 language code (e.g. "en", "ru", "ja") for generated document content. Frontmatter keys and status values remain English. Defaults to "en" when omitted.`),
+			mcp.Description(`Optional BCP-47 code for generated content, such as "en" (default) or "ru". Frontmatter stays English.`),
 		),
 		mcp.WithString("sync_mode",
-			mcp.Description(`Sync mode for the project. "none" keeps everything local (default). "cloud" and "on-prem" require additional setup via the CLI and are typically configured later — prefer "none" for in-session initialization.`),
+			mcp.Description(`"none" (default) keeps everything local; prefer it in a session. "cloud" and "on-prem" need CLI setup.`),
 			mcp.Enum(config.ValidSyncTypeStrings()...),
 		),
 		mcp.WithString("archcore_url",
-			mcp.Description(`Required only when sync_mode="on-prem". The URL of the on-prem Archcore server.`),
+			mcp.Description(`On-prem server URL; required only with sync_mode="on-prem".`),
 		),
 		mcp.WithTitleAnnotation("Initialize Project"),
 		mcp.WithReadOnlyHintAnnotation(false),

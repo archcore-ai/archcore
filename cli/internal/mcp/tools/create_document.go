@@ -27,73 +27,65 @@ func NewCreateDocumentTool() mcp.Tool {
 	return mcp.NewTool("create_document",
 		mcp.WithDescription(`Create a new structured document in the .archcore/ knowledge base.
 
-BEFORE calling this tool: call list_documents to confirm no equivalent document already exists. Do not create duplicates.
+Search first so you do not create a duplicate. Capture distilled, durable knowledge, not notes, chat logs, or speculation.
 
-Use this tool to permanently capture distilled, high-value knowledge — not temporary notes, chat logs, or speculative content.
-
-Document types (sections shown are core — full templates auto-generated when content is omitted):
-  adr       — Decision record · sections: Context, Decision, Alternatives, Consequences
-  rfc       — Open proposal · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
-  rule      — Team standard · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
-  guide     — Step-by-step howto · sections: Prerequisites, Steps, Verification, Common Issues
-  doc       — Reference material (tables/glossaries) · sections: Overview, Content, Examples
-  spec      — Normative behavior contract of something others rely on — a boundary (API/interface/schema/protocol) or a feature/subsystem — captured after code or specified ahead of it
-                · core sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
-                · surface parameter (behavior, interface, schema, protocol, runtime) adds ### subsections under Surface and a Conformance check map
-  prd       — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
-  idea      — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
-  plan      — Implementation plan · sections: Goal, Tasks, Acceptance Criteria, Dependencies
-  research  — Territory investigation · sections: Goal, Scope, Coverage, Sources, Findings, Synthesis, Open Gaps
-  evidence  — One external material · sections: Locator, Extract, Notes
-  scenario  — Actor-subject flows and Given/When/Then examples illustrating one linked spec's clauses · sections: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
-  journey   — Intended path of one user type before a spec covering this interaction exists · sections: Intent, Actors, Journeys, Open Questions
-  rnd       — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
+Document types (core sections; omit content for the full template):
+  adr — Decision record · sections: Context, Decision, Alternatives, Consequences
+  rfc — Open proposal · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
+  rule — Team standard · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
+  guide — Step-by-step howto · sections: Prerequisites, Steps, Verification, Common Issues
+  doc — Reference material (tables/glossaries) · sections: Overview, Content, Examples
+  spec — Normative behavior contract of something others rely on — a boundary (API/interface/schema/protocol) or a feature/subsystem — captured after code or specified ahead of it · core sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance · surface parameter (behavior, interface, schema, protocol, runtime) adds ### subsections under Surface and a Conformance check map
+  prd — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
+  idea — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
+  plan — Implementation plan · sections: Goal, Tasks, Acceptance Criteria, Dependencies
+  research — Territory investigation · sections: Goal, Scope, Coverage, Sources, Findings, Synthesis, Open Gaps
+  evidence — One external material · sections: Locator, Extract, Notes
+  scenario — Actor-subject flows and Given/When/Then examples illustrating one linked spec's clauses · sections: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
+  journey — Intended path of one user type before a spec covering this interaction exists · sections: Intent, Actors, Journeys, Open Questions
+  rnd — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
   task-type — Recurring task pattern · sections: What, When, Steps, Example, Pitfalls
-  cpat      — Code pattern change · sections: What Changed, Why, Before, After, Scope
-Legacy types (mrd, brd, urd, brs, strs, syrs, srs): still valid and readable; create_document writes them and adds a legacy_type warning. Put new product and business content in a prd and new system or software requirements in a spec.
-  mrd       — Market analysis · sections: Market, TAM/SAM/SOM, Competitive, Needs, Opportunity
-  brd       — Business justification · sections: Objectives, Stakeholders, Constraints, ROI
-  urd       — User needs · sections: Personas, Journeys, User Reqs, Usability, Acceptance
-  brs       — ISO 29148 §9.3 business req spec
-                · sections: Mission/Goals, Operational Concept, Business Constraints, Traceability
-  strs      — ISO 29148 §9.4 stakeholder req spec
-                · sections: Stakeholder Classes, ConOps, Stakeholder Reqs, Traceability
-  syrs      — ISO 29148 §9.5 system req spec
-                · sections: System Boundary, System Reqs, Interfaces, Verification Approach
-  srs       — ISO 29148 §9.6 software req spec
-                · sections: Scope, Software Reqs, External Interfaces, Verification Matrix
+  cpat — Code pattern change · sections: What Changed, Why, Before, After, Scope
+Legacy types (mrd, brd, urd, brs, strs, syrs, srs): written with a legacy_type warning; put new product content in a prd and new requirements in a spec.
+  mrd — Market analysis · sections: Market, TAM/SAM/SOM, Competitive, Needs, Opportunity
+  brd — Business justification · sections: Objectives, Stakeholders, Constraints, ROI
+  urd — User needs · sections: Personas, Journeys, User Reqs, Usability, Acceptance
+  brs — ISO 29148 §9.3 business req spec · sections: Mission/Goals, Operational Concept, Business Constraints, Traceability
+  strs — ISO 29148 §9.4 stakeholder req spec · sections: Stakeholder Classes, ConOps, Stakeholder Reqs, Traceability
+  syrs — ISO 29148 §9.5 system req spec · sections: System Boundary, System Reqs, Interfaces, Verification Approach
+  srs — ISO 29148 §9.6 software req spec · sections: Scope, Software Reqs, External Interfaces, Verification Matrix
 
-Returns: JSON with path, type, category, title, status, tags and surface (when present), warnings (when any apply; a warning never blocks the write), and optionally nearby_documents — paths of other documents in the same directory (capped at 5, sorted alphabetically). This is a partial location hint, not a semantic ranking or a complete candidate set. Also search beyond this folder for documents that name the same subject or define a contract that the new document uses. Call add_relation only when both documents justify the claim; a new document can remain unlinked. Do not link every neighbor by default.`),
+Returns: JSON with the document fields, warnings (never blocking), and nearby_documents (up to 5 paths in the same directory, a location hint only). Call add_relation only when both documents justify the claim; do not link every neighbor.`),
 		mcp.WithString("type",
-			mcp.Description("Document type. Choose based on the nature of the content, not the topic. If uncertain between adr and rfc: use adr only if the decision is already final."),
+			mcp.Description("Document type, chosen by the nature of the content, not the topic. Use adr only for a final decision; otherwise rfc."),
 			mcp.Required(),
 			mcp.Enum(templates.ValidTypes()...),
 		),
 		mcp.WithString("filename",
-			mcp.Description("URL-safe slug for the filename. Use lowercase letters and hyphens only — no spaces, underscores, or special characters. Do not include the file extension. Example: \"use-postgres\", \"rate-limiting-strategy\"."),
+			mcp.Description("Filename slug: lowercase letters and hyphens, no extension, such as \"use-postgres\"."),
 			mcp.Required(),
 		),
 		mcp.WithString("title",
-			mcp.Description("Human-readable document title. Write as a short descriptive phrase, not a slug. Example: \"Use PostgreSQL for primary persistence\". If omitted, derived from filename."),
+			mcp.Description("Short descriptive title, not a slug, such as \"Use PostgreSQL for primary persistence\". Defaults to the filename."),
 		),
 		mcp.WithString("status",
-			mcp.Description("Initial document status. Valid values: draft, accepted, rejected. Defaults to \"draft\"; set accepted only after the user confirms. rnd: accepted means proceed or refine, rejected means defer or stop. research: accepted means the synthesis is current. evidence: accepted means a second reader confirmed the extract. journey: accepted means the team wants this interaction. scenario: accepted means a reader confirmed the examples against the running system."),
+			mcp.Description("Defaults to \"draft\"; set accepted only after the user confirms."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",
-			mcp.Description(`Markdown body of the document. RECOMMENDED: omit this parameter to use the auto-generated template for the chosen type (it contains all required sections with guidance placeholders). If providing content manually, omit the top-level heading and follow the template section order for the chosen type.
+			mcp.Description(`Markdown body without the top-level heading, in the template's section order. Omit it to get the full template of the type.
 
-Line form follows the type. Graded clauses (spec: Normative Behavior and Failure Behavior; rule: Rule): one requirement per numbered clause, one modal, one active-voice obligated subject — "WHEN <trigger>, the <actor> MUST <response>", error paths as "IF <condition>, THEN ..."; no subjectless passives ("tokens MUST be rotated" obligates nobody); commands, requests, and state changes are WHEN triggers, never grammatical subjects; a clause stays <= 25 words, and a spec body stays <= 120 lines (past it, split the contract by sub-surface rather than growing the document). Procedure steps (guide: Steps; task-type: Steps; plan: Tasks): one numbered step per action, imperative, no modal, <= 20 words. Actor-subject steps (scenario: Flows and Examples; journey: Journeys): the actor from the Actors table opens every step, "<Actor> <action>; the system <observable response>." or "Given|When|Then <observation>.", one action or observation per step, <= 20 words, no modal; every Flows subsection opens with "Anchors: @path, @path"; a scenario or journey body stays <= 120 lines (past it, split by actor). Claim-recording types (adr, rfc, doc, prd, plan, idea, rnd, research, evidence, scenario, journey, cpat, mrd, brd, urd): no BCP 14 modal in a numbered clause — carry the evidence instead (@path, a metric, a commit), or mark the claim [assumption]. ISO 29148 types (brs, strs, syrs, srs): requirements go in the identified table rows the template provides, one requirement ID per row.`),
+Line form follows the type. Graded clauses (spec: Normative Behavior and Failure Behavior; rule: Rule): one requirement per numbered clause, one modal, an active obligated subject — "WHEN <trigger>, the <actor> MUST <response>", errors as "IF <condition>, THEN ..."; no subjectless passives ("tokens MUST be rotated" obligates nobody); requests and state changes are WHEN triggers, never grammatical subjects; <= 25 words a clause; a spec body <= 120 lines, split by sub-surface past it. Procedure steps (guide: Steps; task-type: Steps; plan: Tasks): one imperative action per numbered step, no modal, <= 20 words. Actor-subject steps (scenario: Flows and Examples; journey: Journeys): the actor from the Actors table opens each step, "<Actor> <action>; the system <observable response>." or "Given|When|Then <observation>.", <= 20 words, no modal; each Flows subsection opens with "Anchors: @path, @path"; a body <= 120 lines, split by actor past it. Claim-recording types (adr, rfc, doc, prd, plan, idea, rnd, research, evidence, scenario, journey, cpat, mrd, brd, urd): no BCP 14 modal in a numbered clause; carry evidence (@path, a metric, a commit) or mark [assumption]. ISO 29148 types (brs, strs, syrs, srs): one requirement ID per template table row.`),
 		),
 		mcp.WithString("directory",
-			mcp.Description(`Optional subdirectory inside .archcore/ where the file should be created. Use to organize documents by domain, feature, or team (e.g. "auth", "payments", "infrastructure/k8s"). If omitted, the file is created in the .archcore/ root. Must not contain ".." or start with "/".`),
+			mcp.Description(`Optional subdirectory of .archcore/ by domain or team, such as "auth" or "infra/k8s". No ".." and no leading "/".`),
 		),
 		mcp.WithString("surface",
 			mcp.Description(surfaceParameterDescription),
 			mcp.Enum(templates.SpecSurfaces()...),
 		),
 		mcp.WithArray("tags",
-			mcp.Description(`Optional. Tags for cross-cutting concerns when a document is relevant to multiple teams or domains. Format: lowercase letters, digits, and the characters - _ : |, e.g. "frontend", "team:payments". Source classes for research and evidence: source:primary, source:secondary, source:measurement, source:interview, source:dataset. A scenario or journey carries actor:<type>, component:<name>, nfr:<concern>.`),
+			mcp.Description(`Optional cross-cutting tags: lowercase letters, digits, and - _ : |, such as "team:payments". research and evidence take source:primary|secondary|measurement|interview|dataset; scenario and journey take actor:<type>, component:<name>, nfr:<concern>.`),
 			mcp.WithStringItems(),
 		),
 		mcp.WithTitleAnnotation("Create Document"),
