@@ -268,3 +268,79 @@ func TestSearchForPath_OutlineStaysInsideTheByteBudget(t *testing.T) {
 		t.Error("the budget cut every row")
 	}
 }
+
+// file-context-resolution.spec clause 23: every for_path row carries size,
+// outline and outline_more, also when they are zero or empty.
+func TestFileContextRowsAlwaysCarryTheThreeKeys(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	writeDoc(t, base, "web", "one.rule.md", acceptedDoc("One", "Applies to src/app/ code.\n\n## Only\n\ntext\n"))
+	writeDoc(t, base, "web", "empty.rule.md", "---\ntitle: Empty\nstatus: accepted\n---\n")
+	writeDoc(t, base, "web", "zz.rule.md", acceptedDoc("Zz", "Applies to src/app/ code.\n"))
+
+	result, err := callTool(HandleSearchDocuments(StaticRoot(base)), map[string]any{"for_path": "src/app/a.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp struct {
+		Results []map[string]json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(resultText(t, result)), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) == 0 {
+		t.Fatal("no rows")
+	}
+	for _, row := range resp.Results {
+		for _, key := range []string{"size", "outline", "outline_more"} {
+			if _, ok := row[key]; !ok {
+				t.Errorf("row %s lacks %q", row["path"], key)
+			}
+		}
+		if string(row["outline"]) == "null" {
+			t.Errorf("row %s outline is null, want []", row["path"])
+		}
+	}
+}
+
+// R1-03: an outline entry passed back verbatim selects its section, also when
+// the heading was cut and another heading shares the cut prefix.
+func TestOutlineEntrySelectsItsSectionInGetDocument(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	long := strings.Repeat("Долгий заголовок ", 4)
+	body := "Applies to src/app/ code.\n\n## " + long + "первый\n\none\n\n## " + long + "второй\n\ntwo\n\n## Other\n\nthree\n"
+	writeDoc(t, base, "web", "long.rule.md", acceptedDoc("Long", body))
+
+	result, err := callTool(HandleSearchDocuments(StaticRoot(base)), map[string]any{"for_path": "src/app/a.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resp struct {
+		Results []struct {
+			Path    string   `json:"path"`
+			Outline []string `json:"outline"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(resultText(t, result)), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Results) != 1 || len(resp.Results[0].Outline) != 3 {
+		t.Fatalf("rows = %+v", resp.Results)
+	}
+	text := getDocumentText(t, base, map[string]any{
+		"path":     resp.Results[0].Path,
+		"sections": []any{resp.Results[0].Outline[0]},
+	})
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := payload["sections_missing"]; ok {
+		t.Fatalf("outline entry %q reported missing: %v", resp.Results[0].Outline[0], payload["sections_missing"])
+	}
+	content, _ := payload["content"].(string)
+	if !strings.Contains(content, "one") || !strings.Contains(content, "two") || strings.Contains(content, "three") {
+		t.Errorf("a cut entry must select every heading with its prefix and nothing else: %q", content)
+	}
+}

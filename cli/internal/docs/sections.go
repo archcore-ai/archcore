@@ -69,7 +69,8 @@ func SplitSections(body string) []Section {
 
 // SelectSections keeps the frontmatter of content and the H2 sections whose
 // heading matches a name, compared case-insensitively after trimming, in
-// document order. It returns the names that matched no section, in request
+// document order. A name that ends in "…", the form a for_path outline gives a
+// cut heading, matches every heading that starts with the text before it. It returns the names that matched no section, in request
 // order. The frontmatter always stays, because clients parse it from content.
 func SelectSections(content string, names []string) (string, []string) {
 	normalized := strings.TrimPrefix(strings.ReplaceAll(content, "\r\n", "\n"), "\ufeff")
@@ -82,7 +83,7 @@ func SelectSections(content string, names []string) (string, []string) {
 	for _, s := range SplitSections(body) {
 		hit := false
 		for i, name := range names {
-			if strings.EqualFold(strings.TrimSpace(name), s.Heading) {
+			if headingMatches(name, s.Heading) {
 				found[i], hit = true, true
 			}
 		}
@@ -99,4 +100,14 @@ func SelectSections(content string, names []string) (string, []string) {
 		}
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", missing
+}
+
+// headingMatches compares a requested name with a heading case-insensitively;
+// a trailing "…" turns the comparison into a prefix match.
+func headingMatches(name, heading string) bool {
+	name = strings.TrimSpace(name)
+	if prefix, cut := strings.CutSuffix(name, "…"); cut {
+		return strings.HasPrefix(strings.ToLower(heading), strings.ToLower(prefix))
+	}
+	return strings.EqualFold(name, heading)
 }
