@@ -217,6 +217,10 @@ func checkFrontmatter(raw, relPath string) *statusReport {
 	return r
 }
 
+// maxSingletonTagNames bounds the single-use tags the summary line names; the
+// line states the rest as a count.
+const maxSingletonTagNames = 10
+
 func checkTagHygiene(corpus []docs.Document, scanErr error) *statusReport {
 	r := &statusReport{}
 
@@ -242,10 +246,19 @@ func checkTagHygiene(corpus []docs.Document, scanErr error) *statusReport {
 	// Sorted, because this output is user-visible and also reaches an agent
 	// through the PostToolUse hook: ranging the map made an unchanged corpus
 	// print its warnings in a different order every run.
+	// One line for all of them: a corpus with 33 singletons printed 33 lines.
+	var singles []string
 	for _, tag := range slices.Sorted(maps.Keys(tagCount)) {
 		if tagCount[tag] == 1 {
-			r.warnf("tag %q is used only once (possible typo)", tag)
+			singles = append(singles, tag)
 		}
+	}
+	if len(singles) > 0 {
+		names := strings.Join(singles[:min(len(singles), maxSingletonTagNames)], ", ")
+		if rest := len(singles) - maxSingletonTagNames; rest > 0 {
+			names += fmt.Sprintf(", … +%d more", rest)
+		}
+		r.warnf("%d tag(s) used once (possible typos): %s", len(singles), names)
 	}
 
 	if r.issues() == 0 {

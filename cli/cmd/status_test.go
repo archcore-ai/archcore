@@ -5,7 +5,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -540,42 +539,41 @@ func TestStatus_MalformedFrontmatterBranches(t *testing.T) {
 	}
 }
 
-// TestStatus_SingletonTagWarningsAreOrdered: the warnings came out of a map
-// range, so identical input produced a different order on every run.
+// TestStatus_SingletonTagsSummarizeInOneLine: one warning line per singleton
+// tag printed 33 lines on a field corpus, and the lines came out of a map range
+// in a different order every run.
 //
 // This output is not only read by a person — it reaches an agent through the
 // PostToolUse hook, and it is what a user diffs when comparing two runs. A
 // reordering that means nothing looks like a change that does.
-func TestStatus_SingletonTagWarningsAreOrdered(t *testing.T) {
+func TestStatus_SingletonTagsSummarizeInOneLine(t *testing.T) {
 	t.Parallel()
-	corpus := []docs.Document{{
-		Path: ".archcore/knowledge/a.adr.md",
-		Tags: []string{"zeta", "alpha", "mike", "bravo", "yankee", "delta", "oscar", "kilo"},
-	}}
+	corpus := []docs.Document{
+		{Path: ".archcore/knowledge/a.adr.md", Tags: []string{"zeta", "alpha", "mike", "bravo", "yankee", "delta", "oscar", "kilo", "shared"}},
+		{Path: ".archcore/knowledge/b.adr.md", Tags: []string{"echo", "lima", "golf", "shared"}},
+	}
 
-	var warnings []string
+	var outputs []string
 	for range 20 {
 		var b strings.Builder
 		checkTagHygiene(corpus, nil).writeTo(&b)
-		warnings = append(warnings, b.String())
+		outputs = append(outputs, b.String())
 	}
-
-	for i, got := range warnings {
-		if got != warnings[0] {
-			t.Fatalf("run %d produced a different order for the same corpus:\nfirst:\n%s\ngot:\n%s", i, warnings[0], got)
+	for i, got := range outputs {
+		if got != outputs[0] {
+			t.Fatalf("run %d produced a different output for the same corpus:\nfirst:\n%s\ngot:\n%s", i, outputs[0], got)
 		}
 	}
-	// Sorted, not merely stable: a stable-but-arbitrary order is still a
-	// surprise to anyone scanning the list for a tag.
-	var tags []string
-	for line := range strings.SplitSeq(warnings[0], "\n") {
-		if _, rest, ok := strings.Cut(line, `tag "`); ok {
-			tag, _, _ := strings.Cut(rest, `"`)
-			tags = append(tags, tag)
+	var lines []string
+	for line := range strings.SplitSeq(outputs[0], "\n") {
+		if strings.Contains(line, "used once") {
+			lines = append(lines, line)
 		}
 	}
-	if !slices.IsSorted(tags) {
-		t.Errorf("singleton-tag warnings are not sorted: %v", tags)
+	// Sorted, not merely stable, and cut at ten names with the rest counted.
+	want := "11 tag(s) used once (possible typos): alpha, bravo, delta, echo, golf, kilo, lima, mike, oscar, yankee, … +1 more"
+	if len(lines) != 1 || !strings.Contains(lines[0], want) {
+		t.Errorf("singleton lines = %q, want one line containing %q", lines, want)
 	}
 }
 
