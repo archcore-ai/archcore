@@ -23,7 +23,8 @@ func newCheckCmd() *cobra.Command {
 			"cited paths that resolve nowhere, line anchors, cited code identifiers and «quoted» interface text " +
 			"that no tracked file holds, drafts that code cites as its contract, citations of missing documents, " +
 			"document pairs that share text, and code blocks that copy a tracked file. A scope is a document or a " +
-			"directory under .archcore/. It also reports machine-specific paths and finished draft plans. " +
+			"directory under .archcore/. It also reports machine-specific paths, finished draft plans, documents past " +
+			"their type's write size cap (oversize), and dated revision paragraphs (journal). " +
 			"Each kind holds at most " + strconv.Itoa(advisory.MaxFindingsPerKind) + " findings; omitted counts the rest.\n\n" +
 			"check is a gate: it compares the working tree with the branch's merge base, marks what the branch added as new, " +
 			"and exits 1 when a new finding blocks: an unresolved path in a claim document, a line anchor, a machine path, " +

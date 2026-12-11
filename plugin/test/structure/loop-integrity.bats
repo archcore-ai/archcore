@@ -164,3 +164,38 @@ gate_of() {
   [[ "$describe" == *'Tag each gathered fact `code-says` with its `@path` or `code-cannot-say` with its kind'* ]] \
     || fail "describe does not sort facts into what the code says and what it cannot"
 }
+
+@test "a draft that code cites ranks first in the promotion batch without replacing claim sampling" {
+  local actualize
+  actualize=$(flat "$TRACKS/actualize.md")
+  [[ "$actualize" == *'Judge every `draft_cited_by_code` document first, and put its promotion line first in the batch; the code citation ranks it but verifies no claim.'* ]] \
+    || fail "check 6 does not rank code-cited drafts first"
+  [[ "$actualize" == *'Flag it `spec-wrong` when at least one claim verified, none failed'* ]] \
+    || fail "claim sampling no longer decides a shipped draft"
+}
+
+@test "journal cleanup is one strikable line per finding in the batch, behind the CLI gate" {
+  local actualize
+  actualize=$(flat "$TRACKS/actualize.md")
+  [[ "$actualize" == *'- Journal, cut candidate: run `"${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}/../../bin/cli-gte" 0.16.1` once.'* ]] \
+    || fail "journal fixes are not gated on the CLI version that ships the journal kind"
+  [[ "$actualize" == *'IF it returns `no` or `__NO_CLI__`, THEN offer no journal line.'* ]] \
+    || fail "an older CLI does not degrade silently"
+  [[ "$actualize" == *'offer one strikable line per `journal` finding in the same batch'* ]] \
+    || fail "journal fixes are not lines of the one batch"
+  [[ "$actualize" == *'name the commit that still carries each document, or name an uncommitted document as unrecoverable'* ]] \
+    || fail "journal cuts lack the recovery notice"
+}
+
+@test "instruction-file drift is a report-only deep check outside the managed block" {
+  local actualize
+  actualize=$(flat "$TRACKS/actualize.md")
+  [[ "$actualize" == *'5. **Instruction-file drift.**'* ]] || fail "deep checks have no instruction-file drift check"
+  [[ "$actualize" == *'each counted as one document of the budget'* ]] || fail "instruction files escape the deep-check budget"
+  [[ "$actualize" == *'Skip the text between the `archcore:start` and `archcore:end` markers'* ]] \
+    || fail "the managed block is not excluded"
+  [[ "$actualize" == *'the review never edits an instruction file, because only `import.retire` edits one'* ]] \
+    || fail "instruction-file drift is not report-only"
+  [[ "$actualize" == *'relation candidates, and instruction-file drift — carry no verdict'* ]] \
+    || fail "instruction-file drift is not an observation"
+}
