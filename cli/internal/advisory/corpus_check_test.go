@@ -536,16 +536,18 @@ func TestCheckJournal_DatedEntries(t *testing.T) {
 }
 
 // R1-09: corpus-check.spec#42 counts distinct shared passages, so a passage one
-// document repeats counts once in either filename order.
+// or both documents repeat counts once in either filename order.
 func TestCheckCorpus_DuplicateCountIgnoresFilenameOrder(t *testing.T) {
 	t.Parallel()
 	passage := "The robot reads the cache but never writes it, so a crawler cannot poison an entry for the people who use it."
 	repeated := "---\ntitle: R\nstatus: accepted\n---\n\n" + passage + "\n\nUnrelated words between the two copies here.\n\n" + passage + "\n"
 	once := "---\ntitle: O\nstatus: accepted\n---\n\n" + passage + "\n"
-	for _, names := range [][2]string{{"a.doc.md", "b.doc.md"}, {"b.doc.md", "a.doc.md"}} {
+	twice := "---\ntitle: T\nstatus: accepted\n---\n\n" + passage + "\n\nOther words between the copies there.\n\n" + passage + "\n"
+	for _, docs := range [][4]string{{"a.doc.md", repeated, "b.doc.md", once}, {"b.doc.md", repeated, "a.doc.md", once}, {"a.doc.md", repeated, "b.doc.md", twice}, {"b.doc.md", repeated, "a.doc.md", twice}} {
+		names := [2]string{docs[0], docs[2]}
 		base := stalenessRepo(t)
-		writeArchcoreDoc(t, base, names[0], repeated)
-		writeArchcoreDoc(t, base, names[1], once)
+		writeArchcoreDoc(t, base, docs[0], docs[1])
+		writeArchcoreDoc(t, base, docs[2], docs[3])
 		gitCommit(t, base, "seed")
 		var counts []int
 		for _, f := range checkCorpus(t, base).Findings {

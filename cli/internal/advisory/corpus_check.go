@@ -961,12 +961,24 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 			}
 		}
 	}
-	// A passage starts at each shared run of a document that does not continue
-	// the run before it. Each side of a pair counts its own passages, and the
-	// pair keeps the smaller count, so a passage one side repeats counts once
-	// whatever the filename order.
-	sides := map[pair]int{}
-	last := map[pair]int{}
+	// A passage is a stretch of consecutive runs a document shares with the
+	// other one. Each side keys its passages by their run ids, so a passage a
+	// side repeats counts once; the pair keeps the smaller side, which makes the
+	// count the same in either filename order.
+	type open struct {
+		at  int
+		key uint64
+	}
+	seen := map[pair]map[uint64]bool{}
+	current := map[pair]open{}
+	closePassage := func(side pair) {
+		if o, ok := current[side]; ok {
+			if seen[side] == nil {
+				seen[side] = map[uint64]bool{}
+			}
+			seen[side][o.key] = true
+		}
+	}
 	for i, runs := range positions {
 		for j, id := range runs {
 			docsWith := more[id]
@@ -979,17 +991,22 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 					continue
 				}
 				side := pair{i, o}
-				if at, ok := last[side]; !ok || at != j-1 {
-					sides[side]++
+				passage, ok := current[side]
+				if !ok || passage.at != j-1 {
+					closePassage(side)
+					passage = open{key: 14695981039346656037}
 				}
-				last[side] = j
+				current[side] = open{at: j, key: (passage.key ^ uint64(id)) * 1099511628211}
 			}
 		}
 	}
+	for side := range current {
+		closePassage(side)
+	}
 	passages := map[pair]int{}
-	for side, n := range sides {
+	for side, keys := range seen {
 		if side.a < side.b {
-			passages[side] = min(n, sides[pair{side.b, side.a}])
+			passages[side] = min(len(keys), len(seen[pair{side.b, side.a}]))
 		}
 	}
 	pairs := slices.Collect(maps.Keys(passages))
