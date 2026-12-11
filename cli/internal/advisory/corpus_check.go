@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path"
@@ -36,6 +37,8 @@ const (
 	CheckRestatedCode      CheckKind = "restated_code"
 	CheckMachinePath       CheckKind = "machine_path"
 	CheckFinishedPlan      CheckKind = "finished_plan"
+	CheckOversize          CheckKind = "oversize"
+	CheckJournal           CheckKind = "journal"
 )
 
 // MaxFindingsPerKind bounds the findings of one kind in the output, so a corpus
@@ -192,6 +195,7 @@ func (c *checkRun) run(scope, tracked []string, trackedErr error) error {
 	c.references(live, tracked)
 	c.duplicates(live)
 	c.machinePaths(live)
+	c.oversize(live)
 	c.finishedPlans(live, all)
 	if trackedErr != nil {
 		for _, k := range []CheckKind{CheckUnresolvedPath, CheckMissingIdentifier, CheckMissingString, CheckDraftCitedByCode, CheckDanglingCodeCite, CheckRestatedCode} {
@@ -430,6 +434,21 @@ func (c *checkRun) machinePaths(live []docs.Document) {
 				seen[p] = true
 				c.add(CheckFinding{Kind: CheckMachinePath, Doc: d.Path, Subject: p, Normative: normativeRe.MatchString(line), Line: clip(line)})
 			}
+		}
+	}
+}
+
+// oversize reports a document whose body passes the cap of its type, by the
+// predicate of the write-time size_cap warning (corpus-check.spec#35).
+func (c *checkRun) oversize(live []docs.Document) {
+	for _, d := range live {
+		limit, capped := templates.MaxBodyLines[d.Type]
+		if !capped {
+			continue
+		}
+		_, body, _ := templates.SplitDocument([]byte(c.raw[d.Path]))
+		if n := templates.BodyLines(body); n > limit {
+			c.add(CheckFinding{Kind: CheckOversize, Doc: d.Path, Count: n, Evidence: fmt.Sprintf("cap %d", limit)})
 		}
 	}
 }

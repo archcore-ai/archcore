@@ -3,6 +3,7 @@ package advisory
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,5 +171,35 @@ func TestCheckCorpus_OutsideGitSkipsWithReason(t *testing.T) {
 	}
 	if got.Totals[CheckLineAnchor] != 1 {
 		t.Errorf("line_anchor must still run outside git: %+v", got)
+	}
+}
+
+func linesOf(n int) string {
+	lines := make([]string, n)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("Line %d.", i+1)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// TestCheckOversize pins corpus-check.spec#35: a body past the cap of its type
+// is one oversize finding, at the cap it is none, and an uncapped type is none.
+func TestCheckOversize(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeArchcoreDoc(t, base, "at-cap.spec.md", "---\ntitle: A\nstatus: draft\n---\n\n"+linesOf(120)+"\n")
+	writeArchcoreDoc(t, base, "past-cap.spec.md", "---\ntitle: B\nstatus: draft\n---\n\n"+linesOf(121)+"\n")
+	writeArchcoreDoc(t, base, "long.plan.md", "---\ntitle: C\nstatus: draft\n---\n\n"+linesOf(500)+"\n")
+	writeArchcoreDoc(t, base, "gone.spec.md", "---\ntitle: D\nstatus: rejected\n---\n\n"+linesOf(200)+"\n")
+	gitCommit(t, base, "seed")
+
+	var got []CheckFinding
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckOversize {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].Doc != ".archcore/past-cap.spec.md" || got[0].Count != 121 || got[0].Evidence != "cap 120" {
+		t.Errorf("oversize = %+v, want one on past-cap.spec.md with count 121 and cap 120", got)
 	}
 }

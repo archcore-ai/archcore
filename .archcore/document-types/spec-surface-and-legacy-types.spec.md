@@ -56,7 +56,7 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 - The enum of `create_document` holds 23 values; legacy-type search ranks in @cli/internal/mcp/tools/search_documents.go do not change.
 - File names, paths, `.sync-state.json`, relation records, and `settings.json` keep the v0.15.13 format.
 - The session-start output, including the CORPUS line, does not change.
-- No `archcore check` kind is added.
+- No blocking `archcore check` kind is added.
 - Findings of behaviors 10–13 are advice; no tool call fails because of them.
 - A `spec` without `surface` receives exactly the precision findings that v0.15.13 reports for it.
 - Quality words: latency, throughput, availability, response time, memory, CPU, error rate, uptime.
