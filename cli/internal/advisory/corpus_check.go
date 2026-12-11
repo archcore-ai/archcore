@@ -534,9 +534,9 @@ var (
 	// "Session of 2026-12-01". A bare "On <date>" opens a measurement as often as
 	// a log entry and is not matched.
 	datedOpenerRe = regexp.MustCompile(`(?i)^(?:#{1,6}\s+|[-*+]\s+|[0-9]+\.\s+)?[*_]*(?:session of|(?:amended|updated|changed|reopened|revised|reviewed|settled|added)(?: on)?|сессия от|(?:обновлено|изменено|дополнено|пересмотрено)(?: от)?)\s+[0-9]{4}-[0-9]{2}-[0-9]{2}\b`)
-	// datedLabelRe matches a list item whose label carries a date in
-	// parentheses before a colon: "- Rule 5 (owner, 2026-11-05): ...".
-	datedLabelRe = regexp.MustCompile(`^\s*[-*+]\s+[^()\n]{1,60}\((?:[^()\n]{1,40},\s*)?[0-9]{4}-[0-9]{2}-[0-9]{2}(?:\):|:)`)
+	// datedLabelRe matches a list item whose label carries "(<who>, <date>):",
+	// the form corpus-check.spec Surface defines: "- Rule 5 (owner, 2026-11-05): ...".
+	datedLabelRe = regexp.MustCompile(`^\s*[-*+]\s+[^()\n]{1,60}\([^(),\n]{1,40},\s*[0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
 )
 
 // datedEntries returns the body lines, numbered from 1, that open a dated

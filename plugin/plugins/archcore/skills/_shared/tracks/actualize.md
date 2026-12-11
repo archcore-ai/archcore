@@ -223,7 +223,7 @@ draft. The forms per finding:
 - Cut: remove the code-says part and keep the rest; replace a removed list
   with one `@path` when the reader needs the location.
 - Journal, cut candidate: run `"${CLAUDE_SKILL_DIR:-<absolute dir of the executing SKILL.md>}/../../bin/cli-gte" 0.16.1` once. IF it returns `no` or `__NO_CLI__`, THEN offer no journal line. IF it returns `yes`, THEN offer one strikable line per `journal` finding in the same batch: the document, `line`, the paragraph's first words, recommended answer "cut".
-  Cut only the dated revision paragraphs, never a live clause beside them. Before asking, name the commit that still carries each document, or name an uncommitted document as unrecoverable.
+  Before the line, read every dated paragraph the finding counts. IF a paragraph still states a current decision, requirement, or status provenance, THEN keep it or rewrite it as current prose without the date, and name that rewrite in the line. Cut only the paragraphs that hold obsolete history. IF no obsolete paragraph remains, THEN offer no cut line for that finding. Before asking, name the commit that still carries each document, or name an uncommitted document as unrecoverable.
 - Shipped draft, `spec-wrong`: propose `accepted`; apply it only after the
   user accepts that document by name.
 - Hung plans, `spec-wrong`: one line per plan in the same batch (filename,

@@ -185,6 +185,10 @@ gate_of() {
     || fail "journal fixes are not lines of the one batch"
   [[ "$actualize" == *'name the commit that still carries each document, or name an uncommitted document as unrecoverable'* ]] \
     || fail "journal cuts lack the recovery notice"
+  [[ "$actualize" == *'IF a paragraph still states a current decision, requirement, or status provenance, THEN keep it or rewrite it as current prose without the date'* ]] \
+    || fail "a journal cut can remove a live decision"
+  [[ "$actualize" == *'IF no obsolete paragraph remains, THEN offer no cut line for that finding.'* ]] \
+    || fail "a journal finding with only live text still gets a cut line"
 }
 
 @test "instruction-file drift is a report-only deep check outside the managed block" {
