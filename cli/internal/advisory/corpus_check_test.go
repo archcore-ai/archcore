@@ -531,6 +531,31 @@ func TestCheckJournal_DatedEntries(t *testing.T) {
 	}
 }
 
+// R1-09: excerpts that overlap in one document but stand apart in the other
+// are separate passages; corpus-check.spec#42 counts a passage only where its
+// runs follow each other in both documents.
+func TestCheckCorpus_DuplicateCountSplitsExcerptsApartInTheOther(t *testing.T) {
+	t.Parallel()
+	w := strings.Fields("alpha bravo charlie delta echo foxtrot golf hotel india juliet")
+	joined := "---\ntitle: J\nstatus: accepted\n---\n\n" + strings.Join(w, " ") + ".\n"
+	apart := "---\ntitle: S\nstatus: accepted\n---\n\n" + strings.Join(w[0:8], " ") + ".\n\nzulu.\n\n" + strings.Join(w[1:9], " ") + ".\n\nyankee.\n\n" + strings.Join(w[2:10], " ") + ".\n"
+	for _, docs := range [][4]string{{"a.doc.md", joined, "b.doc.md", apart}, {"b.doc.md", joined, "a.doc.md", apart}} {
+		base := stalenessRepo(t)
+		writeArchcoreDoc(t, base, docs[0], docs[1])
+		writeArchcoreDoc(t, base, docs[2], docs[3])
+		gitCommit(t, base, "seed")
+		var counts []int
+		for _, f := range checkCorpus(t, base).Findings {
+			if f.Kind == CheckDuplicateText {
+				counts = append(counts, f.Count)
+			}
+		}
+		if len(counts) != 1 || counts[0] != 3 {
+			t.Errorf("joined in %s: counts = %v, want one finding with count 3", docs[0], counts)
+		}
+	}
+}
+
 // R1-09: corpus-check.spec#42 counts distinct shared passages, so a passage one
 // or both documents repeat counts once in either filename order.
 func TestCheckCorpus_DuplicateCountIgnoresFilenameOrder(t *testing.T) {

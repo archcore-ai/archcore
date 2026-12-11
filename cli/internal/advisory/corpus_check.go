@@ -961,10 +961,20 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 			}
 		}
 	}
-	// A passage is a stretch of consecutive runs a document shares with the
-	// other one. Each side keys its passages by their run ids, so a passage a
-	// side repeats counts once; the pair keeps the smaller side, which makes the
-	// count the same in either filename order.
+	// A passage is a stretch of runs that follow each other in both documents
+	// (corpus-check.spec#42). Each side keys its passages by their run ids, so
+	// a passage a side repeats counts once; the pair keeps the smaller side,
+	// which makes the count the same in either filename order.
+	counted := func(id int32) bool { n := len(more[id]); return n > 0 && n+1 < boilerplateShingleDocs }
+	type step struct{ doc, prev, id int32 }
+	follows := map[step]bool{}
+	for i, runs := range positions {
+		for j := 1; j < len(runs); j++ {
+			if counted(runs[j-1]) && counted(runs[j]) {
+				follows[step{int32(i), runs[j-1], runs[j]}] = true
+			}
+		}
+	}
 	type open struct {
 		at  int
 		key uint64
@@ -981,8 +991,7 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 	}
 	for i, runs := range positions {
 		for j, id := range runs {
-			docsWith := more[id]
-			if len(docsWith) == 0 || len(docsWith)+1 >= boilerplateShingleDocs {
+			if !counted(id) {
 				continue
 			}
 			for _, other := range owners(id) {
@@ -992,7 +1001,7 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 				}
 				side := pair{i, o}
 				passage, ok := current[side]
-				if !ok || passage.at != j-1 {
+				if !ok || passage.at != j-1 || !follows[step{other, runs[j-1], id}] {
 					closePassage(side)
 					passage = open{key: 14695981039346656037}
 				}
