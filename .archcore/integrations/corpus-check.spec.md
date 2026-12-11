@@ -77,13 +77,13 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 35. WHEN a body passes its type's cap in `templates.MaxBodyLines`, the check MUST report `oversize` with the line count and cap.
 36. WHEN a body that is not a plan or a spec without `surface` holds a write-time journal pattern, the check MUST report `journal`.
 37. The check MUST NOT count an `oversize` or `journal` finding as blocking.
-38. The check MUST read the evidence of every `unresolved_path` from one `git log` without a full diff and one `git show` of the newest commits.
-38a. IF that pass fails or is cut, THEN the check MUST ask `git log -1` once for each distinct path the complete commits left unanswered.
+38. The check MUST read the newest commit of each distinct `unresolved_path` from one `git log -1` of that path alone.
+38a. IF the `git log -1` of one path fails or is cut, THEN the check MUST keep `never-tracked` for that path only.
 38b. IF git cannot list a known commit's renames whole, THEN the check MUST keep that commit in `evidence` with `rename unknown`.
 39. The check MUST NOT take a code identifier or «interface text» inside a code block as a claim.
 40. The check MUST NOT report `missing_string` for «interface text» that a prohibition line quotes after its keyword.
 41. The check MUST NOT count an eight-word run inside a code block toward `duplicate_text`.
-42. The check MUST set the `count` of a `duplicate_text` finding to the number of distinct shared passages.
+42. The check MUST set the `count` of a `duplicate_text` finding to the number of distinct shared passages, where a passage is a stretch of runs that follow each other in both documents.
 43. WHEN one `duplicate_text` document's type ranks higher in `rule`, `adr`, `spec`, `doc`, the check MUST name it in `owner`.
 44. WHEN a body that is not a plan holds two or more dated entries, the check MUST report `journal`.
 
@@ -91,7 +91,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 - Constraint: each kind MUST NOT exceed 40 findings; `omitted` counts the rest.
 - Constraint: the pass MUST read each scanned file at most once.
-- Constraint: the code scan MUST NOT run more than 8 workers that hold one file each; the result does not depend on the schedule.
+- Constraint: the code scan MUST NOT run more than 8 workers that hold one file each, nor path evidence more than 8 git processes; neither result depends on the schedule. Path evidence passes no git option that git 2.22 lacks, reads renames from one `git diff-tree -M` per distinct newest commit against its first parent, and gives the same result under `diff.relative=true`.
 - Constraint: an `unresolved_path`, `missing_identifier`, or `missing_string` finding MUST carry in `line` the first live cited line, trimmed and cut to 200 runes, so the review decides it without a second lookup.
 - Invariant: a finding is a settled lookup, never a verdict; the review decides each one. The exit code reflects only new blocking findings.
 - Invariant: the `findings` list stays the full list of today, so a reader of the earlier output keeps working; `new`, `new_totals`, and `base` are additive.

@@ -131,12 +131,12 @@ Every change is additive: released plugins read `findings`, tool names, paramete
 
 ### Phase 4: Check runtime and dead paths
 
-15. [x] T15 Read the evidence of every unresolved path from one git log and one git show
+15. [x] T15 Read the evidence of every unresolved path from one git log -1 per path and one git diff-tree per commit on a bounded pool
 
-    - files: @cli/internal/git/git.go @cli/internal/git/git_test.go @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
+    - files: @cli/internal/git/git.go @cli/internal/git/path_history_test.go @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
     - covers: corpus-check#2, corpus-check#38
-    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes -v` reports PASS
-    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes -v` @ ead0a92c
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitOncePerPathAndCommit -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitOncePerPathAndCommit -v` @ bfb99124
 
 16. [x] T16 Name the target of a cited directory that moved as a whole with moved to
 
