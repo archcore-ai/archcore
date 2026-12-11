@@ -1,6 +1,8 @@
 package advisory
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"archcore-cli/internal/docs"
@@ -91,5 +93,21 @@ func TestBuildCorpus_SpansBothHalvesOfTheAllowlist(t *testing.T) {
 	}
 	if unranked == 0 {
 		t.Error("corpus holds only ranked types: the benchmark never rejects a document by type")
+	}
+}
+
+// BenchmarkCheckCorpus runs archcore check over a committed corpus with code to
+// scan, the base pass skipped (clean tree, base = HEAD) as on a field run.
+func BenchmarkCheckCorpus(b *testing.B) {
+	base := testsupport.NewGitRepo(b, benchCorpus(b, 300))
+	for i := range 2000 {
+		testsupport.WriteFile(b, base, fmt.Sprintf("src/pkg%02d/file%04d.go", i%40, i), fmt.Sprintf("package pkg\n\nfunc Handle%04d() string { return \"value %d\" }\n", i, i))
+	}
+	testsupport.GitCommit(b, base, "seed")
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := CheckCorpusFor(context.Background(), base, nil); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

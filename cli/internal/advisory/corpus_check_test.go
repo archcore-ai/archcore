@@ -312,3 +312,27 @@ func TestCheckCorpus_MovedDirectoryNamesItsTarget(t *testing.T) {
 	}
 	t.Errorf("no unresolved_path finding on the moved directory")
 }
+
+// TestReadScanned_SkipsFilesPastTheCap pins the size cap of the scan after the
+// per-file stat moved onto the open descriptor.
+func TestReadScanned_SkipsFilesPastTheCap(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	at := filepath.Join(dir, "at-cap.go")
+	past := filepath.Join(dir, "past-cap.go")
+	if err := os.WriteFile(at, make([]byte, maxScannedFileBytes), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(past, make([]byte, maxScannedFileBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, ok := readScanned(at); !ok || len(data) != maxScannedFileBytes {
+		t.Errorf("at the cap: ok = %v, len = %d, want the whole file", ok, len(data))
+	}
+	if _, ok := readScanned(past); ok {
+		t.Errorf("past the cap: the file was read")
+	}
+	if _, ok := readScanned(filepath.Join(dir, "missing.go")); ok {
+		t.Errorf("a missing file was read")
+	}
+}
