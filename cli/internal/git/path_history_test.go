@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,7 +49,8 @@ func TestPathHistory_NestedProjectIgnoresDiffRelative(t *testing.T) {
 }
 
 // R2-01: a merge whose resolution deletes a file both parents hold is that
-// file's newest touch.
+// file's newest touch, and a path the merge only brought in keeps its side
+// commit whatever other path is asked with it.
 func TestPathHistory_MergeResolutionDeletionIsTheNewestTouch(t *testing.T) {
 	requireGit(t)
 	t.Parallel()
@@ -56,6 +58,7 @@ func TestPathHistory_MergeResolutionDeletionIsTheNewestTouch(t *testing.T) {
 	runGit(t, dir, "checkout", "-q", "-b", "side")
 	testsupport.WriteFile(t, dir, "side.txt", "s\n")
 	testsupport.GitCommit(t, dir, "side")
+	side := headSHA(t, dir, "HEAD")
 	runGit(t, dir, "checkout", "-q", "-")
 	testsupport.WriteFile(t, dir, "x.txt", "x2\n")
 	testsupport.GitCommit(t, dir, "main")
@@ -70,25 +73,40 @@ func TestPathHistory_MergeResolutionDeletionIsTheNewestTouch(t *testing.T) {
 	if merge := headSHA(t, dir, "HEAD"); got["f.txt"].Commit != merge {
 		t.Errorf("f.txt = %+v, want the merge %s", got["f.txt"], merge)
 	}
+	for _, paths := range [][]string{{"side.txt"}, {"side.txt", "f.txt"}} {
+		got, err := PathHistory(context.Background(), dir, paths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got["side.txt"].Commit != side {
+			t.Errorf("side.txt asked with %q = %+v, want the side commit %s", paths, got["side.txt"], side)
+		}
+	}
 }
 
-// historyRepo has a moved file a, a deleted file b, an edited file c, and a
-// file d only the first commit touched.
+// historyRepo has a moved file a, a deleted file b, an edited file c, a file d
+// only the first commit touched, and a directory e whose two files are deleted
+// one commit apart.
 func historyRepo(t *testing.T) string {
 	t.Helper()
-	dir := initRepo(t, map[string]string{"a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n", "d.txt": "d\n"})
+	dir := initRepo(t, map[string]string{"a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n", "d.txt": "d\n", "e/x.txt": "x\n", "e/y.txt": "y\n"})
 	runGit(t, dir, "mv", "a.txt", "a2.txt")
 	testsupport.GitCommit(t, dir, "move a")
 	runGit(t, dir, "rm", "-q", "b.txt")
 	testsupport.GitCommit(t, dir, "drop b")
 	testsupport.WriteFile(t, dir, "c.txt", "c2\n")
 	testsupport.GitCommit(t, dir, "edit c")
+	runGit(t, dir, "rm", "-q", "e/x.txt")
+	testsupport.GitCommit(t, dir, "drop e/x")
+	runGit(t, dir, "rm", "-q", "e/y.txt")
+	testsupport.GitCommit(t, dir, "drop e/y")
 	return dir
 }
 
-// fakeGit puts a git wrapper first on PATH that logs each call and fails or
-// overfills the answers mode names; it returns the call log path.
-func fakeGit(t *testing.T, mode string) string {
+// fakeGit puts a git wrapper first on PATH that logs each call. A call whose
+// arguments match the shell pattern fails when action is "fail", and comes back
+// cut when action is "cut"; it returns the call log path.
+func fakeGit(t *testing.T, pattern, action string) string {
 	t.Helper()
 	real, err := exec.LookPath("git")
 	if err != nil {
@@ -100,15 +118,11 @@ func fakeGit(t *testing.T, mode string) string {
 	// three bytes, then filler passes the output cap.
 	script := `#!/bin/sh
 echo "$*" >> '` + calls + `'
-cut=no
-case "` + mode + `:$*" in
-prefix-fails:*rev-parse*) exit 1 ;;
-show-fails:*" show "*) exit 1 ;;
-log-fails:*" log "*) case "$*" in *" -1 "*) ;; *) exit 1 ;; esac ;;
-show-cut:*" show "*) cut=yes ;;
-log-cut:*" log "*) case "$*" in *" -1 "*) ;; *) cut=yes ;; esac ;;
+case "$*" in
+` + pattern + `) ;;
+*) exec '` + real + `' "$@" ;;
 esac
-if [ $cut = no ]; then exec '` + real + `' "$@"; fi
+if [ ` + action + ` = fail ]; then exit 129; fi
 '` + real + `' "$@" > '` + calls + `.out'
 st=$?
 size=$(wc -c < '` + calls + `.out')
@@ -123,91 +137,102 @@ exit $st
 	return calls
 }
 
-func countCalls(t *testing.T, calls string) (logs, singles, shows int) {
+func countCalls(t *testing.T, calls string) (logs, diffs int) {
 	t.Helper()
 	data, err := os.ReadFile(calls)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
-		switch {
-		case strings.Contains(line, " log ") && strings.Contains(line, " -1 "):
-			singles++
-		case strings.Contains(line, " log "):
-			logs++
-		case strings.Contains(line, " show "):
-			shows++
-		}
-	}
-	return logs, singles, shows
+	logs = strings.Count(string(data), " log -1 ")
+	diffs = strings.Count(string(data), " diff-tree ")
+	return logs, diffs
 }
 
 // TestPathHistory_EachStepDegrades pins every row of the path evidence table:
-// what a failed or cut step leaves, and that the calls stay bounded.
+// what a failed or cut call leaves, that it touches only its own path or
+// commit, and that the calls stay one per path and one per commit.
 func TestPathHistory_EachStepDegrades(t *testing.T) {
 	requireGit(t)
-	paths := []string{"a.txt", "b.txt", "c.txt", "d.txt", "never.txt"}
-	for _, tc := range []struct {
-		mode                 string
-		logs, singles, shows int
-		wantErr              bool
-		check                func(t *testing.T, got map[string]PathMove)
-	}{
-		{mode: "none", logs: 1, singles: 0, shows: 1, check: func(t *testing.T, got map[string]PathMove) {
-			if got["a.txt"].MovedTo != "a2.txt" || len(got) != 4 {
-				t.Errorf("history = %+v, want four paths and the move of a", got)
+	paths := []string{"a.txt", "b.txt", "c.txt", "d.txt", "never.txt", "e/", "e/x.txt"}
+	whole := func(t *testing.T, got map[string]PathMove, except ...string) {
+		t.Helper()
+		for _, p := range []string{"a.txt", "b.txt", "c.txt", "d.txt", "e", "e/x.txt"} {
+			if !slices.Contains(except, p) && (got[p].Commit == "" || got[p].RenameUnknown) {
+				t.Errorf("%s = %+v, want its commit and a known rename", p, got[p])
 			}
+		}
+		if !slices.Contains(except, "a.txt") && got["a.txt"].MovedTo != "a2.txt" {
+			t.Errorf("a.txt = %+v, want moved to a2.txt", got["a.txt"])
+		}
+		if _, ok := got["never.txt"]; ok {
+			t.Errorf("never.txt = %+v, want absent", got["never.txt"])
+		}
+	}
+	for _, tc := range []struct {
+		name, pattern, action string
+		logs, diffs           int
+		wantErr               bool
+		check                 func(t *testing.T, dir string, got map[string]PathMove)
+	}{
+		{name: "none", pattern: "no-match", action: "fail", logs: 7, diffs: 5, check: func(t *testing.T, _ string, got map[string]PathMove) {
+			whole(t, got)
 		}},
-		{mode: "prefix-fails", wantErr: true, check: func(t *testing.T, got map[string]PathMove) {
+		{name: "prefix-fails", pattern: "*rev-parse*", action: "fail", wantErr: true, check: func(t *testing.T, _ string, got map[string]PathMove) {
 			if len(got) != 0 {
 				t.Errorf("history = %+v, want none", got)
 			}
 		}},
-		{mode: "log-fails", logs: 1, singles: 5, shows: 1, wantErr: true, check: func(t *testing.T, got map[string]PathMove) {
-			if got["a.txt"].MovedTo != "a2.txt" || got["d.txt"].Commit == "" || len(got) != 4 {
-				t.Errorf("history = %+v, want every tracked path from the single lookups", got)
+		// R3-01: a git without --no-relative or --diff-merges still answers.
+		{name: "old-git", pattern: "*--no-relative*|*--diff-merges*", action: "fail", logs: 7, diffs: 5, check: func(t *testing.T, _ string, got map[string]PathMove) {
+			whole(t, got)
+		}},
+		// R3-02: the directory's failed log does not borrow its child's commit.
+		{name: "log-fails", pattern: `*log*--\ e/`, action: "fail", logs: 7, diffs: 4, wantErr: true, check: func(t *testing.T, dir string, got map[string]PathMove) {
+			whole(t, got, "e")
+			if _, ok := got["e"]; ok {
+				t.Errorf("e = %+v, want absent after its log failed", got["e"])
+			}
+			if got["e/x.txt"].Commit != headSHA(t, dir, "HEAD~1") {
+				t.Errorf("e/x.txt = %+v, want its own commit", got["e/x.txt"])
 			}
 		}},
-		{mode: "log-cut", logs: 1, singles: 2, shows: 1, wantErr: true, check: func(t *testing.T, got map[string]PathMove) {
-			if got["a.txt"].MovedTo != "a2.txt" || got["d.txt"].Commit == "" || len(got) != 4 {
-				t.Errorf("history = %+v, want d from its single lookup and the rest from the log", got)
+		{name: "log-cut", pattern: `*log*--\ b.txt`, action: "cut", logs: 7, diffs: 4, wantErr: true, check: func(t *testing.T, _ string, got map[string]PathMove) {
+			whole(t, got, "b.txt")
+			if _, ok := got["b.txt"]; ok {
+				t.Errorf("b.txt = %+v, want absent after its log was cut", got["b.txt"])
 			}
 		}},
-		{mode: "show-fails", logs: 1, singles: 0, shows: 1, wantErr: true, check: func(t *testing.T, got map[string]PathMove) {
-			for _, p := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
+		{name: "diff-fails", pattern: "*diff-tree*", action: "fail", logs: 7, diffs: 5, wantErr: true, check: func(t *testing.T, _ string, got map[string]PathMove) {
+			for _, p := range []string{"a.txt", "b.txt", "c.txt", "e", "e/x.txt"} {
 				if got[p].Commit == "" || !got[p].RenameUnknown || got[p].MovedTo != "" {
 					t.Errorf("%s = %+v, want its commit kept with the rename unknown", p, got[p])
 				}
 			}
-		}},
-		{mode: "show-cut", logs: 1, singles: 0, shows: 3, wantErr: true, check: func(t *testing.T, got map[string]PathMove) {
-			unknown := 0
-			for _, p := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
-				if got[p].Commit == "" {
-					t.Errorf("%s lost its known commit: %+v", p, got[p])
-				}
-				if got[p].RenameUnknown {
-					unknown++
-				}
+			if got["d.txt"].Commit == "" || got["d.txt"].RenameUnknown {
+				t.Errorf("d.txt = %+v, want the root commit, which renames nothing", got["d.txt"])
 			}
-			if unknown != 1 {
-				t.Errorf("history = %+v, want exactly the overflowing commit's path unknown", got)
+		}},
+		// R1-04: a cut listing of one commit keeps its sha, and only that commit's path is unknown.
+		{name: "diff-cut", pattern: "*diff-tree*MOVE", action: "cut", logs: 7, diffs: 5, wantErr: true, check: func(t *testing.T, dir string, got map[string]PathMove) {
+			whole(t, got, "a.txt")
+			if got["a.txt"].Commit != headSHA(t, dir, "HEAD~4") || !got["a.txt"].RenameUnknown || got["a.txt"].MovedTo != "" {
+				t.Errorf("a.txt = %+v, want its commit kept with the rename unknown", got["a.txt"])
 			}
 		}},
 	} {
-		t.Run(tc.mode, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			dir := historyRepo(t)
-			calls := fakeGit(t, tc.mode)
+			calls := fakeGit(t, strings.ReplaceAll(tc.pattern, "MOVE", headSHA(t, dir, "HEAD~4")), tc.action)
 			got, err := PathHistory(context.Background(), dir, paths)
 			if (err != nil) != tc.wantErr {
 				t.Errorf("err = %v, want error %v", err, tc.wantErr)
 			}
-			tc.check(t, got)
-			if tc.mode == "prefix-fails" {
+			tc.check(t, dir, got)
+			if tc.name == "prefix-fails" {
 				return
 			}
-			if logs, singles, shows := countCalls(t, calls); logs != tc.logs || singles != tc.singles || shows != tc.shows {
-				t.Errorf("calls: log %d, log -1 %d, show %d; want %d, %d, %d", logs, singles, shows, tc.logs, tc.singles, tc.shows)
+			if logs, diffs := countCalls(t, calls); logs != tc.logs || diffs != tc.diffs {
+				t.Errorf("calls: log -1 %d, diff-tree %d; want %d, %d", logs, diffs, tc.logs, tc.diffs)
 			}
 		})
 	}

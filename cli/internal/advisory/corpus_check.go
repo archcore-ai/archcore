@@ -400,7 +400,7 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 
 // pathEvidence sets the evidence of the unresolved_path findings at the given
 // indexes: the last commit that touched each path, and where it moved the path.
-// git.PathHistory owns the git calls and their fallbacks; a path it could not
+// git.PathHistory owns the git calls, one per path; a path it could not
 // answer keeps never-tracked, the fail-open reading. The base run needs
 // identities only, and its tree is no repository.
 func (c *checkRun) pathEvidence(indexes []int) {

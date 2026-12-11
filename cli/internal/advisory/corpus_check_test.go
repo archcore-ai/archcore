@@ -242,11 +242,11 @@ func TestCheckJournal(t *testing.T) {
 	}
 }
 
-// TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes pins
+// TestCheckCorpus_PathEvidenceCallsGitOncePerPathAndCommit pins
 // corpus-check.spec#38: the evidence of every unresolved path comes from one
-// log and one show, not two git processes per path, keeps the moved-to form,
-// and the log lists no full diff, which held about 290 MB on a large corpus.
-func TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes(t *testing.T) {
+// log -1 per path and one diff-tree per distinct newest commit, keeps the
+// moved-to form, and never lists a full diff.
+func TestCheckCorpus_PathEvidenceCallsGitOncePerPathAndCommit(t *testing.T) {
 	realGit, err := exec.LookPath("git")
 	if err != nil {
 		t.Skip("git not found")
@@ -284,13 +284,9 @@ func TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var logs, shows int
-	for line := range strings.SplitSeq(string(log), "\n") {
-		logs += strings.Count(line, " log ")
-		shows += strings.Count(line, " show ")
-	}
-	if logs != 1 || shows != 1 || strings.Contains(string(log), "--full-diff") {
-		t.Errorf("git log calls = %d, git show calls = %d, want 1 and 1 and no --full-diff:\n%s", logs, shows, log)
+	logs, diffs := strings.Count(string(log), " log -1 "), strings.Count(string(log), " diff-tree ")
+	if logs != 3 || diffs != 1 || strings.Contains(string(log), "--full-diff") || strings.Contains(string(log), " show ") {
+		t.Errorf("git log -1 calls = %d, diff-tree calls = %d, want 3 and 1, no show and no --full-diff:\n%s", logs, diffs, log)
 	}
 }
 

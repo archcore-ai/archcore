@@ -314,16 +314,3 @@ func TestPathHistory_NestedProjectKeysByProjectPath(t *testing.T) {
 		t.Errorf("renamed file = %+v, want target src/b.go relative to the project", got["src/a.go"])
 	}
 }
-
-// R1-04: a cut answer publishes only commits whose records are complete.
-func TestParseNameStatus_CutDropsTheUnfinishedCommit(t *testing.T) {
-	t.Parallel()
-	raw := "\x00aaaa\n\x00R100\x00old/a\x00new/a\x00\x00bbbb\n\x00R100\x00old/b\x00ne"
-	commits := parseNameStatus(raw, true)
-	if len(commits) != 1 || commits[0].sha != "aaaa" || len(commits[0].renames) != 1 {
-		t.Errorf("cut parse = %+v, want only the complete first commit", commits)
-	}
-	if all := parseNameStatus(raw[:strings.LastIndex(raw, "\x00ne")]+"\x00new/b\x00", false); len(all) != 2 || all[1].renames[0][1] != "new/b" {
-		t.Errorf("full parse = %+v, want two commits", all)
-	}
-}
