@@ -388,3 +388,29 @@ func TestCheckCorpus_ProhibitedStringIsNotMissing(t *testing.T) {
 		t.Errorf("missing strings = %q, want %q", got, want)
 	}
 }
+
+// TestCheckCorpus_DuplicateInFenceIsIgnored pins corpus-check.spec#41-42: text
+// shared only inside code blocks is no duplicate, and a pair's count is the
+// number of distinct shared passages, not of overlapping eight-word runs.
+func TestCheckCorpus_DuplicateInFenceIsIgnored(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	passage := "The robot reads the cache but never writes it, so a crawler cannot poison an entry for people."
+	second := "Every release tag carries the archive checksums and the signed manifest that the installer verifies first."
+	fenced := "```text\n" + passage + "\n```\n"
+	writeArchcoreDoc(t, base, "a.rule.md", "---\ntitle: A\nstatus: accepted\n---\n\n"+passage+"\n\nUnrelated words here.\n\n"+second+"\n")
+	writeArchcoreDoc(t, base, "b.doc.md", "---\ntitle: B\nstatus: accepted\n---\n\n"+passage+"\n\nOther words there.\n\n"+second+"\n")
+	writeArchcoreDoc(t, base, "c.doc.md", "---\ntitle: C\nstatus: accepted\n---\n\nIntro.\n\n"+fenced)
+	writeArchcoreDoc(t, base, "d.guide.md", "---\ntitle: D\nstatus: accepted\n---\n\nSteps.\n\n"+fenced)
+	gitCommit(t, base, "seed")
+
+	var got []CheckFinding
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckDuplicateText {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].Doc != ".archcore/a.rule.md" || got[0].Other != ".archcore/b.doc.md" || got[0].Count != 2 {
+		t.Errorf("duplicates = %+v, want one a/b pair with two passages", got)
+	}
+}

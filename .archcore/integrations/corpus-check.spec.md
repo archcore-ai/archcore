@@ -55,7 +55,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 16. WHEN scanned code cites `<slug>.<type>` of a local `draft`, the check MUST report `draft_cited_by_code`.
 17. WHEN scanned code cites `<slug> <type>` and that local document exists as a `draft`, the check MUST report `draft_cited_by_code`.
 18. WHEN scanned code cites `<slug>.<type>` of no local document, the check MUST report `dangling_code_citation`.
-19. WHEN two documents share three or more eight-word runs, the check MUST report `duplicate_text` with the shared count.
+19. WHEN two documents share three or more eight-word runs, the check MUST report `duplicate_text`.
 20. The check MUST NOT count a run that four or more documents share.
 21. WHEN scanned code holds at least three lines and half the non-empty lines of a fenced code block, the check MUST report `restated_code`.
 22. WHEN the first line that names an unresolved path narrates a removal, the check MUST set `historical: true` on its `unresolved_path` finding.
@@ -80,6 +80,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 38a. IF that pass fails or is cut, THEN the check MUST ask git again for each path the pass left unanswered.
 39. The check MUST NOT take a code identifier or «interface text» inside a code block as a claim.
 40. The check MUST NOT report `missing_string` for «interface text» that a prohibition line quotes after its keyword.
+41. The check MUST NOT count an eight-word run inside a code block toward `duplicate_text`.
+42. The check MUST set the `count` of a `duplicate_text` finding to the number of distinct shared passages.
 
 ## Constraints & Invariants
 
@@ -120,4 +122,4 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–40, including 3a, 25a, 25b, and 38a, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.
+An implementation is conformant when it satisfies behaviors 1–42, including 3a, 25a, 25b, and 38a, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.

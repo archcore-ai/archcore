@@ -846,15 +846,19 @@ func (c *checkRun) codeCitations(all map[string]docs.Document, scope []string, c
 	}
 }
 
-// duplicates reports document pairs that share runs of eight words. A run that
-// four or more documents share is template boilerplate and does not count.
+// duplicates reports document pairs that share runs of eight words outside
+// code blocks. A run that four or more documents share is template boilerplate
+// and does not count. Count is the number of distinct shared passages: one
+// copied paragraph of twenty words is one passage, not thirteen overlapping runs.
 func (c *checkRun) duplicates(live []docs.Document) {
 	owners := map[string][]int{}
+	shingles := make([][]string, len(live))
 	for i, d := range live {
-		words := wordRe.FindAllString(strings.ToLower(d.Content), -1)
+		words := wordRe.FindAllString(strings.ToLower(strings.Join(proseLines(d.Content), "\n")), -1)
 		seen := map[string]bool{}
 		for j := 0; j+shingleWords <= len(words); j++ {
 			s := strings.Join(words[j:j+shingleWords], " ")
+			shingles[i] = append(shingles[i], s)
 			if !seen[s] {
 				seen[s] = true
 				owners[s] = append(owners[s], i)
@@ -878,14 +882,33 @@ func (c *checkRun) duplicates(live []docs.Document) {
 			}
 		}
 	}
-	pairs := slices.Collect(maps.Keys(shared))
+	// A passage starts at each shared run of the first document that does not
+	// continue the run before it.
+	passages := map[pair]int{}
+	last := map[pair]int{}
+	for i, runs := range shingles {
+		for j, s := range runs {
+			if len(owners[s]) >= boilerplateShingleDocs {
+				continue
+			}
+			for _, other := range owners[s] {
+				p := pair{i, other}
+				if other <= i || shared[p] < minDuplicateShingles {
+					continue
+				}
+				if at, ok := last[p]; !ok || at != j-1 {
+					passages[p]++
+				}
+				last[p] = j
+			}
+		}
+	}
+	pairs := slices.Collect(maps.Keys(passages))
 	slices.SortFunc(pairs, func(p, q pair) int {
 		return cmp.Or(cmp.Compare(shared[q], shared[p]), cmp.Compare(p.a, q.a), cmp.Compare(p.b, q.b))
 	})
 	for _, p := range pairs {
-		if shared[p] >= minDuplicateShingles {
-			c.add(CheckFinding{Kind: CheckDuplicateText, Doc: live[p.a].Path, Other: live[p.b].Path, Count: shared[p], Evidence: sample[p]})
-		}
+		c.add(CheckFinding{Kind: CheckDuplicateText, Doc: live[p.a].Path, Other: live[p.b].Path, Count: passages[p], Evidence: sample[p]})
 	}
 }
 
