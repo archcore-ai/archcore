@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -412,5 +413,42 @@ func TestCheckCorpus_DuplicateInFenceIsIgnored(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Doc != ".archcore/a.rule.md" || got[0].Other != ".archcore/b.doc.md" || got[0].Count != 2 {
 		t.Errorf("duplicates = %+v, want one a/b pair with two passages", got)
+	}
+}
+
+// TestCheckCorpus_DuplicateTextSuggestsOwner pins corpus-check.spec#43: a
+// duplicate_text pair names the document whose type keeps the text, rule over
+// adr over spec over doc, and names none when the types do not decide.
+func TestCheckCorpus_DuplicateTextSuggestsOwner(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	passages := []string{
+		"The robot reads the cache but never writes it, so a crawler cannot poison an entry for people.",
+		"Every release tag carries the archive checksums and the signed manifest that the installer verifies first.",
+		"A session that loses its socket retries twice with a fixed delay and then reports the outage once.",
+	}
+	shared := func(n int) string { return passages[n-1] + "\n" }
+	doc := func(title, body string) string { return "---\ntitle: " + title + "\nstatus: accepted\n---\n\n" + body }
+	writeArchcoreDoc(t, base, "a.doc.md", doc("A", shared(1)))
+	writeArchcoreDoc(t, base, "b.rule.md", doc("B", shared(1)))
+	writeArchcoreDoc(t, base, "c.guide.md", doc("C", shared(2)))
+	writeArchcoreDoc(t, base, "d.spec.md", doc("D", shared(2)))
+	writeArchcoreDoc(t, base, "e.guide.md", doc("E", shared(3)))
+	writeArchcoreDoc(t, base, "f.idea.md", doc("F", shared(3)))
+	gitCommit(t, base, "seed")
+
+	got := map[string]string{}
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckDuplicateText {
+			got[f.Doc+" "+f.Other] = f.Owner
+		}
+	}
+	want := map[string]string{
+		".archcore/a.doc.md .archcore/b.rule.md":   ".archcore/b.rule.md",
+		".archcore/c.guide.md .archcore/d.spec.md": ".archcore/d.spec.md",
+		".archcore/e.guide.md .archcore/f.idea.md": "",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("owners = %q, want %q", got, want)
 	}
 }

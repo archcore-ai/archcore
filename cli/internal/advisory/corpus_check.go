@@ -82,6 +82,9 @@ type CheckFinding struct {
 	Line string `json:"line,omitempty"`
 	// New marks a finding the branch added over its merge base.
 	New bool `json:"new,omitempty"`
+	// Owner is the document of a duplicate_text pair that keeps the text, by
+	// type; empty when the types do not decide it.
+	Owner string `json:"owner,omitempty"`
 	// landed marks a finished_plan that rests on the corpus holding the targets
 	// of the plan's Declared Delta; it is reported only when the merge base
 	// reported it too for the same plan bytes, so it is never new.
@@ -908,7 +911,25 @@ func (c *checkRun) duplicates(live []docs.Document) {
 		return cmp.Or(cmp.Compare(shared[q], shared[p]), cmp.Compare(p.a, q.a), cmp.Compare(p.b, q.b))
 	})
 	for _, p := range pairs {
-		c.add(CheckFinding{Kind: CheckDuplicateText, Doc: live[p.a].Path, Other: live[p.b].Path, Count: passages[p], Evidence: sample[p]})
+		c.add(CheckFinding{Kind: CheckDuplicateText, Doc: live[p.a].Path, Other: live[p.b].Path, Count: passages[p], Evidence: sample[p], Owner: owner(live[p.a], live[p.b])})
+	}
+}
+
+// ownerRank orders the types that keep a shared statement, a binding type
+// first; a type absent here does not decide (content-kind-ownership.rule).
+var ownerRank = map[templates.DocumentType]int{templates.TypeRule: 1, templates.TypeADR: 2, templates.TypeSpec: 3, templates.TypeDoc: 4}
+
+// owner returns the path of the document of a or b whose type keeps a shared
+// statement, or "" when neither type ranks or both rank the same.
+func owner(a, b docs.Document) string {
+	ra, rb := ownerRank[a.Type], ownerRank[b.Type]
+	switch {
+	case ra == rb:
+		return ""
+	case ra != 0 && (rb == 0 || ra < rb):
+		return a.Path
+	default:
+		return b.Path
 	}
 }
 
