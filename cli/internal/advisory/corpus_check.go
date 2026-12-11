@@ -787,7 +787,7 @@ func (c *checkRun) reportMissing(kind CheckKind, cites map[string][]citedToken, 
 			forbids[t.doc] = forbids[t.doc] || kind == CheckMissingIdentifier && prohibitionRe.MatchString(t.line)
 		}
 		for _, t := range at {
-			if forbids[t.doc] {
+			if forbids[t.doc] || kind == CheckMissingString && forbiddenAfter(t.line, subject) {
 				continue
 			}
 			if i, ok := perDoc[t.doc]; ok {
@@ -815,6 +815,14 @@ func (c *checkRun) reportMissing(kind CheckKind, cites map[string][]citedToken, 
 	for _, r := range rows {
 		c.add(CheckFinding{Kind: kind, Doc: r.doc, Subject: r.subject, Historical: r.historical, Normative: r.normative, Line: clip(r.line)})
 	}
+}
+
+// forbiddenAfter reports whether subject is quoted after a negated BCP 14
+// keyword on line: "MUST NOT show a «+» button" forbids the button and claims
+// nothing about it, while the screen named before the keyword is still claimed.
+func forbiddenAfter(line, subject string) bool {
+	loc := prohibitionRe.FindStringIndex(line)
+	return loc != nil && strings.Contains(line[loc[1]:], "«"+subject+"»")
 }
 
 // codeCitations reports draft documents that code cites as its contract, and

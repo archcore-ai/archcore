@@ -79,6 +79,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 38. The check MUST read the evidence of every `unresolved_path` from one `git log` pass.
 38a. IF that pass fails or is cut, THEN the check MUST ask git again for each path the pass left unanswered.
 39. The check MUST NOT take a code identifier or «interface text» inside a code block as a claim.
+40. The check MUST NOT report `missing_string` for «interface text» that a prohibition line quotes after its keyword.
 
 ## Constraints & Invariants
 
@@ -119,4 +120,4 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–39, including 3a, 25a, 25b, and 38a, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.
+An implementation is conformant when it satisfies behaviors 1–40, including 3a, 25a, 25b, and 38a, holds every constraint and invariant, and degrades per failure rules 1–15. @cli/internal/advisory/corpus_check_test.go seeds one finding and one look-alike for each of the first eight kinds, pins the priority order, the moved-to evidence, and the skip outside git. @cli/internal/advisory/corpus_delta_test.go seeds `machine_path` and `finished_plan` with their look-alikes, pins the changed-plan and missing-base negatives of behaviors 25a and 25b, and pins a new finding that ranks past the cap without the new-first order, the base choice, the empty base, and the unpushed commit on a default branch. @cli/internal/git/base_test.go pins the deferred candidate. @cli/cmd/check_test.go pins exit 0 on the base branch, exit 1 for a new blocking finding, and the interrupted run.

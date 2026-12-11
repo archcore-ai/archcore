@@ -364,3 +364,27 @@ func TestCheckCorpus_IdentifierInFenceIsNotACitation(t *testing.T) {
 		t.Errorf("claims = %q, want %q", got, want)
 	}
 }
+
+// TestCheckCorpus_ProhibitedStringIsNotMissing pins corpus-check.spec#40: a
+// «string» quoted after a negated keyword is not missing; the screen named
+// before the keyword on the same line still is.
+func TestCheckCorpus_ProhibitedStringIsNotMissing(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n")
+	writeArchcoreDoc(t, base, "a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\n"+
+		"1. The «Корзина» screen MUST NOT show a «Купить сейчас» button.\n"+
+		"2. The «Оплата» screen MUST show «Оплатить».\n")
+	gitCommit(t, base, "seed")
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckMissingString {
+			got = append(got, f.Subject)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"Корзина", "Оплата", "Оплатить"}; !slices.Equal(got, want) {
+		t.Errorf("missing strings = %q, want %q", got, want)
+	}
+}
