@@ -354,18 +354,32 @@ func splitNames(out string) []string {
 }
 
 // PathMove is the newest commit that touched a path, and the path that commit
-// moved it to, or "" when the commit did not move it.
+// moved it to, or "" when the commit did not move it. RenameUnknown marks a
+// commit whose rename listing git could not deliver whole, so MovedTo is unset.
 type PathMove struct {
-	Commit  string
-	MovedTo string
+	Commit        string
+	MovedTo       string
+	RenameUnknown bool
 }
 
-// PathHistory answers the newest commit and its move target for every path in a
-// constant number of git calls: one log finds the newest commit per path, one
-// show detects the renames of those commits only. A path names a file or a
-// directory, with or without a trailing "/", relative to dir; a directory moved
-// as a whole names its new directory. A path with no history is absent from the
-// map. A path a cut answer leaves open is absent too, and the error says so.
+// pathListing pins what every history call prints, whatever the user's git
+// config says: repository-relative names (diff.relative), no rename pairing in
+// the log, and a merge's diff against its first parent, so a merge that is the
+// newest touch names the paths it changed.
+var pathListing = []string{"--no-relative", "--diff-merges=first-parent", "--name-status", "-z", "--format=%x00%H"}
+
+// PathHistory answers the newest commit and its move target for every path. A
+// path names a file or a directory, with or without a trailing "/", relative to
+// dir; a directory moved as a whole names its new directory. A path with no
+// history is absent from the map.
+//
+// The happy path is three git calls: the prefix, one log for the newest commit
+// per path, one show of those commits for renames. IF the log fails or is cut,
+// THEN each path it left open is asked alone with log -1 under the short call
+// limit. IF the show is cut, THEN the commits it did not list are shown again,
+// each round smaller, and a commit that alone overflows keeps its sha with
+// RenameUnknown. The error joins every failure; the map still holds what was
+// learned.
 func PathHistory(ctx context.Context, dir string, paths []string) (map[string]PathMove, error) {
 	out := map[string]PathMove{}
 	if len(paths) == 0 {
@@ -373,21 +387,47 @@ func PathHistory(ctx context.Context, dir string, paths []string) (map[string]Pa
 	}
 	prefix, err := query(ctx, dir, "rev-parse", "--show-prefix")
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	// git names paths from the repository root; wanted maps them back to dir.
 	wanted := make(map[string]string, len(paths))
-	for _, p := range paths {
-		key := strings.TrimSuffix(p, "/")
-		wanted[path.Clean(prefix+key)] = key
-	}
-	args := append([]string{"--literal-pathspecs", "log", "--no-renames", "--name-status", "-z", "--format=%x00%H", "--"}, paths...)
-	raw, logErr := runBatch(ctx, dir, args...)
-	if logErr != nil && !errors.Is(logErr, ErrOutputCut) {
-		return nil, logErr
+	keys := make([]string, len(paths))
+	for i, p := range paths {
+		keys[i] = path.Clean(prefix + strings.TrimSuffix(p, "/"))
+		wanted[keys[i]] = strings.TrimSuffix(p, "/")
 	}
 	newest := map[string]string{}
-	for _, c := range parseNameStatus(raw, logErr != nil) {
+	logErr := newestTouches(ctx, dir, batchCall{timeout: batchTimeout}, paths, wanted, newest)
+	errs := []error{logErr}
+	if logErr != nil {
+		for i, p := range paths {
+			if newest[keys[i]] == "" {
+				errs = append(errs, newestTouches(ctx, dir, batchCall{timeout: callTimeout}, []string{p}, wanted, newest, "-1"))
+			}
+		}
+	}
+	renames, showErr := renamesOf(ctx, dir, slices.Compact(slices.Sorted(maps.Values(newest))))
+	errs = append(errs, showErr)
+	for key, sha := range newest {
+		moves, shown := renames[sha]
+		move := PathMove{Commit: sha, RenameUnknown: !shown}
+		if target := movedTo(key, moves); target != "" {
+			move.MovedTo = relativeTo(prefix, target)
+		}
+		out[wanted[key]] = move
+	}
+	return out, errors.Join(errs...)
+}
+
+// newestTouches records in newest the newest commit of each wanted key the log
+// of paths lists. A cut log publishes only its complete commits.
+func newestTouches(ctx context.Context, dir string, call batchCall, paths []string, wanted, newest map[string]string, limit ...string) error {
+	args := append(append(append([]string{"--literal-pathspecs", "log", "--no-renames"}, limit...), pathListing...), "--")
+	raw, err := runBatchEnv(ctx, dir, call, append(args, paths...)...)
+	if err != nil && !errors.Is(err, ErrOutputCut) {
+		return err
+	}
+	for _, c := range parseNameStatus(raw, err != nil) {
 		for _, name := range c.names {
 			for key := name; key != "." && key != "/"; key = path.Dir(key) {
 				if _, ok := wanted[key]; ok && newest[key] == "" {
@@ -396,31 +436,45 @@ func PathHistory(ctx context.Context, dir string, paths []string) (map[string]Pa
 			}
 		}
 	}
-	shas := slices.Sorted(maps.Values(newest))
-	shas = slices.Compact(shas)
-	if len(shas) == 0 {
-		return out, logErr
-	}
-	raw, showErr := runBatch(ctx, dir, append([]string{"show", "-M", "--name-status", "-z", "--format=%x00%H"}, shas...)...)
-	if showErr != nil && !errors.Is(showErr, ErrOutputCut) {
-		return nil, showErr
-	}
-	renames := map[string][][2]string{}
-	for _, c := range parseNameStatus(raw, showErr != nil) {
-		renames[c.sha] = c.renames
-	}
-	for key, sha := range newest {
-		moves, shown := renames[sha]
-		if !shown {
-			continue
+	return err
+}
+
+// renamesOf returns the renames of each commit in shas that git listed whole.
+// A cut show is repeated for the commits it left out; when a round lists none,
+// the commits go one by one, and one that alone overflows stays out.
+func renamesOf(ctx context.Context, dir string, shas []string) (map[string][][2]string, error) {
+	got := map[string][][2]string{}
+	var errs []error
+	alone := false
+	for len(shas) > 0 {
+		batch := shas
+		if alone {
+			batch = shas[:1]
 		}
-		target := movedTo(key, moves)
-		if target != "" {
-			target = relativeTo(prefix, target)
+		args := append(append([]string{"show", "-M"}, pathListing...), batch...)
+		raw, err := runBatch(ctx, dir, args...)
+		if err != nil && !errors.Is(err, ErrOutputCut) {
+			return got, errors.Join(append(errs, err)...)
 		}
-		out[wanted[key]] = PathMove{Commit: sha, MovedTo: target}
+		listed := parseNameStatus(raw, err != nil)
+		for _, c := range listed {
+			got[c.sha] = c.renames
+		}
+		if err != nil {
+			errs = append(errs, err)
+		}
+		switch {
+		case alone:
+			shas = shas[1:]
+		case err == nil:
+			shas = nil
+		case len(listed) == 0:
+			alone = true
+		default:
+			shas = slices.DeleteFunc(shas, func(sha string) bool { _, ok := got[sha]; return ok })
+		}
 	}
-	return out, errors.Join(logErr, showErr)
+	return got, errors.Join(errs...)
 }
 
 // nameStatusCommit is one commit of a -z --name-status listing.

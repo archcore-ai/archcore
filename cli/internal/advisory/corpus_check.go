@@ -400,9 +400,9 @@ func (c *checkRun) references(live []docs.Document, tracked []string) {
 
 // pathEvidence sets the evidence of the unresolved_path findings at the given
 // indexes: the last commit that touched each path, and where it moved the path.
-// One git pass answers every path; when it fails or is cut, each path it left
-// unanswered is asked alone. The base run needs identities only, and its tree is
-// no repository.
+// git.PathHistory owns the git calls and their fallbacks; a path it could not
+// answer keeps never-tracked, the fail-open reading. The base run needs
+// identities only, and its tree is no repository.
 func (c *checkRun) pathEvidence(indexes []int) {
 	if c.head != "" || len(indexes) == 0 {
 		return
@@ -412,23 +412,7 @@ func (c *checkRun) pathEvidence(indexes []int) {
 		paths = append(paths, c.out.Findings[i].Subject)
 	}
 	slices.Sort(paths)
-	paths = slices.Compact(paths)
-	history, err := git.PathHistory(c.ctx, c.base, paths)
-	if err != nil {
-		// Each path the pass left open is asked alone once, with the same
-		// directory semantics; a miss is kept so no finding asks again.
-		if history == nil {
-			history = map[string]git.PathMove{}
-		}
-		for _, p := range paths {
-			key := strings.TrimSuffix(p, "/")
-			if _, known := history[key]; known {
-				continue
-			}
-			alone, _ := git.PathHistory(c.ctx, c.base, []string{p})
-			history[key] = alone[key]
-		}
-	}
+	history, _ := git.PathHistory(c.ctx, c.base, slices.Compact(paths))
 	for _, i := range indexes {
 		f := &c.out.Findings[i]
 		move := history[strings.TrimSuffix(f.Subject, "/")]
@@ -436,6 +420,9 @@ func (c *checkRun) pathEvidence(indexes []int) {
 			continue
 		}
 		f.Evidence = move.Commit[:min(len(move.Commit), 10)]
+		if move.RenameUnknown {
+			f.Evidence += " rename unknown"
+		}
 		if move.MovedTo != "" {
 			if strings.HasSuffix(f.Subject, "/") && !strings.HasSuffix(move.MovedTo, "/") {
 				move.MovedTo += "/"
