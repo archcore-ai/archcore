@@ -104,6 +104,7 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 		d := row.Doc
 		_, body, _ := templates.SplitDocument([]byte(d.Content))
 		outline, outlineMore := rowOutline(body)
+		size := len(body)
 		response.Index = append(response.Index, searchIndexEntry{Path: d.Path, Title: d.Title, SourceID: d.SourceID})
 		// Relations stay empty under for_path: five per direction per row would
 		// spend the byte budget that keeps the result inline.
@@ -111,7 +112,7 @@ func fileContextResponse(rel string, coverage, hits map[string]int, matched, gen
 			Path: d.Path, Title: d.Title, Type: d.Type, Status: d.Status, ModTime: d.ModTime, Tags: d.Tags,
 			SourceID: d.SourceID, SourceKind: d.SourceKind, SourceRoot: d.SourceRoot,
 			Matches: []searchMatch{}, Reason: row.Reason,
-			Size: len(body), Outline: outline, OutlineMore: outlineMore,
+			Size: &size, Outline: outline, OutlineMore: &outlineMore,
 			IncomingRelations: []DocumentRelation{}, OutgoingRelations: []DocumentRelation{},
 		})
 	}

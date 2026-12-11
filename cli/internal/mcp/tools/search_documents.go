@@ -239,9 +239,11 @@ type searchResult struct {
 	MatchesTotal int `json:"matches_total,omitempty"`
 	// Size, Outline, and OutlineMore appear only under for_path, so an agent can
 	// ask get_document for the sections it needs (file-context-resolution.spec).
-	Size        int      `json:"size,omitempty"`
-	Outline     []string `json:"outline,omitempty"`
-	OutlineMore int      `json:"outline_more,omitempty"`
+	// Pointers and omitzero keep a zero size and an empty outline on the wire,
+	// since clause 23 requires all three keys on every for_path row.
+	Size        *int     `json:"size,omitempty"`
+	Outline     []string `json:"outline,omitzero"`
+	OutlineMore *int     `json:"outline_more,omitempty"`
 	// Body is the full document body (frontmatter stripped), populated only in
 	// mode=full so callers can read the matched doc without a get_document call.
 	Body string `json:"body,omitempty"`
