@@ -283,3 +283,44 @@ func TestPathHistory_SignedCommitIgnoresShowSignature(t *testing.T) {
 		t.Errorf("f.txt = %+v, want the signed commit %s", got["f.txt"], signed)
 	}
 }
+
+// R5-01: log.follow=true in the user's config does not move the newest touch
+// from a merge that changed the path against both parents to one parent.
+// R5-02: diff.renameLimit=1 does not hide a move.
+func TestPathHistory_IgnoresFollowAndRenameLimit(t *testing.T) {
+	requireGit(t)
+	t.Parallel()
+	dir := initRepo(t, map[string]string{"f.txt": "base\n"})
+	runGit(t, dir, "checkout", "-q", "-b", "side")
+	testsupport.WriteFile(t, dir, "f.txt", "side\n")
+	testsupport.GitCommit(t, dir, "side")
+	runGit(t, dir, "checkout", "-q", "-")
+	testsupport.WriteFile(t, dir, "f.txt", "main\n")
+	testsupport.GitCommit(t, dir, "main")
+	_ = exec.Command("git", "-C", dir, "merge", "-q", "side").Run()
+	testsupport.WriteFile(t, dir, "f.txt", "resolved\n")
+	testsupport.GitCommit(t, dir, "merge")
+	merge := headSHA(t, dir, "HEAD")
+	for _, name := range []string{"m1.txt", "m2.txt", "m3.txt"} {
+		testsupport.WriteFile(t, dir, name, strings.Repeat(name+" line\n", 20))
+	}
+	testsupport.GitCommit(t, dir, "add movers")
+	for _, name := range []string{"m1", "m2", "m3"} {
+		runGit(t, dir, "mv", name+".txt", name+"-moved.txt")
+		testsupport.WriteFile(t, dir, name+"-moved.txt", strings.Repeat(name+".txt line\n", 20)+"edit\n")
+	}
+	testsupport.GitCommit(t, dir, "move and edit")
+	runGit(t, dir, "config", "log.follow", "true")
+	runGit(t, dir, "config", "diff.renameLimit", "1")
+
+	got, err := PathHistory(context.Background(), dir, []string{"f.txt", "m1.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["f.txt"].Commit != merge {
+		t.Errorf("f.txt = %+v, want the merge %s", got["f.txt"], merge)
+	}
+	if got["m1.txt"].MovedTo != "m1-moved.txt" {
+		t.Errorf("m1.txt = %+v, want moved to m1-moved.txt", got["m1.txt"])
+	}
+}

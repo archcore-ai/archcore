@@ -372,10 +372,15 @@ const pathWorkers = 8
 const pathCallTimeout = 5 * time.Second
 
 // pinned holds every history call to what this package parses whatever the
-// user's config says: repository-relative names, and no signature check text
-// in the log's stdout. Config keys, not flags, so a git that predates a key
-// ignores it (git 2.22 is the oldest supported).
-var pinned = []string{"-c", "diff.relative=false", "-c", "log.showSignature=false", "--literal-pathspecs"}
+// user's config says: repository-relative names, no signature check text in the
+// log's stdout, no rename following in the single-path log (it skips a merge
+// that touched the path), and git's own rename limit. Config keys, not flags,
+// so a git that predates a key ignores it (git 2.22 is the oldest supported).
+var pinned = []string{
+	"-c", "diff.relative=false", "-c", "log.showSignature=false",
+	"-c", "log.follow=false", "-c", "diff.renameLimit=1000",
+	"--literal-pathspecs",
+}
 
 // shaRe matches a full commit name, SHA-1 or SHA-256.
 var shaRe = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
