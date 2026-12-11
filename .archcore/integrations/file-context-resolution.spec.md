@@ -17,7 +17,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 ## Surface
 
 - Input: one file path, relative to the project root or absolute. An absolute path outside the session root selects the nearest ancestor holding `.archcore/` as the project, per @.archcore/mcp/call-root-resolution.spec.md.
-- Row fields: `path` (with the `.archcore/` prefix), `type`, `title`, `status`, `source_kind`, `reason`.
+- Row fields: `path` (with the `.archcore/` prefix), `type`, `title`, `status`, `source_kind`, `reason`. The `for_path` envelope adds `size` (body bytes without frontmatter), `outline` (H2 headings), and `outline_more` (headings past the outline cap); the hook text does not render them.
 - `reason` values: `file` (the body names the file), `kind` (an accepted `rule` or `cpat` names the file's compound extension, such as `.test.tsx`, or a base name several tracked files share, or a glob such as `Apps/**/*.swift` that matches the file), `directory` (the body names a directory of the file), `general` (an accepted pathless `rule` or `cpat`).
 - Result parts, in order: matched rows (`file`, `kind`, then `directory`), the rules part (accepted `rule` and `cpat` rows whose own scope covers the file, then general rows), one remainder line per part. The hook opens the rules part with the line `Rules that apply to this file:`.
 - Renderings: the hook text, opened by the marker line `[Archcore Context] Read these before editing <file>:`, and the JSON envelope of `search_documents` under `for_path`.
@@ -47,12 +47,14 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 20. WHEN another tracked file shares the base name and an accepted `rule` or `cpat` names it, the engine MUST give reason `kind`.
 21. WHEN an accepted `rule` or `cpat` declares a scope that covers the edited file, the engine MUST list it in the rules part ahead of the general rows. A covering glob gives reason `kind`. A directory of the file named as itself gives reason `directory`. The longest covering pattern ranks first. Source roots do not limit this behavior, and a `file` or `kind` match by name takes precedence.
 22. The engine MUST give reason `directory` for a higher directory of the edited file only where the document names that directory as itself. A path or a glob through it does not count.
+23. WHEN `search_documents` renders a `for_path` row, the handler MUST add `size`, `outline`, and `outline_more`.
 
 ## Constraints & Invariants
 
 - Constraint: matched rows MUST NOT exceed 5, so five documents fit the hook budget with their titles.
 - Constraint: general rows MUST NOT exceed 10.
 - Constraint: the hook text MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
+- Constraint: a row `outline` holds at most 8 H2 headings of at most 40 runes each, so outlines cannot spend the response budget.
 - Constraint: the `for_path` response MUST NOT exceed 8 000 characters. Copilot in VS Code stores a result over 8 × 1 024 characters in a file.
 - Constraint: the hook computation MUST finish inside the one-second host budget of the hook runtime contract.
 - Invariant: the result size is a function of the caps, never of corpus size.
@@ -75,4 +77,4 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–14 and 16–22, holds every constraint and invariant, and degrades per the failure rules. Behavior 15 is conformant when absent; a session stamp hides the rows after `/compact`, so it waits for a compaction signal.
+An implementation is conformant when it satisfies behaviors 1–14 and 16–23, holds every constraint and invariant, and degrades per the failure rules. Behavior 15 is conformant when absent; a session stamp hides the rows after `/compact`, so it waits for a compaction signal.

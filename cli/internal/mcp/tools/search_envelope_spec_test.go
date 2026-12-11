@@ -347,6 +347,7 @@ var searchFieldsWithoutMention = map[string]string{
 	"kind":                     "a part of one matches entry; the description names matches",
 	"ref":                      "a part of one matches entry; the description names matches",
 	"specificity":              "a part of one matches entry; the description names matches",
+	"outline_more":             "the remainder count of outline, which the description names",
 	"excerpt":                  "a part of one matches entry; the description names excerpts as the snippets output",
 }
 

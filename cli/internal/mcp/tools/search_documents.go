@@ -97,20 +97,20 @@ const contentFreqCap = 20
 
 const searchDocumentsDescriptionTemplate = `Search .archcore/ documents of the local project and every mounted global source. Prefer it to list_documents + get_document.
 
-Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents that name the file or its directories, then the accepted rules that name no path. for_path combines with types, status, and source only.
+Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents naming the file or its directories, then accepted rules naming no path. for_path combines with types, status, and source only.
 
-Otherwise give at least one filter (path_ref, content, types, status); filters combine as AND. content matches every word by default, in any order; match="exact" takes one literal substring, match="any" at least one word.
+Otherwise give at least one filter (path_ref, content, types, status), combined as AND. content matches every word by default, in any order; match="exact" takes one literal substring, match="any" at least one word.
 
 Returns JSON, summary first:
-- coverage: documents scanned per source. Empty results under match="all" mean no document passing the filters holds every word; near_misses then lists up to 3 that hold at least half, and missing names the words each lacks. Open those documents before you broaden the words or conclude absence.
+- coverage: documents scanned per source. Empty results under match="all" mean no admitted document holds every word; near_misses then lists up to 3 holding at least half, and missing names the words each lacks. Open those documents before you broaden the words or conclude absence.
 - hits: matches per source before the cut; truncated: true when the byte budget cut rows.
 - index: path, title, source_id of every admitted row; under mode="full", candidates names the next %d, candidates_more the rest. Open one with get_document, not a new search.
-- results: at most 5 matches and 5 relations per direction per row; matches_total and the relation totals count the rest. Under for_path a row's reason says why it applies to the file; omitted counts the matched and general rows the caps cut, and more_matched and more_general name the calls that return them.
-Read source_kind and source_root per row; the top-level source names the call's project. A global row is part of the answer; on a conflict the local one is authoritative.
+- results: at most 5 matches and 5 relations per direction per row; matches_total and the relation totals count the rest. Under for_path a row's reason says why it applies to the file, size is its body bytes, outline its H2 headings for get_document sections; omitted counts matched and general rows the caps cut; more_matched and more_general name the calls returning them.
+Read source_kind and source_root per row; top-level source is the call's project. A global row is part of the answer; on a conflict the local one is authoritative.
 
-mode="full" adds each body inline, default limit 3; a long body arrives shortened with body_truncated: true and body_bytes. Call get_document for the rest and before update_document — never write back a shortened body.
+mode="full" adds each body inline, default limit 3; a long body arrives cut, with body_truncated: true and body_bytes. Call get_document for the rest and before update_document; never write back a shortened body.
 
-IF the host shows only part of this result, THEN hits and index at its start still name every source that matched. Read those documents before you answer.`
+If the host shows only part of this result, hits and index at its start still name every matching source; read those before you answer.`
 
 var searchDocumentsDescription = fmt.Sprintf(searchDocumentsDescriptionTemplate, searchCandidateCap)
 
@@ -237,6 +237,11 @@ type searchResult struct {
 	Reason advisory.ContextReason `json:"reason,omitempty"`
 	// The three totals appear only on a row the caps below cut.
 	MatchesTotal int `json:"matches_total,omitempty"`
+	// Size, Outline, and OutlineMore appear only under for_path, so an agent can
+	// ask get_document for the sections it needs (file-context-resolution.spec).
+	Size        int      `json:"size,omitempty"`
+	Outline     []string `json:"outline,omitempty"`
+	OutlineMore int      `json:"outline_more,omitempty"`
 	// Body is the full document body (frontmatter stripped), populated only in
 	// mode=full so callers can read the matched doc without a get_document call.
 	Body string `json:"body,omitempty"`
