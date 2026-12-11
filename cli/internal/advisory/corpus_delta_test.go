@@ -677,3 +677,35 @@ func TestCheckCorpus_UninitializedSubmodule(t *testing.T) {
 		t.Errorf("new = %q, blocking = %v, want the old finding only; %s", newSubjects(got), got.Blocking, state(got))
 	}
 }
+
+// TestCheckNewAdvisoryKindsDoNotBlock pins corpus-check.spec#37: oversize and
+// journal never join the blocking set, against an empty base (a repository with
+// no remote) and when a branch grows a journal over its base.
+func TestCheckNewAdvisoryKindsDoNotBlock(t *testing.T) {
+	t.Parallel()
+	journal := "---\ntitle: J\nstatus: accepted\n---\n\nThe author MUST cite.\n\nRevision 2026-12-01: the cap moved.\n"
+	oversize := "---\ntitle: O\nstatus: accepted\nsurface: behavior\n---\n\n" + linesOf(121) + "\n"
+
+	lonely := testsupport.NewGitRepo(t, setupArchcoreDir(t))
+	testsupport.RunGit(t, lonely, "checkout", "-b", "trunk")
+	writeArchcoreDoc(t, lonely, "j.rule.md", journal)
+	writeArchcoreDoc(t, lonely, "o.spec.md", oversize)
+	gitCommit(t, lonely, "seed")
+
+	grown := stalenessRepo(t)
+	writeArchcoreDoc(t, grown, "j.rule.md", journal)
+	gitCommit(t, grown, "seed")
+	testsupport.RunGit(t, grown, "checkout", "-b", "work")
+	writeArchcoreDoc(t, grown, "j.rule.md", journal+"\nRevision 2026-12-05: the cap moved back.\n")
+	writeArchcoreDoc(t, grown, "o.spec.md", oversize)
+
+	for name, dir := range map[string]string{"empty base": lonely, "grown journal": grown} {
+		got := checkCorpus(t, dir)
+		if got.NewTotals[CheckOversize] != 1 || got.NewTotals[CheckJournal] != 1 {
+			t.Errorf("%s: new = %v, want one oversize and one journal; %s", name, got.NewTotals, state(got))
+		}
+		if len(got.Blocking) != 0 || len(got.Incomplete) != 0 {
+			t.Errorf("%s: blocking = %v, incomplete = %v, want none", name, got.Blocking, got.Incomplete)
+		}
+	}
+}
