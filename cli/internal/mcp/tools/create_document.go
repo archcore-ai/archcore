@@ -69,7 +69,7 @@ Returns: JSON with the document fields, warnings (never blocking), and nearby_do
 			mcp.Description("Short descriptive title, not a slug, such as \"Use PostgreSQL for primary persistence\". Defaults to the filename."),
 		),
 		mcp.WithString("status",
-			mcp.Description("Defaults to \"draft\"; set accepted only after the user confirms."),
+			mcp.Description("Defaults to \"draft\"; set accepted only after the user confirms. journey accepted: the team agreed on the wanted interaction. scenario accepted: a reader confirmed the examples against the running system; rejected: the examples no longer hold."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",

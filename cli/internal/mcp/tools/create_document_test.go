@@ -926,3 +926,22 @@ func TestHandleCreateDocument_FailedWriteLeavesNoFile(t *testing.T) {
 		t.Fatalf("retry after a failed write was refused: err=%v result=%+v", err, result)
 	}
 }
+
+// scenario-and-journey-types.spec clause 5 requires the status meanings in this parameter.
+func TestNewCreateDocumentTool_StatusCarriesScenarioAndJourneyMeanings(t *testing.T) {
+	tool := NewCreateDocumentTool()
+	prop, ok := tool.InputSchema.Properties["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("status property = %#v", tool.InputSchema.Properties["status"])
+	}
+	desc, _ := prop["description"].(string)
+	for _, want := range []string{
+		"journey accepted: the team agreed on the wanted interaction",
+		"scenario accepted: a reader confirmed the examples against the running system",
+		"rejected: the examples no longer hold",
+	} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("status description lacks %q:\n%s", want, desc)
+		}
+	}
+}

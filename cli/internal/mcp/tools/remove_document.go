@@ -21,7 +21,7 @@ func NewRemoveDocumentTool() mcp.Tool {
 	return mcp.NewTool("remove_document",
 		mcp.WithDescription(`Remove a document from the .archcore/ knowledge base and clean up all its relations.
 
-The file is deleted and cannot be recovered; every relation to or from it leaves the manifest.
+The file cannot be recovered.
 
 Confirm the deletion with the user explicitly; never act on inferred intent. To keep history of an outdated decision or an abandoned plan, set status "rejected" instead. Delete only a wrong, duplicate, or mistaken document.
 
