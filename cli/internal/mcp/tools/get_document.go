@@ -18,22 +18,17 @@ func NewGetDocumentTool() mcp.Tool {
 	return mcp.NewTool("get_document",
 		mcp.WithDescription(`Read the full content of a single .archcore/ document by its file path.
 
-Pass a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one.
+Returns: the frontmatter fields, content (the whole file), outgoing_relations, and incoming_relations.
 
-Returns: the document's YAML frontmatter (title, type, status), its full Markdown body, and any outgoing_relations and incoming_relations from the knowledge graph.
+For part of a long document, pass sections, such as names from a for_path row's outline: content keeps the frontmatter and those H2 sections; sections_missing names any not found.
 
-To read part of a long document, pass sections with H2 heading names, such as a for_path row's outline lists: content keeps the frontmatter and only those sections, and sections_missing names each heading not found.
-
-Use this tool when you need to:
-- Read the reasoning or content of a specific document
-- Verify what a document says before creating a related one
-- Retrieve a document to summarize or reference in a response`),
+Use it to read a document's reasoning before you rely on it, link to it, or update it.`),
 		mcp.WithString("path",
-			mcp.Description(`Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: ".archcore/knowledge/use-postgres.adr.md"`),
+			mcp.Description(`Document path a tool or hook returned, such as ".archcore/auth/jwt.adr.md"; do not construct one.`),
 			mcp.Required(),
 		),
 		mcp.WithArray("sections",
-			mcp.Description(`Optional. H2 heading names to return, without "## ", matched case-insensitively. Omit to read the whole document.`),
+			mcp.Description(`Optional H2 heading names, without "## ", matched case-insensitively. Omit for the whole document.`),
 			mcp.WithStringItems(),
 		),
 		mcp.WithTitleAnnotation("Get Document"),

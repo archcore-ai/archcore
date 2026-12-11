@@ -14,13 +14,9 @@ func NewRemoveRelationTool() mcp.Tool {
 	return mcp.NewTool("remove_relation",
 		mcp.WithDescription(`Remove a directed relation between two documents.
 
-Use when a relation is no longer accurate — for example, when a document is superseded or a dependency is resolved.
+Use when a relation is no longer accurate. Takes local paths, with or without ".archcore/", and the exact type; a missing document does not block the removal.
 
-Only local document paths are permitted; global sources and paths outside the project are rejected. The tool mutates the manifest only. A validation failure leaves the manifest unchanged. Missing local documents do not prevent removal of a stored relation.
-
-Both source and target paths can be given with or without the ".archcore/" prefix. The relation type must match exactly.
-
-Returns: {"removed": true} if found and removed, {"removed": false} if not found.`),
+Returns: {"removed": true} or {"removed": false} when no such relation exists.`),
 		mcp.WithString("source",
 			mcp.Description("Path to the source document"),
 			mcp.Required(),
@@ -30,7 +26,7 @@ Returns: {"removed": true} if found and removed, {"removed": false} if not found
 			mcp.Required(),
 		),
 		mcp.WithString("type",
-			mcp.Description("Relation type to remove: related, implements, extends, depends_on, supports, contradicts, or supersedes"),
+			mcp.Description("Relation type to remove."),
 			mcp.Required(),
 			mcp.Enum(sync.ValidRelationTypes()...),
 		),

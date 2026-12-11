@@ -272,9 +272,7 @@ type writeWarning struct {
 	Message string           `json:"message"`
 }
 
-var surfaceParameterDescription = "Optional, spec only. The main surface of the spec: " +
-	strings.Join(templates.SpecSurfaces(), ", ") +
-	". Tie order: protocol > schema > interface > runtime > behavior. Without content, create_document writes the template profile of the value. On another type the value is ignored with a warning. A value outside these five is ignored with an invalid_surface warning; the write proceeds as if surface were absent."
+const surfaceParameterDescription = "Optional, spec only: the main surface, which selects the template profile. Tie order: protocol > schema > interface > runtime > behavior."
 
 // surfaceArgument returns the surface argument, "" when absent. A supplied
 // value that is not exactly one of SpecSurfaces — empty, padded, null, or not a

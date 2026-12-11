@@ -42,38 +42,33 @@ func NewListDocumentsTool() mcp.Tool {
 	return mcp.NewTool("list_documents",
 		mcp.WithDescription(`Discover and filter documents in the .archcore/ knowledge base.
 
-Call this tool FIRST before reading or creating any document. Use it to:
-- Check whether a document on a given topic already exists (prevents duplicates)
-- Get valid file paths required by get_document
-- Browse what documentation is available by type, category, or status
+Use it to check that a document exists before you create one, and to get the paths get_document takes.
 
-Returns: JSON, counts first: {"by_source": {...}, "total": N, "offset": N, "returned": N, "truncated": bool, "documents": [...]}. Each document carries path, title, type, category, status, tags (when present), and source_kind — the listing covers the local project AND every declared global source, interleaved so every source appears on the first page. "by_source" counts the full filtered set per source (e.g. {"local": 102, "org": 42}); compare it with the page to see what a truncation dropped. When "truncated" is true there are more matches beyond this page — narrow the filters, scope with "source", or request the next page with "offset". A response byte budget can return fewer rows than "limit"; the next page always starts at offset + returned.
-
-Use the returned paths directly as input to get_document. Do not construct paths manually.`),
+Returns JSON, counts first: by_source, total, offset, returned, truncated, documents. Each document carries path, title, type, category, status, tags, and source_kind; sources are interleaved so each appears on the first page. by_source counts the whole filtered set per source. When truncated is true, narrow the filters or request offset + returned.`),
 		mcp.WithArray("types",
-			mcp.Description("Filter by one or more document types. Valid values: adr, rfc, rule, guide, doc, spec, research, evidence, scenario, prd, idea, plan, rnd, journey, task-type, cpat, mrd, brd, urd, brs, strs, syrs, srs. Example: [\"adr\", \"rule\"] returns only decision records and standards."),
+			mcp.Description("Filter by document types, such as [\"adr\", \"rule\"]."),
 			mcp.WithStringItems(),
 		),
 		mcp.WithString("category",
-			mcp.Description(`Filter by virtual category (derived from document type, not directory). Use "knowledge" for decisions/standards/guides/specs/docs/proposals/evidence/scenarios, "vision" for requirements/ideas/plans/investigations/journeys, "experience" for task patterns and code pattern changes.`),
+			mcp.Description(`Filter by category, derived from the type.`),
 			mcp.Enum(templates.ValidCategoryStrings()...),
 		),
 		mcp.WithString("status",
-			mcp.Description("Filter by frontmatter status field. Valid values: draft, accepted, rejected."),
+			mcp.Description("Filter by status."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithArray("tags",
-			mcp.Description("Filter by tags. Returns documents that have at least one of the specified tags (OR semantics)."),
+			mcp.Description("Filter by tags; a document matches with any one of them."),
 			mcp.WithStringItems(),
 		),
 		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of documents to return. Default 100, max 500 (values above the cap are clamped; 0 or omitted maps to the default)."),
+			mcp.Description("Page size. Default 100, max 500; 0 maps to the default."),
 		),
 		mcp.WithNumber("offset",
-			mcp.Description("Number of matching documents to skip before the returned page. Default 0. Use with \"truncated\" to page through large result sets."),
+			mcp.Description("Matching documents to skip. Default 0."),
 		),
 		mcp.WithString("source",
-			mcp.Description("Scope the listing to one source: \"local\" (the project's own documents), \"global\" (every mounted global source), or a declared global source id."),
+			mcp.Description("\"local\", \"global\" (every mounted source), or a declared source id."),
 		),
 		mcp.WithTitleAnnotation("List Documents"),
 		mcp.WithReadOnlyHintAnnotation(true),

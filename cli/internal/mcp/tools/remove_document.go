@@ -21,24 +21,13 @@ func NewRemoveDocumentTool() mcp.Tool {
 	return mcp.NewTool("remove_document",
 		mcp.WithDescription(`Remove a document from the .archcore/ knowledge base and clean up all its relations.
 
-This operation is permanent — the file is deleted from disk and cannot be recovered.
-All relations referencing this document (both outgoing and incoming) are removed
-automatically from the manifest.
+The file is deleted and cannot be recovered; every relation to or from it leaves the manifest.
 
-Before calling this tool: confirm the deletion with the user explicitly. Do not delete
-a document based on an inferred intent — always ask.
+Confirm the deletion with the user explicitly; never act on inferred intent. To keep history of an outdated decision or an abandoned plan, set status "rejected" instead. Delete only a wrong, duplicate, or mistaken document.
 
-Prefer update_document over remove_document when the document's history should be preserved:
-- A decision is outdated → change status to "rejected" (keeps history)
-- A plan is abandoned → change status to "rejected"
-- Only delete when the document is genuinely wrong, duplicated, or was created by mistake.
-
-Call list_documents first to get the document's path. Optionally call get_document to
-review its content and relations before deleting.
-
-Returns: JSON with path, title, type, category, and relations_removed count.`),
+Returns: JSON with path, title, type, category, and relations_removed.`),
 		mcp.WithString("path",
-			mcp.Description("Relative path to the document from the project root. Use a path an Archcore tool or hook returned — list_documents, search_documents, the session-start context, or the pre-edit hint. Do not construct one. Example: \".archcore/knowledge/use-postgres.adr.md\""),
+			mcp.Description("Document path a tool or hook returned; do not construct one."),
 			mcp.Required(),
 		),
 		mcp.WithTitleAnnotation("Remove Document"),

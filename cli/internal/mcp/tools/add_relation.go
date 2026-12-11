@@ -27,10 +27,8 @@ func NewAddRelationTool() mcp.Tool {
 
 Before calling, read both documents and call list_relations. Identify the statements that justify the type and direction. For related, name the joint reading task (the concrete task that requires both documents). A shared topic, folder, or tag alone is insufficient. IF the specific type is uncertain, THEN do not use related as a fallback. Do not add a reverse related or an extra related beside a more specific edge solely for navigation. If no supported claim exists, leave the pair unlinked. The tool validates structure, not semantic justification.
 
-Relation axes: structural (related, implements, extends, depends_on), evidential (supports, contradicts), temporal (supersedes).
-
 Relation types:
-  related     — general association for a concrete joint reading task (e.g., a guide and its companion reference)
+  related     — general association for a concrete joint reading task
   implements  — source implements what target specifies (e.g., plan implements prd)
   extends     — source builds upon target (e.g., rfc extends an existing adr)
   depends_on  — source requires target to proceed (e.g., plan depends_on adr)
@@ -40,17 +38,17 @@ Relation types:
 
 Requirements layers: a prd or spec implements the source it formalizes (prd → mrd, brd, or urd; spec → prd); legacy ISO cascade edges (brs, strs, syrs, srs) stay as history.
 
-Both endpoints must be distinct existing documents inside one project; for a global source, pass project=<its source_root>. The tool mutates the manifest only; it does not change document status or resolve contradictions. An invalid input or manifest leaves the manifest unchanged. Successful calls return whether the relation was added, plus warnings that name a reverse related edge or related beside a more specific edge. A warning never blocks the write. Paths can be given with or without the ".archcore/" prefix.`),
+Both endpoints are distinct existing documents of one project; for a global source, pass project=<its source_root>. The tool changes the manifest only, never a status; an invalid input changes nothing. A success returns whether the relation was added, plus warnings that name a reverse related edge or related beside a more specific edge; a warning never blocks the write.`),
 		mcp.WithString("source",
-			mcp.Description("Path to the source document (e.g. \"auth/jwt-strategy.adr.md\" or \".archcore/auth/jwt-strategy.adr.md\")"),
+			mcp.Description("Source document path, with or without \".archcore/\"."),
 			mcp.Required(),
 		),
 		mcp.WithString("target",
-			mcp.Description(`Path to the target document (e.g. "payments/stripe.adr.md" or ".archcore/payments/stripe.adr.md")`),
+			mcp.Description(`Target document path, with or without ".archcore/".`),
 			mcp.Required(),
 		),
 		mcp.WithString("type",
-			mcp.Description("Semantic type: related (general), implements (source fulfills target), extends (source builds on target), depends_on (source requires target), supports (material backs target), contradicts (challenger disputes target), supersedes (newer replaces older)"),
+			mcp.Description("Relation type; the description defines each."),
 			mcp.Required(),
 			mcp.Enum(sync.ValidRelationTypes()...),
 		),
