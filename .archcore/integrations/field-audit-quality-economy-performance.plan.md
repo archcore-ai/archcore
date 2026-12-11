@@ -104,7 +104,7 @@ Every change is additive: released plugins read `findings`, tool names, paramete
     - files: @plugin/plugins/archcore/skills/_shared/tracks/actualize.md @plugin/test/structure/loop-integrity.bats
     - covers: none
     - done when: `cd plugin && bats test/structure/loop-integrity.bats -f 'journal cleanup is one strikable line'` reports ok
-    - proof: `cd plugin && bats test/structure/loop-integrity.bats -f 'journal cleanup is one strikable line'` @ 6ed98e12
+    - proof: `cd plugin && bats test/structure/loop-integrity.bats -f 'journal cleanup is one strikable line'` @ c0f6a3aa
 
 12. [x] T12 Move each open Waiting on bullet to a successor before closeout discharges a plan
 
@@ -131,12 +131,12 @@ Every change is additive: released plugins read `findings`, tool names, paramete
 
 ### Phase 4: Check runtime and dead paths
 
-15. [x] T15 Read the evidence of every unresolved path from one git log pass
+15. [x] T15 Read the evidence of every unresolved path from one git log and one git show
 
     - files: @cli/internal/git/git.go @cli/internal/git/git_test.go @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
     - covers: corpus-check#2, corpus-check#38
-    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_RenameMapCallsGitOnce -v` reports PASS
-    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_RenameMapCallsGitOnce -v` @ 0472d45a
+    - done when: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes -v` reports PASS
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes -v` @ ead0a92c
 
 16. [x] T16 Name the target of a cited directory that moved as a whole with moved to
 
@@ -194,7 +194,7 @@ Every change is additive: released plugins read `findings`, tool names, paramete
     - files: @cli/internal/advisory/corpus_check.go @cli/internal/advisory/corpus_check_test.go @.archcore/integrations/corpus-check.spec.md
     - covers: corpus-check#36, corpus-check#44
     - done when: `cd cli && go test ./internal/advisory -run TestCheckJournal_DatedEntries -v` reports PASS
-    - proof: `cd cli && go test ./internal/advisory -run TestCheckJournal_DatedEntries -v` @ 2cba01bf
+    - proof: `cd cli && go test ./internal/advisory -run TestCheckJournal_DatedEntries -v` @ c0f6a3aa
 
 ### Phase 6: Instruction-file drift
 
@@ -223,7 +223,8 @@ Every change is additive: released plugins read `findings`, tool names, paramete
 - `tools/list` is at most 24,000 bytes, and the writer bench after the cut creates every package document with no more precision findings and no more fix rounds than before it.
 - `archcore check` on corpus A takes at most 3 s warm, median of 3 runs, and its findings equal the v0.16.0 report except the kinds this plan adds or narrows.
 - `archcore status` on corpus B prints one line for all single-use tags.
-- `scripts/old-plugin-integration.sh v0.16.0 <new binary>` passes, and the session-start goldens have no edited line.
+- `scripts/old-plugin-integration.sh v0.16.0 <new binary> v0.15.13` passes: the v0.16.0 plugin integration suite runs against the branch CLI, and the v0.16.0 session-start hook prints `CORPUS` over the legacy-v0.15.13 corpus and changes no fixture file. No legacy-v0.16.0 corpus exists, so the third argument selects the older one.
+- The session-start goldens have no edited line.
 - `cd cli && go test ./...` and `make -C plugin test` pass.
 
 ## Dependencies

@@ -40,7 +40,7 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 1. The check MUST skip every document with status `rejected`.
 2. WHEN a cited path resolves under no project or package root, the check MUST report `unresolved_path` with the last commit that touched it, or `never-tracked`.
 3. WHEN that commit moved the path, the check MUST name the new path in `evidence`.
-3a. WHEN that commit moved a cited directory's renamed files to one directory, the check MUST name it in `evidence`.
+3a. WHEN that commit moved every renamed file of a cited directory to one directory under its old relative path, the check MUST name it in `evidence`.
 4. The check MUST NOT report a cited path whose first segment exists under no root.
 5. WHEN a cited slash glob matches no tracked file and no directory of one under any root, the check MUST report `unresolved_path` with evidence `glob-matches-nothing`.
 6. WHEN a document cites a line anchor, the check MUST report one `line_anchor` with the count and the first anchor.
@@ -77,8 +77,8 @@ Out of scope: verdicts on old findings; semantic claims; global sources. The exi
 35. WHEN a body passes its type's cap in `templates.MaxBodyLines`, the check MUST report `oversize` with the line count and cap.
 36. WHEN a body that is not a plan or a spec without `surface` holds a write-time journal pattern, the check MUST report `journal`.
 37. The check MUST NOT count an `oversize` or `journal` finding as blocking.
-38. The check MUST read the evidence of every `unresolved_path` from one `git log` pass.
-38a. IF that pass fails or is cut, THEN the check MUST ask git again for each path the pass left unanswered.
+38. The check MUST read the evidence of every `unresolved_path` from one `git log` without a full diff and one `git show` of the newest commits.
+38a. IF that pass fails or is cut, THEN the check MUST ask git again once for each distinct path the complete commits left unanswered.
 39. The check MUST NOT take a code identifier or «interface text» inside a code block as a claim.
 40. The check MUST NOT report `missing_string` for «interface text» that a prohibition line quotes after its keyword.
 41. The check MUST NOT count an eight-word run inside a code block toward `duplicate_text`.

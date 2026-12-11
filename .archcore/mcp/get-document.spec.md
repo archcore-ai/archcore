@@ -25,7 +25,7 @@ Handler: @cli/internal/mcp/tools/get_document.go. Section parser: @cli/internal/
 | `sections` | no | H2 heading names, without `## `. |
 | `project` | no | The project root that holds `.archcore/`. |
 
-Reply fields: `path`, `category`, `type`, `title`, `status`, `tags`, `mtime`, `content`, `source_id`, `source_kind`, `source_root`, `outgoing_relations`, `incoming_relations`, and `sections_missing` only when `sections` is given.
+Reply fields: `path`, `category`, `type`, `title`, `status`, `tags`, `mtime`, `content`, `source_id`, `source_kind`, `source_root`, `outgoing_relations`, `incoming_relations`, and `partial` and `sections_missing` only when `sections` is given.
 
 ### Errors
 
@@ -46,6 +46,9 @@ A tool error names `document not found: <path>` or a sanitized read failure. A t
 7. The section parser MUST NOT treat a heading inside a fenced block, list item, or block quote as a section boundary.
 8. WHEN a requested name matches no section, the handler MUST list that name in `sections_missing`, in request order.
 9. WHEN every requested name matches a section, the handler MUST omit `sections_missing`.
+10. WHEN a requested name ends in `…`, the handler MUST match every heading that starts with the text before `…`, case-insensitively.
+11. WHEN a call carries a non-empty `sections` array, the handler MUST set `partial` to `true`.
+12. The `get_document` description MUST state that a reply with `partial` is not `update_document` content.
 
 ## Constraints & Invariants
 
@@ -69,6 +72,8 @@ An implementation conforms when it meets every numbered clause and every invaria
 - 4: `TestSelectSections`
 - 6, 7: `TestSplitSections`, `TestGetDocumentSections_SectionsIgnoreHeadingsInFences`
 - 8, 9: `TestGetDocumentSections_UnknownSectionIsReported`, `TestGetDocumentSections`
+- 10: `TestOutlineEntrySelectsItsSectionInGetDocument`
+- 11, 12: `TestGetDocumentSections_ReplyIsMarkedPartial`
 - F1, F2: `TestHandleGetDocument_PathTraversal` and the not-found tests in `get_document_test.go`
 - F3: `TestSelectSections`
 
