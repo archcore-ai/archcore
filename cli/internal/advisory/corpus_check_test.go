@@ -242,10 +242,11 @@ func TestCheckJournal(t *testing.T) {
 	}
 }
 
-// TestCheckCorpus_RenameMapCallsGitOnce pins corpus-check.spec#38: the evidence
-// of every unresolved path comes from one git log pass, not two git processes
-// per path, and keeps the moved-to form.
-func TestCheckCorpus_RenameMapCallsGitOnce(t *testing.T) {
+// TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes pins
+// corpus-check.spec#38: the evidence of every unresolved path comes from one
+// log and one show, not two git processes per path, keeps the moved-to form,
+// and the log lists no full diff, which held about 290 MB on a large corpus.
+func TestCheckCorpus_PathEvidenceCallsGitAConstantNumberOfTimes(t *testing.T) {
 	realGit, err := exec.LookPath("git")
 	if err != nil {
 		t.Skip("git not found")
@@ -288,8 +289,8 @@ func TestCheckCorpus_RenameMapCallsGitOnce(t *testing.T) {
 		logs += strings.Count(line, " log ")
 		shows += strings.Count(line, " show ")
 	}
-	if logs != 1 || shows != 0 {
-		t.Errorf("git log calls = %d, git show calls = %d, want 1 and 0:\n%s", logs, shows, log)
+	if logs != 1 || shows != 1 || strings.Contains(string(log), "--full-diff") {
+		t.Errorf("git log calls = %d, git show calls = %d, want 1 and 1 and no --full-diff:\n%s", logs, shows, log)
 	}
 }
 

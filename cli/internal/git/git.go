@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -352,20 +353,6 @@ func splitNames(out string) []string {
 	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
 }
 
-// RenamedTo returns the path rel moved to in commit sha, or "" when it did not move.
-func RenamedTo(ctx context.Context, dir, sha, rel string) string {
-	out, _, err := run(ctx, dir, "show", "-M", "--name-status", "--format=", sha)
-	if err != nil {
-		return ""
-	}
-	for line := range strings.SplitSeq(out, "\n") {
-		if f := strings.Split(line, "\t"); len(f) == 3 && strings.HasPrefix(f[0], "R") && f[1] == rel {
-			return f[2]
-		}
-	}
-	return ""
-}
-
 // PathMove is the newest commit that touched a path, and the path that commit
 // moved it to, or "" when the commit did not move it.
 type PathMove struct {
@@ -373,68 +360,118 @@ type PathMove struct {
 	MovedTo string
 }
 
-// PathHistory answers LastCommitTouching and RenamedTo for every path in one
-// git log pass. A path names a file or a directory, with or without a trailing
-// "/"; a directory moved as a whole names its new directory. A path with no
-// history is absent from the map. The pass lists the full diff of each commit
-// that touches a path, because rename detection needs both sides.
+// PathHistory answers the newest commit and its move target for every path in a
+// constant number of git calls: one log finds the newest commit per path, one
+// show detects the renames of those commits only. A path names a file or a
+// directory, with or without a trailing "/", relative to dir; a directory moved
+// as a whole names its new directory. A path with no history is absent from the
+// map. A path a cut answer leaves open is absent too, and the error says so.
 func PathHistory(ctx context.Context, dir string, paths []string) (map[string]PathMove, error) {
 	out := map[string]PathMove{}
 	if len(paths) == 0 {
 		return out, nil
 	}
-	wanted := make(map[string]bool, len(paths))
-	for _, p := range paths {
-		wanted[strings.TrimSuffix(p, "/")] = true
-	}
-	args := append([]string{"--literal-pathspecs", "log", "--full-diff", "-M", "--name-status", "-z", "--format=%x00%H", "--"}, paths...)
-	raw, err := runBatch(ctx, dir, args...)
-	// A cut answer still holds the newest commits; the caller asks again for the rest.
-	if err != nil && !errors.Is(err, ErrOutputCut) {
+	prefix, err := query(ctx, dir, "rev-parse", "--show-prefix")
+	if err != nil {
 		return nil, err
 	}
-	var commit string
-	var renames [][2]string
-	var touched []string
-	settle := func() {
-		for _, key := range touched {
-			out[key] = PathMove{Commit: commit, MovedTo: movedTo(key, renames)}
-		}
-		renames, touched = nil, nil
+	// git names paths from the repository root; wanted maps them back to dir.
+	wanted := make(map[string]string, len(paths))
+	for _, p := range paths {
+		key := strings.TrimSuffix(p, "/")
+		wanted[path.Clean(prefix+key)] = key
 	}
+	args := append([]string{"--literal-pathspecs", "log", "--no-renames", "--name-status", "-z", "--format=%x00%H", "--"}, paths...)
+	raw, logErr := runBatch(ctx, dir, args...)
+	if logErr != nil && !errors.Is(logErr, ErrOutputCut) {
+		return nil, logErr
+	}
+	newest := map[string]string{}
+	for _, c := range parseNameStatus(raw, logErr != nil) {
+		for _, name := range c.names {
+			for key := name; key != "." && key != "/"; key = path.Dir(key) {
+				if _, ok := wanted[key]; ok && newest[key] == "" {
+					newest[key] = c.sha
+				}
+			}
+		}
+	}
+	shas := slices.Sorted(maps.Values(newest))
+	shas = slices.Compact(shas)
+	if len(shas) == 0 {
+		return out, logErr
+	}
+	raw, showErr := runBatch(ctx, dir, append([]string{"show", "-M", "--name-status", "-z", "--format=%x00%H"}, shas...)...)
+	if showErr != nil && !errors.Is(showErr, ErrOutputCut) {
+		return nil, showErr
+	}
+	renames := map[string][][2]string{}
+	for _, c := range parseNameStatus(raw, showErr != nil) {
+		renames[c.sha] = c.renames
+	}
+	for key, sha := range newest {
+		moves, shown := renames[sha]
+		if !shown {
+			continue
+		}
+		target := movedTo(key, moves)
+		if target != "" {
+			target = relativeTo(prefix, target)
+		}
+		out[wanted[key]] = PathMove{Commit: sha, MovedTo: target}
+	}
+	return out, errors.Join(logErr, showErr)
+}
+
+// nameStatusCommit is one commit of a -z --name-status listing.
+type nameStatusCommit struct {
+	sha     string
+	names   []string
+	renames [][2]string
+}
+
+// parseNameStatus splits a -z --name-status listing with a %x00%H header into
+// commits. A cut listing drops its last commit, whose records may be partial.
+func parseNameStatus(raw string, cut bool) []nameStatusCommit {
+	var commits []nameStatusCommit
 	tokens := strings.Split(raw, "\x00")
 	for i := 0; i < len(tokens); i++ {
-		tok := strings.TrimPrefix(tokens[i], "\n")
+		tok := strings.TrimSpace(tokens[i])
 		if tok == "" {
 			continue
 		}
 		if !nameStatusRe.MatchString(tok) {
-			settle()
-			commit = tok
+			commits = append(commits, nameStatusCommit{sha: tok})
 			continue
 		}
 		n := 1
 		if tok[0] == 'R' || tok[0] == 'C' {
 			n = 2
 		}
-		names := tokens[i+1 : min(i+1+n, len(tokens))]
+		if len(commits) == 0 || i+n >= len(tokens) {
+			break
+		}
+		c := &commits[len(commits)-1]
+		names := tokens[i+1 : i+1+n]
 		i += n
-		if tok[0] == 'R' && len(names) == 2 {
-			renames = append(renames, [2]string{names[0], names[1]})
-		}
-		for _, name := range names {
-			for key := name; key != "." && key != "/"; key = path.Dir(key) {
-				if _, seen := out[key]; wanted[key] && !seen && !slices.Contains(touched, key) {
-					touched = append(touched, key)
-				}
-			}
+		c.names = append(c.names, names...)
+		if tok[0] == 'R' {
+			c.renames = append(c.renames, [2]string{names[0], names[1]})
 		}
 	}
-	settle()
-	if err != nil {
-		return out, err
+	if cut && len(commits) > 0 {
+		commits = commits[:len(commits)-1]
 	}
-	return out, nil
+	return commits
+}
+
+// relativeTo turns a repository path into a path relative to the directory
+// prefix names, the form --show-prefix prints.
+func relativeTo(prefix, p string) string {
+	if rest, ok := strings.CutPrefix(p, prefix); ok {
+		return rest
+	}
+	return strings.Repeat("../", strings.Count(prefix, "/")) + p
 }
 
 // nameStatusRe matches the status field of a --name-status entry; a commit hash
@@ -442,7 +479,8 @@ func PathHistory(ctx context.Context, dir string, paths []string) (map[string]Pa
 var nameStatusRe = regexp.MustCompile(`^[ACDMRTUXB][0-9]*$`)
 
 // movedTo returns where renames moved key: the new path of a file, or the one
-// new directory every file under a directory moved to.
+// new directory every renamed file under a directory moved to with its
+// relative path kept.
 func movedTo(key string, renames [][2]string) string {
 	target := ""
 	for _, r := range renames {
@@ -450,8 +488,12 @@ func movedTo(key string, renames [][2]string) string {
 			return r[1]
 		}
 		rest, under := strings.CutPrefix(r[0], key+"/")
-		if !under || !strings.HasSuffix(r[1], "/"+rest) {
+		if !under {
 			continue
+		}
+		// A file that left the subtree under another name splits the directory.
+		if !strings.HasSuffix(r[1], "/"+rest) {
+			return ""
 		}
 		next := strings.TrimSuffix(r[1], "/"+rest)
 		if target != "" && target != next {

@@ -412,16 +412,26 @@ func (c *checkRun) pathEvidence(indexes []int) {
 		paths = append(paths, c.out.Findings[i].Subject)
 	}
 	slices.Sort(paths)
-	history, err := git.PathHistory(c.ctx, c.base, slices.Compact(paths))
+	paths = slices.Compact(paths)
+	history, err := git.PathHistory(c.ctx, c.base, paths)
+	if err != nil {
+		// Each path the pass left open is asked alone once, with the same
+		// directory semantics; a miss is kept so no finding asks again.
+		if history == nil {
+			history = map[string]git.PathMove{}
+		}
+		for _, p := range paths {
+			key := strings.TrimSuffix(p, "/")
+			if _, known := history[key]; known {
+				continue
+			}
+			alone, _ := git.PathHistory(c.ctx, c.base, []string{p})
+			history[key] = alone[key]
+		}
+	}
 	for _, i := range indexes {
 		f := &c.out.Findings[i]
-		move, known := history[strings.TrimSuffix(f.Subject, "/")]
-		if !known && err != nil {
-			move.Commit, _ = git.LastCommitTouching(c.ctx, c.base, f.Subject)
-			if move.Commit != "" {
-				move.MovedTo = git.RenamedTo(c.ctx, c.base, move.Commit, f.Subject)
-			}
-		}
+		move := history[strings.TrimSuffix(f.Subject, "/")]
 		if move.Commit == "" {
 			continue
 		}

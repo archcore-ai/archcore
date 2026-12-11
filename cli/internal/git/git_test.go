@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"archcore-cli/internal/testsupport"
@@ -244,13 +246,14 @@ func TestBaseNameShared_OutsideARepo(t *testing.T) {
 
 func TestMovedTo(t *testing.T) {
 	t.Parallel()
-	renames := [][2]string{{"src/old/a.go", "src/new/a.go"}, {"src/old/b.go", "src/new/b.go"}, {"lib/x.go", "pkg/y.go"}, {"mix/a.go", "one/a.go"}, {"mix/b.go", "two/b.go"}}
+	renames := [][2]string{{"src/old/a.go", "src/new/a.go"}, {"src/old/b.go", "src/new/b.go"}, {"lib/x.go", "pkg/y.go"}, {"mix/a.go", "one/a.go"}, {"mix/b.go", "two/b.go"}, {"split/a", "new/a"}, {"split/b", "elsewhere/c"}}
 	for key, want := range map[string]string{
 		"src/old":   "src/new",
 		"lib/x.go":  "pkg/y.go",
 		"lib":       "",
 		"mix":       "",
 		"src/other": "",
+		"split":     "",
 	} {
 		if got := movedTo(key, renames); got != want {
 			t.Errorf("movedTo(%q) = %q, want %q", key, got, want)
@@ -280,5 +283,47 @@ func TestPathHistory_OnePassAnswersEveryPath(t *testing.T) {
 	}
 	if _, ok := got["never.txt"]; ok || len(got) != 3 {
 		t.Errorf("history = %+v, want three paths and none for never.txt", got)
+	}
+}
+
+// R1-18: in a project below the repository root, history keys are relative to
+// the project, and a same-named path at the repository root does not answer.
+func TestPathHistory_NestedProjectKeysByProjectPath(t *testing.T) {
+	requireGit(t)
+	t.Parallel()
+	dir := initRepo(t, map[string]string{"cli/examples/x/AGENTS.md": "a\n", "examples/x/AGENTS.md": "root\n", "cli/src/a.go": "package src // alpha\n"})
+	runGit(t, dir, "rm", "-q", "cli/examples/x/AGENTS.md")
+	runGit(t, dir, "mv", "cli/src/a.go", "cli/src/b.go")
+	testsupport.GitCommit(t, dir, "move")
+	testsupport.WriteFile(t, dir, "examples/x/AGENTS.md", "root 2\n")
+	testsupport.GitCommit(t, dir, "edit root")
+
+	got, err := PathHistory(context.Background(), filepath.Join(dir, "cli"), []string{"examples/x/AGENTS.md", "src/a.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sha, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD~1").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := strings.TrimSpace(string(sha))
+	if got["examples/x/AGENTS.md"].Commit != move || got["examples/x/AGENTS.md"].MovedTo != "" {
+		t.Errorf("deleted file = %+v, want commit %s and no target", got["examples/x/AGENTS.md"], move)
+	}
+	if got["src/a.go"].MovedTo != "src/b.go" {
+		t.Errorf("renamed file = %+v, want target src/b.go relative to the project", got["src/a.go"])
+	}
+}
+
+// R1-04: a cut answer publishes only commits whose records are complete.
+func TestParseNameStatus_CutDropsTheUnfinishedCommit(t *testing.T) {
+	t.Parallel()
+	raw := "\x00aaaa\n\x00R100\x00old/a\x00new/a\x00\x00bbbb\n\x00R100\x00old/b\x00ne"
+	commits := parseNameStatus(raw, true)
+	if len(commits) != 1 || commits[0].sha != "aaaa" || len(commits[0].renames) != 1 {
+		t.Errorf("cut parse = %+v, want only the complete first commit", commits)
+	}
+	if all := parseNameStatus(raw[:strings.LastIndex(raw, "\x00ne")]+"\x00new/b\x00", false); len(all) != 2 || all[1].renames[0][1] != "new/b" {
+		t.Errorf("full parse = %+v, want two commits", all)
 	}
 }
