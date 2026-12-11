@@ -709,3 +709,24 @@ func TestCheckNewAdvisoryKindsDoNotBlock(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckCorpus_UnexpandedPhaseIsNotFinished pins the gate side of the plan
+// contract's frontier: a proven phase followed by a phase that holds no
+// numbered task is not a finished_plan, though every task box is checked.
+func TestCheckCorpus_UnexpandedPhaseIsNotFinished(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	proven := "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n### Phase 1: Cache\n\n1. [x] T1 Add the cache\n\n   - proof: cache test @ e67a927\n"
+	writeArchcoreDoc(t, base, "waiting.plan.md", proven+"\n### Phase 2: Index\n\nCovers: index#1; expand when Phase 1 is proven.\n")
+	writeArchcoreDoc(t, base, "done.plan.md", proven)
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckFinishedPlan {
+			got = append(got, f.Doc)
+		}
+	}
+	if want := []string{".archcore/done.plan.md"}; !slices.Equal(got, want) {
+		t.Errorf("finished plans = %q, want %q", got, want)
+	}
+}
