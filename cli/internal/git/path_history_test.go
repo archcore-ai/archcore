@@ -105,7 +105,8 @@ func historyRepo(t *testing.T) string {
 
 // fakeGit puts a git wrapper first on PATH that logs each call. A call whose
 // arguments match the shell pattern fails when action is "fail", and comes back
-// cut when action is "cut"; it returns the call log path.
+// cut when action is "cut", and with a line that is no commit name first when
+// action is "junk"; it returns the call log path.
 func fakeGit(t *testing.T, pattern, action string) string {
 	t.Helper()
 	real, err := exec.LookPath("git")
@@ -123,6 +124,7 @@ case "$*" in
 *) exec '` + real + `' "$@" ;;
 esac
 if [ ` + action + ` = fail ]; then exit 129; fi
+if [ ` + action + ` = junk ]; then echo "gpg: Signature made by nobody"; exec '` + real + `' "$@"; fi
 '` + real + `' "$@" > '` + calls + `.out'
 st=$?
 size=$(wc -c < '` + calls + `.out')
@@ -202,6 +204,13 @@ func TestPathHistory_EachStepDegrades(t *testing.T) {
 				t.Errorf("b.txt = %+v, want absent after its log was cut", got["b.txt"])
 			}
 		}},
+		// R4-01: a log line that is no commit name never becomes the evidence.
+		{name: "log-junk", pattern: `*log*--\ b.txt`, action: "junk", logs: 7, diffs: 4, wantErr: true, check: func(t *testing.T, _ string, got map[string]PathMove) {
+			whole(t, got, "b.txt")
+			if _, ok := got["b.txt"]; ok {
+				t.Errorf("b.txt = %+v, want absent after its log printed no commit name", got["b.txt"])
+			}
+		}},
 		{name: "diff-fails", pattern: "*diff-tree*", action: "fail", logs: 7, diffs: 5, wantErr: true, check: func(t *testing.T, _ string, got map[string]PathMove) {
 			for _, p := range []string{"a.txt", "b.txt", "c.txt", "e", "e/x.txt"} {
 				if got[p].Commit == "" || !got[p].RenameUnknown || got[p].MovedTo != "" {
@@ -235,5 +244,42 @@ func TestPathHistory_EachStepDegrades(t *testing.T) {
 				t.Errorf("calls: log -1 %d, diff-tree %d; want %d, %d", logs, diffs, tc.logs, tc.diffs)
 			}
 		})
+	}
+}
+
+// R4-01: log.showSignature=true in the user's config does not put the
+// signature check text where PathHistory reads the commit.
+func TestPathHistory_SignedCommitIgnoresShowSignature(t *testing.T) {
+	requireGit(t)
+	t.Parallel()
+	dir := initRepo(t, map[string]string{"f.txt": "f\n"})
+	runGit(t, dir, "rm", "-q", "f.txt")
+	written, err := exec.Command("git", "-C", dir, "write-tree").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := strings.TrimSpace(string(written))
+	body := "tree " + tree + "\nparent " + headSHA(t, dir, "HEAD") + "\nauthor a <a@b> 1700000000 +0000\ncommitter a <a@b> 1700000000 +0000\n" +
+		"gpgsig -----BEGIN PGP SIGNATURE-----\n \n AAAA\n -----END PGP SIGNATURE-----\n\ndelete f\n"
+	testsupport.WriteFile(t, dir, "commit.txt", body)
+	out, err := exec.Command("git", "-C", dir, "hash-object", "-t", "commit", "-w", "commit.txt").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := strings.TrimSpace(string(out))
+	runGit(t, dir, "update-ref", "HEAD", signed)
+	gpg := filepath.Join(t.TempDir(), "gpg")
+	if err := os.WriteFile(gpg, []byte("#!/bin/sh\necho 'gpg: Signature made by nobody' >&2\nexit 2\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "config", "gpg.program", gpg)
+	runGit(t, dir, "config", "log.showSignature", "true")
+
+	got, err := PathHistory(context.Background(), dir, []string{"f.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["f.txt"].Commit != signed || got["f.txt"].RenameUnknown {
+		t.Errorf("f.txt = %+v, want the signed commit %s", got["f.txt"], signed)
 	}
 }

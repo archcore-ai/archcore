@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -371,9 +372,13 @@ const pathWorkers = 8
 const pathCallTimeout = 5 * time.Second
 
 // pinned holds every history call to what this package parses whatever the
-// user's config says. -c diff.relative=false is a config key, not a flag, so a
-// git that predates the key ignores it (git 2.22 is the oldest supported).
-var pinned = []string{"-c", "diff.relative=false", "--literal-pathspecs"}
+// user's config says: repository-relative names, and no signature check text
+// in the log's stdout. Config keys, not flags, so a git that predates a key
+// ignores it (git 2.22 is the oldest supported).
+var pinned = []string{"-c", "diff.relative=false", "-c", "log.showSignature=false", "--literal-pathspecs"}
+
+// shaRe matches a full commit name, SHA-1 or SHA-256.
+var shaRe = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // PathHistory answers the newest commit and its move target for every path. A
 // path names a file or a directory, with or without a trailing "/", relative to
@@ -449,8 +454,17 @@ func lastTouch(ctx context.Context, dir, p string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return strings.Fields(raw), nil
+	fields := strings.Fields(raw)
+	for _, f := range fields {
+		if !shaRe.MatchString(f) {
+			return nil, fmt.Errorf("git log -1: %w: %q", ErrNotACommit, f)
+		}
+	}
+	return fields, nil
 }
+
+// ErrNotACommit reports a log line that is not a list of commit names.
+var ErrNotACommit = errors.New("not a commit name")
 
 // renamesOf returns the renames of sha against parent, the first parent. A
 // root commit has no parent and renames nothing. A cut listing is an error:
