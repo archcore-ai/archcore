@@ -724,7 +724,7 @@ func collectIdentifiers(live []docs.Document) map[string][]citedToken {
 		if !claimTypes[d.Type] {
 			continue
 		}
-		for line := range strings.SplitSeq(d.Content, "\n") {
+		for _, line := range proseLines(d.Content) {
 			for _, m := range backtickRe.FindAllStringSubmatch(line, -1) {
 				if codeLike(m[1]) && !placeholderRe.MatchString(m[1]) {
 					id := strings.TrimSuffix(m[1], "()")
@@ -734,6 +734,20 @@ func collectIdentifiers(live []docs.Document) map[string][]citedToken {
 		}
 	}
 	return cites
+}
+
+// proseLines returns the lines of content outside code blocks: a fenced
+// example shows code, it claims nothing exists (corpus-check.spec#39).
+func proseLines(content string) []string {
+	lines := strings.Split(content, "\n")
+	fenced := fenceMask(lines)
+	prose := make([]string, 0, len(lines))
+	for i, line := range lines {
+		if !fenced[i] {
+			prose = append(prose, line)
+		}
+	}
+	return prose
 }
 
 // collectStrings returns the «quoted» interface text that specs, scenarios, and
@@ -746,7 +760,7 @@ func collectStrings(live []docs.Document) map[string][]citedToken {
 		if d.Type != templates.TypeSpec && d.Type != templates.TypeScenario {
 			continue
 		}
-		for line := range strings.SplitSeq(d.Content, "\n") {
+		for _, line := range proseLines(d.Content) {
 			for _, m := range guillemetRe.FindAllStringSubmatch(line, -1) {
 				cites[m[1]] = append(cites[m[1]], citedToken{doc: d.Path, line: line})
 			}

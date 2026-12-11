@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -334,5 +335,32 @@ func TestReadScanned_SkipsFilesPastTheCap(t *testing.T) {
 	}
 	if _, ok := readScanned(filepath.Join(dir, "missing.go")); ok {
 		t.Errorf("a missing file was read")
+	}
+}
+
+// TestCheckCorpus_IdentifierInFenceIsNotACitation pins corpus-check.spec#39: an
+// identifier or «string» inside a fenced or indented example claims nothing;
+// the same token in prose still does.
+func TestCheckCorpus_IdentifierInFenceIsNotACitation(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n")
+	writeArchcoreDoc(t, base, "a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\n"+
+		"The handler calls `ProseOnlyCall`.\n\n"+
+		"```go\n// `FencedExampleCall` and «Fenced label»\n```\n\n"+
+		"    `IndentedBlockCall`\n\n"+
+		"- item\n\n  ~~~\n  `NestedFenceCall`\n  ~~~\n\n"+
+		"The button reads «Prose label».\n")
+	gitCommit(t, base, "seed")
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckMissingIdentifier || f.Kind == CheckMissingString {
+			got = append(got, f.Subject)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"Prose label", "ProseOnlyCall"}; !slices.Equal(got, want) {
+		t.Errorf("claims = %q, want %q", got, want)
 	}
 }
