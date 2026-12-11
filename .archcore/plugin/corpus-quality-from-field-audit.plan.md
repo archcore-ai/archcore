@@ -75,6 +75,14 @@ These edits target read-only shared rules; this repository names them and does n
 32. [ ] `concepts/document-prose-canon`: label P5 and P7 as engineering rules, not plain-language rules.
 33. [ ] `concepts/controlled-technical-writing`: add the file-or-directory reference rule beside rule 12.
 
+## Waiting on
+
+- Fresh blind labelling of 40–50 specs not used before, two raters, κ ≥ 0.8 on `surface` (owner: repository owner).
+- Cleanup of field corpus A/B/C/D — hung plans, drafts already implemented, specs without `surface` — through the review batch in each corpus; outside the completed audit’s scope (owner: repository owner).
+- A bench run of sessions that never call archcore, to price the always-loaded schemas of about 6.1 KB (owner: bench maintainer).
+- Human review of the paraphrased task set that carries the candidates evidence (owner: user).
+- Confirmation that release 0.16.1 ships the `journal` kind; the review journal cleanup is gated on `cli-gte 0.16.1` (owner: repository owner).
+
 ## Acceptance Criteria
 
 - `go test ./...` and `golangci-lint run ./...` pass in `cli/`; `make -C plugin test` passes.

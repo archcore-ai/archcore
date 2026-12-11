@@ -1,6 +1,6 @@
 ---
 title: "get_document MCP Tool Contract — Whole Document or Named H2 Sections"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "mcp"

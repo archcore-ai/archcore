@@ -22,6 +22,8 @@ No test bounded the size of a description. `@cli/internal/mcp/tools/response_bud
 
 ## Decision
 
+The JSON-encoded `tools/list` result has a separate 24,000-byte budget. The tool set retains its parameters and the `create_document` type catalog.
+
 A rule that changes agent behavior sits inside the first 2,048 UTF-16 units of the description of the tool that the rule governs, and `@cli/internal/mcp/tool_description_spec_test.go` holds every registered tool description to that cap or lists the tool in `overCapTools` with the reason.
 
 The relation policy is the first rule placed this way. `TestAddRelationDescription_CarriesTheRelationPolicy` pins its phrases inside the host-visible part of the `add_relation` description.

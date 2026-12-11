@@ -16,7 +16,7 @@ The pre-edit hint in @cli/internal/advisory/code_alignment.go matches a document
 
 Adopted the rule that an accepted `rule` or `cpat` whose body carries no code reference recognised by the `path_ref` matcher is general and enters every file-context result as a title row, under a row cap with the remainder stated, with no new frontmatter field (user choice, 2026-10-09).
 
-An accepted `adr` that names no code path is general too, and ranks after every general `rule` and `cpat`, so the row cap drops an `adr` before a rule (owner decision D4 of the v0.16.0 field audit). The case: no document names @cli/internal/docs/plan_progress.go, yet the pathless `proof-tracked-plans` decision governs it, and the pre-edit hint showed nothing for it. This part supersedes the restriction of general rows to `rule` and `cpat`.
+An accepted `adr` that names no code path is general too, and ranks after every general `rule` and `cpat`, so the row cap drops an `adr` before a rule (owner decision D4 of the v0.16.0 field audit). An accepted ADR with no code reference can appear for an unrelated file after the general rules and code patterns. This part supersedes the restriction of general rows to `rule` and `cpat`.
 
 ## Alternatives Considered
 

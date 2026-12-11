@@ -58,6 +58,6 @@ If we are not going to create relations, maybe the hint is not worth returning e
 
 ## Current wording
 
-The tool description quoted under Decision is the original text. The current `create_document` description calls `nearby_documents` "a partial location hint, not a semantic ranking or a complete candidate set", and it states that a new document can remain unlinked (`@cli/internal/mcp/tools/create_document.go`).
+The tool description quoted under Decision is the original text. `create_document` returns up to five same-directory paths as a location hint. `add_relation` directs the caller to leave a pair unlinked when the documents support no relation.
 
 The relation policy behind the new wording comes from the global research `relation-generation-quality.research`. Under that policy a document without relations is an allowed outcome (`@cli/internal/mcp/server.go`). `tool-descriptions-fit-the-host-cap.adr` records which tool description carries the policy, and `add-relation-reports-pair-overlaps.adr` records the write-time warnings of `add_relation`.

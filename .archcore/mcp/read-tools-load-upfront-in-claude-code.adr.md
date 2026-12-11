@@ -1,6 +1,6 @@
 ---
 title: "search_documents and get_document Ask Claude Code to Load Their Schemas Upfront"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "mcp"

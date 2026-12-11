@@ -1,6 +1,6 @@
 ---
 title: "Full-Mode search_documents Names the Next Ranked Rows as candidates"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "mcp"

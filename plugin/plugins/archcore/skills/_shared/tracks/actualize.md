@@ -86,7 +86,7 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    | `unresolved_path` | `ok` for a `plan`, `rfc`, `idea`, or `prd` naming a file to create, a line that says it is historical, or another repository's path; a moved path (`moved to`) is `spec-wrong` with the new path; `glob-matches-nothing` is `spec-wrong` with a glob that matches; otherwise `spec-wrong` |
    | `missing_identifier`, `missing_string` | `spec-wrong` when the line claims this project has, calls, or shows the thing — a platform or third-party API the project MUST call and never calls included; `ok` when it names a rejected alternative, sample data, or an API the line only compares against. With `historical: true` the line narrates a removal: a cut candidate, not drift |
    | `draft_cited_by_code` | a shipped-draft candidate; check 6 judges these documents first |
-   | `duplicate_text` | read both lines: values that disagree are a cross-document conflict, `spec-wrong` on the side the code contradicts; the same statement twice is a cut candidate in the document that does not own it |
+   | `duplicate_text` | read both lines: values that disagree are a cross-document conflict, `spec-wrong` on the side the code contradicts; the same statement twice is a cut candidate in the document that does not own it. When the finding supplies `owner`, read that document and its counterpart before proposing which copy to cut. |
    | `restated_code` | a cut candidate |
    | `dangling_code_citation`, `line_anchor` | observations |
    | `machine_path` | `spec-wrong` with a project-relative path or a visible placeholder; `ok` for a route or a path that is the same on every machine |

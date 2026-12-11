@@ -2674,19 +2674,9 @@
       "type": "related"
     },
     {
-      "source": "integrations/field-audit-quality-economy-performance.plan.md",
-      "target": "integrations/corpus-check.spec.md",
-      "type": "implements"
-    },
-    {
-      "source": "integrations/field-audit-quality-economy-performance.plan.md",
-      "target": "cli/mcp-token-optimization.idea.md",
-      "type": "implements"
-    },
-    {
-      "source": "integrations/field-audit-quality-economy-performance.plan.md",
-      "target": "mcp/search-documents.spec.md",
-      "type": "implements"
+      "source": "plugin/move-open-waiting-items-before-plan-discharge.adr.md",
+      "target": "plugin/plan-discharge-by-deletion.adr.md",
+      "type": "extends"
     }
   ]
 }
