@@ -124,3 +124,24 @@ func TestHandleGetDocument_NoSectionsIsByteIdentical(t *testing.T) {
 		}
 	}
 }
+
+// R1-08: a reply with sections is marked partial, so it is never taken as a
+// whole body for update_document; a reply without sections has no marker.
+func TestGetDocumentSections_ReplyIsMarkedPartial(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	writeDoc(t, base, "knowledge", "my-adr.adr.md", sectionedADR)
+
+	var payload map[string]any
+	text := getDocumentText(t, base, map[string]any{"path": ".archcore/knowledge/my-adr.adr.md", "sections": []any{"Decision"}})
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["partial"] != true {
+		t.Errorf("partial = %v, want true", payload["partial"])
+	}
+	desc := NewGetDocumentTool().Description
+	if !strings.Contains(desc, "partial") || !strings.Contains(desc, "update_document") {
+		t.Errorf("description must say a sectioned read cannot feed update_document content:\n%s", desc)
+	}
+}

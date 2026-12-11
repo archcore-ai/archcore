@@ -20,7 +20,7 @@ func NewGetDocumentTool() mcp.Tool {
 
 Returns: the frontmatter fields, content (the whole file), outgoing_relations, and incoming_relations.
 
-For part of a long document, pass sections, such as names from a for_path row's outline: content keeps the frontmatter and those H2 sections; sections_missing names any not found.
+For part of a long document, pass sections, such as names from a for_path row's outline: content keeps the frontmatter and those H2 sections; sections_missing names any not found. Such a reply is partial: true; never send its content to update_document.
 
 Use it to read a document's reasoning before you rely on it, link to it, or update it.`),
 		mcp.WithString("path",
@@ -28,7 +28,7 @@ Use it to read a document's reasoning before you rely on it, link to it, or upda
 			mcp.Required(),
 		),
 		mcp.WithArray("sections",
-			mcp.Description(`Optional H2 heading names, without "## ", matched case-insensitively. Omit for the whole document.`),
+			mcp.Description(`Optional H2 heading names, without "## ", matched case-insensitively; a trailing … matches by prefix. Omit for the whole document.`),
 			mcp.WithStringItems(),
 		),
 		mcp.WithTitleAnnotation("Get Document"),
@@ -42,6 +42,7 @@ Use it to read a document's reasoning before you rely on it, link to it, or upda
 type sectionedDocument struct {
 	EnrichedDocument
 	SectionsMissing []string `json:"sections_missing,omitempty"`
+	Partial         bool     `json:"partial"`
 }
 
 // HandleGetDocument handles the get_document tool call.
@@ -102,7 +103,7 @@ func HandleGetDocument(root RootProvider) func(ctx context.Context, request mcp.
 
 		var payload any = enriched
 		if names := request.GetStringSlice("sections", nil); len(names) > 0 {
-			sectioned := sectionedDocument{EnrichedDocument: enriched}
+			sectioned := sectionedDocument{EnrichedDocument: enriched, Partial: true}
 			sectioned.Content, sectioned.SectionsMissing = docs.SelectSections(doc.Content, names)
 			payload = sectioned
 		}
