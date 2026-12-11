@@ -55,3 +55,16 @@ setup() {
   grep -F -q 'judge each checked task per "Proof verification" in `skills/_shared/plan-contract.md`' "$review" \
     || fail "review/SKILL.md does not judge proofs at step 3"
 }
+
+@test "closeout moves open Waiting on bullets to a successor before discharge, in one confirmation" {
+  local closeout
+  closeout=$(tr '\n' ' ' < "$SHARED/tracks/closeout.md" | sed 's/  */ /g')
+  [[ "$closeout" == *'WHEN a removable plan has an open **Waiting on** bullet, list each bullet in the same confirmation with its successor'* ]] \
+    || fail "discharge does not list open Waiting on bullets with a successor"
+  [[ "$closeout" == *'One confirmation covers the moves and the removal; a struck move keeps the plan.'* ]] \
+    || fail "the moves and the removal are not one confirmation"
+  [[ "$closeout" == *'before `remove_document`, `update_document` wrote each open **Waiting on** bullet of that plan, with its owner, into its confirmed successor'* ]] \
+    || fail "a plan can leave with an open Waiting on bullet"
+  [[ "$closeout" != *'each **Waiting on** bullet goes to `closeout.capture`'* ]] \
+    || fail "Waiting on bullets still route to capture"
+}
