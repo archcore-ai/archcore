@@ -11,10 +11,11 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"archcore-cli/internal/docs"
 	"archcore-cli/internal/testsupport"
 )
 
@@ -555,56 +556,65 @@ func TestCheckJournal_DatedEntries(t *testing.T) {
 	}
 }
 
-// R1-09: excerpts that overlap in one document but stand apart in the other
-// are separate passages; corpus-check.spec#42 counts a passage only where its
-// runs follow each other in both documents.
-func TestCheckCorpus_DuplicateCountSplitsExcerptsApartInTheOther(t *testing.T) {
+// R1-09: corpus-check.spec#42 counts the distinct maximal shared passages of
+// the document that has more of them, so every case holds in both filename
+// orders.
+func TestCheckCorpus_DuplicateCountIsMaximalSharedPassages(t *testing.T) {
 	t.Parallel()
+	doc := func(paragraphs ...string) string {
+		return "---\ntitle: D\nstatus: accepted\n---\n\n" + strings.Join(paragraphs, ".\n\n") + ".\n"
+	}
 	w := strings.Fields("alpha bravo charlie delta echo foxtrot golf hotel india juliet")
-	joined := "---\ntitle: J\nstatus: accepted\n---\n\n" + strings.Join(w, " ") + ".\n"
-	apart := "---\ntitle: S\nstatus: accepted\n---\n\n" + strings.Join(w[0:8], " ") + ".\n\nzulu.\n\n" + strings.Join(w[1:9], " ") + ".\n\nyankee.\n\n" + strings.Join(w[2:10], " ") + ".\n"
-	// R1-09 round 4: two nine-word excerpts overlap in the joined document; the
-	// other never holds all three runs in a row, so they are two passages.
-	overlap := "---\ntitle: S\nstatus: accepted\n---\n\n" + strings.Join(w[0:9], " ") + ".\n\nzulu.\n\n" + strings.Join(w[1:10], " ") + ".\n"
-	for _, docs := range [][5]string{{"a.doc.md", joined, "b.doc.md", apart, "3"}, {"b.doc.md", joined, "a.doc.md", apart, "3"}, {"a.doc.md", joined, "b.doc.md", overlap, "2"}, {"b.doc.md", joined, "a.doc.md", overlap, "2"}} {
-		base := stalenessRepo(t)
-		writeArchcoreDoc(t, base, docs[0], docs[1])
-		writeArchcoreDoc(t, base, docs[2], docs[3])
-		gitCommit(t, base, "seed")
-		var counts []int
-		for _, f := range checkCorpus(t, base).Findings {
-			if f.Kind == CheckDuplicateText {
-				counts = append(counts, f.Count)
+	words := func(from, to int) string { return strings.Join(w[from:to], " ") }
+	passage := "The robot reads the cache but never writes it, so a crawler cannot poison an entry for the people who use it"
+	inner := "red blue green gold white pink black gray one two three four red blue green gold white pink black gray"
+	cases := []struct {
+		name string
+		a, b string
+		want int
+	}{
+		// review: a passage one document repeats is one passage.
+		{"repeated in one", doc(passage, "unrelated words between the two copies here", passage), doc(passage), 1},
+		{"repeated in both", doc(passage, "unrelated words between the two copies here", passage), doc(passage, "other words between the copies there", passage), 1},
+		// review-3: three eight-word excerpts apart in one document are three.
+		{"excerpts apart", doc(words(0, 10)), doc(words(0, 8), "zulu", words(1, 9), "yankee", words(2, 10)), 3},
+		// review-4: two overlapping nine-word excerpts apart in one are two.
+		{"overlap apart", doc(words(0, 10)), doc(words(0, 9), "zulu", words(1, 10)), 2},
+		// review-5: one copied paragraph that repeats its own first run is one.
+		{"internal repeat", doc(inner), doc(inner), 1},
+	}
+	for _, tc := range cases {
+		for _, names := range [][2]string{{"a.doc.md", "b.doc.md"}, {"b.doc.md", "a.doc.md"}} {
+			base := stalenessRepo(t)
+			writeArchcoreDoc(t, base, names[0], tc.a)
+			writeArchcoreDoc(t, base, names[1], tc.b)
+			gitCommit(t, base, "seed")
+			var counts []int
+			for _, f := range checkCorpus(t, base).Findings {
+				if f.Kind == CheckDuplicateText {
+					counts = append(counts, f.Count)
+				}
 			}
-		}
-		if want, _ := strconv.Atoi(docs[4]); len(counts) != 1 || counts[0] != want {
-			t.Errorf("joined in %s: counts = %v, want one finding with count %d", docs[0], counts, want)
+			if len(counts) != 1 || counts[0] != tc.want {
+				t.Errorf("%s, first in %s: counts = %v, want one finding with count %d", tc.name, names[0], counts, tc.want)
+			}
 		}
 	}
 }
 
-// R1-09: corpus-check.spec#42 counts distinct shared passages, so a passage one
-// or both documents repeat counts once in either filename order.
-func TestCheckCorpus_DuplicateCountIgnoresFilenameOrder(t *testing.T) {
+// R5-03: two documents of the same three words, 90,000 words each, are one
+// passage, counted in one pass per document, not per pair of occurrences.
+func TestCheckRun_DuplicatesStayLinearOnRepeatedProse(t *testing.T) {
 	t.Parallel()
-	passage := "The robot reads the cache but never writes it, so a crawler cannot poison an entry for the people who use it."
-	repeated := "---\ntitle: R\nstatus: accepted\n---\n\n" + passage + "\n\nUnrelated words between the two copies here.\n\n" + passage + "\n"
-	once := "---\ntitle: O\nstatus: accepted\n---\n\n" + passage + "\n"
-	twice := "---\ntitle: T\nstatus: accepted\n---\n\n" + passage + "\n\nOther words between the copies there.\n\n" + passage + "\n"
-	for _, docs := range [][4]string{{"a.doc.md", repeated, "b.doc.md", once}, {"b.doc.md", repeated, "a.doc.md", once}, {"a.doc.md", repeated, "b.doc.md", twice}, {"b.doc.md", repeated, "a.doc.md", twice}} {
-		names := [2]string{docs[0], docs[2]}
-		base := stalenessRepo(t)
-		writeArchcoreDoc(t, base, docs[0], docs[1])
-		writeArchcoreDoc(t, base, docs[2], docs[3])
-		gitCommit(t, base, "seed")
-		var counts []int
-		for _, f := range checkCorpus(t, base).Findings {
-			if f.Kind == CheckDuplicateText {
-				counts = append(counts, f.Count)
-			}
-		}
-		if len(counts) != 1 || counts[0] != 1 {
-			t.Errorf("repeated in %s: counts = %v, want one finding with count 1", names[0], counts)
-		}
+	text := []string{strings.Repeat("ash birch cedar ", 30000)}
+	live := []docs.Document{{Path: ".archcore/a.doc.md"}, {Path: ".archcore/b.doc.md"}}
+	c := &checkRun{out: CorpusCheck{Totals: map[CheckKind]int{}}}
+	began := time.Now()
+	c.duplicates(live, map[string][]string{live[0].Path: text, live[1].Path: text})
+	if took := time.Since(began); took > 2*time.Second {
+		t.Errorf("duplicates took %v, want under 2s", took)
+	}
+	if len(c.out.Findings) != 1 || c.out.Findings[0].Count != 1 {
+		t.Errorf("findings = %+v, want one with count 1", c.out.Findings)
 	}
 }

@@ -962,43 +962,42 @@ func (c *checkRun) duplicates(live []docs.Document, prose map[string][]string) {
 			}
 		}
 	}
-	// A passage is a maximal stretch of runs that occurs in both documents at
-	// once: one start in each, extended while both advance on the same counted
-	// run (corpus-check.spec#42). Passages are keyed by their run ids, so a
-	// passage either side repeats counts once, and the count is the same in
-	// either filename order.
+	// A passage is a maximal stretch of words in one document each of which
+	// lies in a counted run the other document also holds. A document's count
+	// is its distinct passages, keyed by their run ids; the pair counts the
+	// larger of its two documents, so filename order does not matter
+	// (corpus-check.spec#42). One pass per document, linear in its runs.
 	counted := func(id int32) bool { n := len(more[id]); return n > 0 && n+1 < boilerplateShingleDocs }
-	occurs := make([]map[int32][]int, len(live))
-	for i, runs := range positions {
+	holds := func(id, doc int32) bool { return first[id][0] == doc || slices.Contains(more[id], doc) }
+	distinct := func(runs []int32, other int32) int {
+		const offset, prime = 14695981039346656037, 1099511628211
+		keys := map[uint64]bool{}
+		key, end, last := uint64(0), -1, -1
 		for j, id := range runs {
-			if counted(id) {
-				if occurs[i] == nil {
-					occurs[i] = map[int32][]int{}
-				}
-				occurs[i][id] = append(occurs[i][id], j)
+			if !counted(id) || !holds(id, other) {
+				continue
 			}
+			if j > end {
+				if end >= 0 {
+					keys[key] = true
+				}
+				key, last = offset, j-1
+			}
+			for ; last < j; last++ {
+				key = (key ^ uint64(uint32(runs[last+1]))) * prime
+			}
+			end = j + shingleWords
 		}
+		if end >= 0 {
+			keys[key] = true
+		}
+		return len(keys)
 	}
 	passages := map[pair]int{}
 	for p, n := range shared {
-		if n < minDuplicateShingles {
-			continue
+		if n >= minDuplicateShingles {
+			passages[p] = max(distinct(positions[p.a], int32(p.b)), distinct(positions[p.b], int32(p.a)))
 		}
-		a, b := positions[p.a], positions[p.b]
-		keys := map[uint64]bool{}
-		for j, id := range a {
-			for _, k := range occurs[p.b][id] {
-				if j > 0 && k > 0 && a[j-1] == b[k-1] && counted(a[j-1]) {
-					continue
-				}
-				key := uint64(14695981039346656037)
-				for x, y := j, k; x < len(a) && y < len(b) && a[x] == b[y] && counted(a[x]); x, y = x+1, y+1 {
-					key = (key ^ uint64(a[x])) * 1099511628211
-				}
-				keys[key] = true
-			}
-		}
-		passages[p] = len(keys)
 	}
 	pairs := slices.Collect(maps.Keys(passages))
 	slices.SortFunc(pairs, func(p, q pair) int {
