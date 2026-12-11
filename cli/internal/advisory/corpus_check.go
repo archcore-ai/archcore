@@ -873,12 +873,13 @@ func (c *checkRun) reportMissing(kind CheckKind, cites map[string][]citedToken, 
 	}
 }
 
-// forbiddenAfter reports whether subject is quoted after a negated BCP 14
+// forbiddenAfter reports whether subject is quoted only after a negated BCP 14
 // keyword on line: "MUST NOT show a «+» button" forbids the button and claims
-// nothing about it, while the screen named before the keyword is still claimed.
+// nothing about it, while the screen named before the keyword is still claimed,
+// even when the button carries the screen's name.
 func forbiddenAfter(line, subject string) bool {
 	loc := prohibitionRe.FindStringIndex(line)
-	return loc != nil && strings.Contains(line[loc[1]:], "«"+subject+"»")
+	return loc != nil && strings.Index(line, "«"+subject+"»") >= loc[1]
 }
 
 // codeCitations reports draft documents that code cites as its contract, and

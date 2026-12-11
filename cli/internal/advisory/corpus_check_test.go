@@ -389,6 +389,29 @@ func TestCheckCorpus_ProhibitedStringIsNotMissing(t *testing.T) {
 	}
 }
 
+// R4-03: a label quoted both before and after the prohibition keyword is still
+// claimed by its place before it (corpus-check.spec#10, #40).
+func TestCheckCorpus_ForbiddenLabelKeepsTheScreenOfTheSameName(t *testing.T) {
+	t.Parallel()
+	base := stalenessRepo(t)
+	writeAt(t, base, "src/a.go", "package src\n")
+	writeArchcoreDoc(t, base, "a.spec.md", "---\ntitle: A\nstatus: accepted\n---\n\n"+
+		"1. The «Delete» screen MUST NOT show a «Delete» button.\n"+
+		"2. The «Home» screen MUST NOT show a «Remove» button.\n")
+	gitCommit(t, base, "seed")
+
+	var got []string
+	for _, f := range checkCorpus(t, base).Findings {
+		if f.Kind == CheckMissingString {
+			got = append(got, f.Subject)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"Delete", "Home"}; !slices.Equal(got, want) {
+		t.Errorf("missing strings = %q, want %q", got, want)
+	}
+}
+
 // TestCheckCorpus_DuplicateInFenceIsIgnored pins corpus-check.spec#41-42: text
 // shared only inside code blocks is no duplicate, and a pair's count is the
 // number of distinct shared passages, not of overlapping eight-word runs.
