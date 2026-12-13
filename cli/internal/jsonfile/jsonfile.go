@@ -48,27 +48,56 @@ func Read(path string) (*Doc, error) {
 }
 
 // ReadOrBackup is Read plus the corrupt-file policy from
-// backup-invalid-configs.adr: when the file exists but is not a valid JSON
+// backup-invalid-configs.adr: when a regular file is not a valid JSON
 // object, the original bytes are written atomically to path+".bak" and an
 // empty Doc is returned with backedUp=true (the caller prints the warning).
 // If the backup write fails, an error is returned and the caller MUST abort —
 // never proceed to overwrite unrecoverable user data.
 func ReadOrBackup(path string) (doc *Doc, backedUp bool, err error) {
-	data, readErr := os.ReadFile(path)
-	if errors.Is(readErr, fs.ErrNotExist) {
-		return NewDoc(), false, nil
-	}
-	if readErr != nil {
-		return nil, false, fmt.Errorf("reading %s: %w", path, readErr)
+	data, err := readConfig(path)
+	if err != nil {
+		return nil, false, err
 	}
 	doc = NewDoc()
 	if json.Unmarshal(data, doc) == nil {
 		return doc, false, nil
 	}
-	if err := WriteAtomic(path+".bak", data); err != nil {
-		return nil, false, fmt.Errorf("backing up corrupted %s: %w", path, err)
+	if err := backupInvalid(path, data); err != nil {
+		return nil, false, err
 	}
 	return NewDoc(), true, nil
+}
+
+func readConfig(path string) ([]byte, error) {
+	data, readErr := os.ReadFile(path)
+	if errors.Is(readErr, fs.ErrNotExist) {
+		if _, statErr := os.Lstat(path); !errors.Is(statErr, fs.ErrNotExist) {
+			return nil, fmt.Errorf("resolving host config %s: %w", path, readErr)
+		}
+		return []byte("{}"), nil
+	}
+	if readErr != nil {
+		return nil, fmt.Errorf("reading %s: %w", path, readErr)
+	}
+	return data, nil
+}
+
+func backupInvalid(path string, data []byte) error {
+	// A link may point at unrelated data. Neither copy it into the project
+	// nor reset the target when the host format cannot be verified.
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("checking invalid config %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("cannot reset invalid config %s: not a regular file. Check the link and repair the target first", path)
+	}
+	// A backup can contain credentials. Even a previous public .bak must
+	// be replaced by a private file (backup-invalid-configs.adr).
+	if err := writeAtomic(path+".bak", data, 0o600, false); err != nil {
+		return fmt.Errorf("backing up corrupted %s: %w", path, err)
+	}
+	return nil
 }
 
 // UnmarshalSection decodes doc's value at key into v. A missing key or a JSON
@@ -104,11 +133,15 @@ func UnmarshalSection(doc *Doc, key string, v any) error {
 // torn file. Every other caller writes a target only one process owns and is
 // unaffected — choosing-an-atomic-write.rule §6.
 func WriteAtomic(path string, data []byte) error {
+	mode, exists := publishMode(path)
+	return writeAtomic(path, data, mode, exists)
+}
+
+func writeAtomic(path string, data []byte, mode fs.FileMode, restoreMode bool) error {
 	dir := filepath.Dir(path)
 	prefix := filepath.Base(path) + tempInfix
 	sweepStaleTemps(dir, prefix)
 
-	mode, exists := publishMode(path)
 	f, tmp, err := createTemp(dir, prefix, mode)
 	if err != nil {
 		return fmt.Errorf("creating a temporary file next to %s: %w", path, err)
@@ -117,7 +150,7 @@ func WriteAtomic(path string, data []byte) error {
 	// A file that already exists keeps its own mode exactly, so a user who
 	// tightened ~/.claude/settings.json to 0o600 does not get it widened back.
 	// open(2) masked the perm above with the process umask; chmod does not.
-	if exists {
+	if restoreMode {
 		if err := f.Chmod(mode); err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmp)
@@ -260,13 +293,13 @@ func Equal(a, b json.RawMessage) bool {
 	return errA == nil && errB == nil && string(ac) == string(bc)
 }
 
-// SaveDoc writes doc as MarshalDoc renders it, atomically.
+// SaveDoc updates a user-owned host config (choosing-an-atomic-write.rule §5).
 func SaveDoc(path string, doc *Doc) error {
 	out, err := MarshalDoc(doc)
 	if err != nil {
 		return fmt.Errorf("marshaling %s: %w", path, err)
 	}
-	return WriteAtomic(path, out)
+	return WriteThroughSymlink(path, out)
 }
 
 // MarshalDoc renders doc with two-space indent and a trailing newline, and

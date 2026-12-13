@@ -40,6 +40,7 @@ type AgentResult struct {
 	// Kept separate from Instructions so existing consumers of the single
 	// primary path keep working unchanged.
 	ExtraInstructions []string
+	Warnings          []string
 	Errors            []AgentError
 }
 
@@ -147,7 +148,9 @@ func Apply(baseDir string, host agents.AgentID, allDetected bool) (Report, error
 					report.Agents[i].ExtraInstructions = append(report.Agents[i].ExtraInstructions, p)
 				}
 			}
-			if writeErr != nil {
+			if errors.Is(writeErr, agents.ErrLegacyClaudeRulesKept) {
+				report.Agents[i].Warnings = append(report.Agents[i].Warnings, agents.ErrLegacyClaudeRulesKept.Error())
+			} else if writeErr != nil {
 				report.Agents[i].Errors = append(report.Agents[i].Errors,
 					AgentError{Action: "instructions", Err: writeErr})
 			}

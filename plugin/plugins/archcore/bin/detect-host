@@ -5,14 +5,14 @@
 # install_host_config MCP tool).
 #
 # stdout (always exit 0): exactly one token
-#   claude-code | cursor | codex-cli | __UNKNOWN__
+#   claude-code | cursor | codex-cli | opencode | __UNKNOWN__
 #
 # Contract (test/unit/detect-host.bats — keep the env constants in sync):
 #   - env-only: stdin is ignored, cwd is never inspected (Cursor guarantees
 #     neither for agent shell commands — cwd-independence plan);
 #   - __UNKNOWN__ is a value, not an error: callers branch on the token and
 #     fall back to asking the user;
-#   - precedence claude-code > cursor > codex-cli — a host-spawned subshell
+#   - precedence Claude > Cursor > Codex thread > OpenCode > CODEX_HOME — a host-spawned subshell
 #     can inherit stray vars from companion plugins (a real Claude session
 #     carries CODEX_COMPANION_SESSION_ID, for instance), so the most specific
 #     signal wins and codex is keyed on the two exact names below, never CODEX_*.
@@ -57,7 +57,11 @@ if [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_SKILL_DIR:-}" ]; then
   echo "claude-code"
 elif [ -n "${CURSOR_TRACE_ID:-}" ]; then
   echo "cursor"
-elif [ -n "${CODEX_THREAD_ID:-}" ] || [ -n "${CODEX_HOME:-}" ]; then
+elif [ -n "${CODEX_THREAD_ID:-}" ]; then
+  echo "codex-cli"
+elif [ "${OPENCODE:-}" = "1" ] || [ "${OPENCODE:-}" = "true" ]; then
+  echo "opencode"
+elif [ -n "${CODEX_HOME:-}" ]; then
   echo "codex-cli"
 else
   echo "__UNKNOWN__"

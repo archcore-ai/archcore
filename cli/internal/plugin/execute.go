@@ -82,6 +82,10 @@ type ExecuteOptions struct {
 	// the environment read at the edge instead of inside Plan.
 	PrintOnly bool
 
+	// Install entry points hand over unfinished commands when the shared
+	// budget expires. Updates only report the command that failed.
+	PrintInterruptedCommands bool
+
 	// Repository defaults to the published RepoID. A candidate run can exercise
 	// the canonical migration before the release switches that default.
 	Repository string
@@ -148,7 +152,7 @@ func Execute(ctx context.Context, actions []Action, r Reporter, opts ExecuteOpti
 }
 
 // executeAction performs one host's action. The second result is false when the
-// step bound elapsed inside it, which ends the run.
+// step bound elapsed before the first command could start.
 func executeAction(ctx context.Context, a Action, r Reporter, opts ExecuteOptions) (Result, bool) {
 	switch a.Kind {
 	case ActionRun:
@@ -162,14 +166,11 @@ func executeAction(ctx context.Context, a Action, r Reporter, opts ExecuteOption
 		}
 		if a.MigrateSource {
 			if err := migrateSource(ctx, a, repository, nil); err != nil {
-				if ctx.Err() != nil {
-					return Result{}, false
-				}
 				r.UINote(a.Host, "Could not migrate the Archcore marketplace source; update was skipped. Retry the update after checking the marketplace settings.")
 				return Result{Host: a.Host, Kind: ActionRun, Failed: true}, true
 			}
 		}
-		return runHost(ctx, a, r)
+		return runHost(ctx, a, r, opts)
 	case ActionPrintCommand:
 		r.PrintCommand(a.Host, a.Commands)
 	case ActionPrintUINote:
@@ -188,7 +189,7 @@ func executeAction(ctx context.Context, a Action, r Reporter, opts ExecuteOption
 // nothing to install from — so continuing would only produce a second failure
 // line for one cause. A command marked ContinueOnFailure is the exception: it
 // addresses one installation, and the next one does not depend on it.
-func runHost(ctx context.Context, a Action, r Reporter) (Result, bool) {
+func runHost(ctx context.Context, a Action, r Reporter, opts ExecuteOptions) (Result, bool) {
 	// A host outside the command table carries no non-interactive flag. The
 	// planned commands still run: the executor performs the plan it was handed.
 	spec, _ := SpecFor(a.Host)
@@ -196,21 +197,31 @@ func runHost(ctx context.Context, a Action, r Reporter) (Result, bool) {
 	result := Result{Host: a.Host, Kind: ActionRun}
 	for i, planned := range a.Commands {
 		if ctx.Err() != nil {
-			return Result{}, false
+			if i == 0 && !a.MigrateSource {
+				return Result{}, false
+			}
+			if opts.PrintInterruptedCommands {
+				r.PrintCommand(a.Host, a.Commands[i:])
+			} else {
+				r.UINote(a.Host, "Time limit reached. Next command was not run: "+effectiveCommand(spec, planned).String())
+			}
+			result.Failed = true
+			return result, true
 		}
 		c := effectiveCommand(spec, planned)
 		r.Progress(a.Host, c)
 
 		if out := runCommand(ctx, c); commandFailed(c, out) {
-			// A command cut short by the step bound belongs to the bound, not to
-			// the host: Failure Behavior 5 asks for silence once it elapses, and
-			// Failure Behavior 2 and 4 ask for the command line in every other
-			// case — updating-the-plugin.spec.
-			if ctx.Err() != nil {
-				return Result{}, false
-			}
+			// Only unreached hosts stay silent. An attempted action must
+			// reach the caller as failed (plugin-delivery.spec §18).
 			r.CommandFailed(a.Host, c)
 			result.Failed = true
+			if ctx.Err() != nil {
+				if opts.PrintInterruptedCommands {
+					r.PrintCommand(a.Host, a.Commands[i:])
+				}
+				break
+			}
 			if !c.ContinueOnFailure {
 				break
 			}

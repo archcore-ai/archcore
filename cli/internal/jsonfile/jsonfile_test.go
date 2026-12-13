@@ -3,6 +3,7 @@ package jsonfile
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -553,5 +554,49 @@ func TestWriteAtomic_ReplacesASymlinkInsteadOfFollowingIt(t *testing.T) {
 	}
 	if info, err := os.Lstat(link); err != nil || info.Mode()&fs.ModeSymlink != 0 {
 		t.Fatalf("settings.json is still a link: %v %v", info, err)
+	}
+}
+
+func TestInvalidLinkedConfigLeavesTargetAndBackupUntouched(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"hooks.json", "opencode.json"} {
+		t.Run(name, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "shared.txt")
+			path := filepath.Join(t.TempDir(), name)
+			const original = "shared content, not a host config"
+			if err := os.WriteFile(target, []byte(original), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, path); err != nil {
+				t.Skipf("symlink unavailable: %v", err)
+			}
+			for _, prior := range []bool{false, true} {
+				if prior {
+					if err := os.WriteFile(path+".bak", []byte("previous"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var backedUp bool
+				var err error
+				if name == "opencode.json" {
+					backedUp, err = EnsureJSONCEntry(path, "mcp", "archcore", map[string]string{"type": "local"})
+				} else {
+					_, backedUp, err = ReadOrBackup(path)
+				}
+				if err == nil || backedUp {
+					t.Fatalf("expected a refusal before backup, got backedUp=%v, err=%v", backedUp, err)
+				}
+				if got, err := os.Readlink(path); err != nil || got != target {
+					t.Fatalf("changed symlink: %q, %v", got, err)
+				}
+				if got, err := os.ReadFile(target); err != nil || string(got) != original {
+					t.Fatalf("changed target: %q, %v", got, err)
+				}
+				got, err := os.ReadFile(path + ".bak")
+				if prior && (err != nil || string(got) != "previous") || !prior && !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("changed backup: %q, %v", got, err)
+				}
+			}
+		})
 	}
 }

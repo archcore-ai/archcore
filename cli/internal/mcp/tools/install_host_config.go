@@ -32,9 +32,11 @@ func NewInstallHostConfigTool() mcp.Tool {
 	return mcp.NewTool("install_host_config",
 		mcp.WithDescription(`GATED — call ONLY when the user explicitly asked to wire Archcore into this coding agent AND confirmed a plan you stated first (which agent, which files). Never call it proactively: not for missing hooks or MCP config, not for a generic "set up my project" request, not in document work. When in doubt, ask.
 
-Writes the artifacts 'archcore init' writes, under this call's project root: the MCP server entry, the SessionStart hook where the host supports hooks, and the usage hint in the agent's instructions file. Idempotent: archcore entries converge in place; foreign config is never touched.
+Under this project root, merge the MCP entry, supported hooks and instruction hint as 'archcore init' does. Keep foreign config.
 
-Returns: JSON report per agent — project-relative paths written, hook support, and per-artifact errors.`),
+Preserves OpenCode JSONC, existing Codex TOML server definitions, and modified legacy Claude rules.
+
+Returns JSON per agent with relative paths, hook support, warnings and per-file errors.`),
 		mcp.WithString("host",
 			mcp.Required(),
 			mcp.Description(`Agent id of the current host to install wiring for.`),

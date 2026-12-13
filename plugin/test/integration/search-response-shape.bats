@@ -46,6 +46,9 @@ seed_global_source() {
   printf -- '---\ntitle: "Org Database Default"\nstatus: accepted\n---\n\n## Context\n%s\n' "$long" \
     > "$global/org-database.adr.md"
   case "$BATS_TEST_DESCRIPTION" in
+    *"init refresh"*)
+      printf -- '---\ntitle: "Shared hotspot"\nstatus: draft\n---\n\nShared.\n' > "$global/shared.spec.md"
+      ;;
     *"byte budget"*|*"advancing offset"*)
       for i in $(seq 1 "$LARGE_CORPUS"); do
         printf -- '---\ntitle: "Org Topic %s with a descriptive title that pads the row"\nstatus: accepted\n---\n\n## Context\nPostgres is the org default database for topic %s.\n' "$i" "$i" \
@@ -116,6 +119,21 @@ seed_global_source() {
   [ "$total" -eq $((LARGE_CORPUS + 2)) ] || fail "expected $((LARGE_CORPUS + 2)) documents, total is $total"
   [ "$seen" -eq "$total" ] || fail "paging by returned reached $seen of $total documents"
   [ "$pages" -gt 1 ] || fail "corpus fit one page; the byte budget was not exercised"
+}
+
+@test "init refresh can distinguish local spec paths across pages" {
+  local dir offset paths=""
+  for dir in billing auth; do
+    mcp_tool create_document "$(jq -cn --arg dir "$dir" '{type:"spec",filename:"service",directory:$dir,status:"draft"}')"
+  done
+  for offset in 0 1; do
+    mcp_tool list_documents "$(jq -cn --argjson offset "$offset" \
+      '{source:"local",types:["rule","guide","doc","spec"],limit:1,offset:$offset}')"
+    mcp_assert '.total == 2 and .returned == 1'
+    mcp_assert --argjson offset "$offset" '(.truncated // false) == ($offset == 0)'
+    paths="$paths $(jq -r '.documents[0].path' <<< "$MCP_RESULT")"
+  done
+  [[ "$paths" == *"billing/service.spec.md"* && "$paths" == *"auth/service.spec.md"* ]]
 }
 
 @test "full mode names the ranked rows after its page before results" {

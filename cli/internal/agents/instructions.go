@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -29,7 +30,7 @@ import (
 // what delivers the nudge to Claude Code; the AGENTS.md block is written too so
 // the repo also carries the standard block the plugin and the other hosts
 // converge on. Earlier CLI versions instead wrote an owned .claude/rules/
-// archcore.md file; that is now migrated away (removed) on install/remove.
+// archcore.md file. Only unchanged legacy templates are removed.
 
 const (
 	// instructionsMarkerStart and instructionsMarkerEnd delimit the archcore-
@@ -117,7 +118,7 @@ const (
 
 // legacyClaudeRulesRelPath is the pre-CLAUDE.md Claude Code owned-file location
 // written by older CLI versions. Claude Code now gets its nudge from CLAUDE.md,
-// so this file is migrated away (removed) whenever Claude Code is (re)wired.
+// so only an exact match for an old template can be removed on migration.
 var legacyClaudeRulesRelPath = filepath.Join(".claude", "rules", "archcore.md")
 
 // findManagedSpans returns the byte ranges [start, end) of every well-formed
@@ -173,13 +174,20 @@ func InstructionBlockPresent(path string) bool {
 	return len(findManagedSpans(string(data))) > 0
 }
 
-// InstructionsInstalled reports whether a's RemoveInstructions has anything to
-// remove under baseDir: the managed block, or Claude Code's legacy rules file.
-func InstructionsInstalled(a *Agent, baseDir string) bool {
-	if InstructionBlockPresent(a.InstructionsPath(baseDir)) {
-		return true
+// RemovableInstructionPaths lists the files that RemoveInstructions will
+// change. Claude Code keeps the shared AGENTS.md block for other agents.
+func RemovableInstructionPaths(a *Agent, baseDir string) []string {
+	var paths []string
+	if path := a.InstructionsPath(baseDir); InstructionBlockPresent(path) {
+		paths = append(paths, path)
 	}
-	return a.ID == ClaudeCode && fileExists(filepath.Join(baseDir, legacyClaudeRulesRelPath))
+	if a.ID == ClaudeCode {
+		path := filepath.Join(baseDir, legacyClaudeRulesRelPath)
+		if owned, err := legacyClaudeRulesOwned(path); err == nil && owned {
+			paths = append(paths, path)
+		}
+	}
+	return paths
 }
 
 // BlockState classifies a committed managed block against the block this binary
@@ -429,6 +437,46 @@ func claudeInstructionsPath(baseDir string) string {
 	return filepath.Join(baseDir, claudeInstructionsFile)
 }
 
+// ErrLegacyClaudeRulesKept signals a successful instruction change with a
+// legacy file that needs manual review.
+var ErrLegacyClaudeRulesKept = errors.New("kept unrecognized .claude/rules/archcore.md unchanged. Review the file manually for duplicate Archcore instructions")
+
+// Only the two complete pre-migration templates (ee2e5dba, 5d3c4472)
+// identify an owned file. A matching path alone can be a team's own rule.
+func legacyClaudeRulesOwned(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("checking legacy Claude rules %s: %w", path, err)
+	}
+	if info.IsDir() {
+		return false, fmt.Errorf("checking legacy Claude rules %s: expected a file, found a directory", path)
+	}
+	if info.Mode().IsRegular() {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return false, fmt.Errorf("reading legacy Claude rules %s: %w", path, err)
+		}
+		switch fmt.Sprintf("%x", sha256.Sum256(data)) {
+		case "fc38f8fd24492e30270ea3f9837f6ec8ce05b8b10608b33cd95f551afdf26757",
+			"2b2f6b1b9cc6e546b8e3aa8178d40f830c9f1e5730fc4a0ad022b62b5d8ffac2":
+			return true, nil
+		}
+	}
+	return false, ErrLegacyClaudeRulesKept
+}
+
+func removeLegacyClaudeRules(baseDir string) error {
+	path := filepath.Join(baseDir, legacyClaudeRulesRelPath)
+	owned, err := legacyClaudeRulesOwned(path)
+	if err != nil || !owned {
+		return err
+	}
+	return removeOwnedFile(path)
+}
+
 // writeClaudeInstructions writes the nudge to BOTH Claude Code targets:
 // CLAUDE.md (read natively by Claude Code — this is what actually delivers the
 // nudge) and the shared AGENTS.md fenced block (the standard the plugin and the
@@ -443,11 +491,11 @@ func writeClaudeInstructions(baseDir string) error {
 	if err := upsertFencedBlock(agentsMDInstructionsPath(baseDir)); err != nil {
 		return err
 	}
-	return removeOwnedFile(filepath.Join(baseDir, legacyClaudeRulesRelPath))
+	return removeLegacyClaudeRules(baseDir)
 }
 
 // removeClaudeInstructions strips the CLAUDE.md fenced block (keeping user
-// content) and deletes the legacy .claude/rules/archcore.md file. The shared
+// content) and removes only an unchanged legacy rules file. The shared
 // AGENTS.md block is left to the AGENTS.md agents' own remove (both run in the
 // "remove all" path), so removing Claude Code alone never strips a block a
 // co-installed Cursor/Codex still relies on.
@@ -455,5 +503,5 @@ func removeClaudeInstructions(baseDir string) error {
 	if err := removeFencedBlock(claudeInstructionsPath(baseDir)); err != nil {
 		return err
 	}
-	return removeOwnedFile(filepath.Join(baseDir, legacyClaudeRulesRelPath))
+	return removeLegacyClaudeRules(baseDir)
 }

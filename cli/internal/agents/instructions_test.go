@@ -142,7 +142,7 @@ func TestWriteClaudeInstructions_MigratesLegacyRulesFile(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	writeFile(t, legacy, "legacy nudge\n")
+	writeFile(t, legacy, readFile(t, "testdata/claude-legacy.txt"))
 
 	if err := writeClaudeInstructions(base); err != nil {
 		t.Fatalf("writeClaudeInstructions: %v", err)
@@ -169,7 +169,7 @@ func TestRemoveClaudeInstructions_DeletesLegacyRulesFile(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	writeFile(t, legacy, "legacy nudge\n")
+	writeFile(t, legacy, readFile(t, "testdata/claude-legacy-globals.txt"))
 
 	if err := removeClaudeInstructions(base); err != nil {
 		t.Fatalf("removeClaudeInstructions: %v", err)
@@ -191,7 +191,7 @@ func TestWriteClaudeInstructions_PreservesExistingUserCLAUDEMD(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	writeFile(t, legacy, "legacy nudge\n")
+	writeFile(t, legacy, readFile(t, "testdata/claude-legacy-globals.txt"))
 
 	if err := writeClaudeInstructions(base); err != nil {
 		t.Fatalf("writeClaudeInstructions: %v", err)
@@ -204,7 +204,7 @@ func TestWriteClaudeInstructions_PreservesExistingUserCLAUDEMD(t *testing.T) {
 	if n := strings.Count(claudeMD, instructionsMarkerStart); n != 1 {
 		t.Errorf("want exactly 1 managed block in CLAUDE.md, got %d", n)
 	}
-	if strings.Contains(claudeMD, "legacy nudge") {
+	if strings.Contains(claudeMD, "The search is cheap") {
 		t.Error("legacy content must not be merged into CLAUDE.md")
 	}
 	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
@@ -569,5 +569,23 @@ func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatalf("WriteFile %s: %v", path, err)
+	}
+}
+
+func TestClaudeInstructionsKeepModifiedLegacyRules(t *testing.T) {
+	base := t.TempDir()
+	legacy := filepath.Join(base, legacyClaudeRulesRelPath)
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := readFile(t, "testdata/claude-legacy.txt") + "Team rules\n"
+	writeFile(t, legacy, content)
+	for _, change := range []func(string) error{writeClaudeInstructions, removeClaudeInstructions} {
+		if err := change(base); err == nil || !strings.Contains(err.Error(), "kept unrecognized") {
+			t.Fatalf("expected migration warning, got %v", err)
+		}
+		if got := readFile(t, legacy); got != content {
+			t.Fatal("modified legacy rules changed")
+		}
 	}
 }

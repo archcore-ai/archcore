@@ -1164,3 +1164,47 @@ func TestMutatedAPluginCountsAPartlyFailedUpdate(t *testing.T) {
 		})
 	}
 }
+
+type cancelOnCommand struct {
+	out     strings.Builder
+	command string
+	cancel  context.CancelFunc
+}
+
+func (w *cancelOnCommand) Write(data []byte) (int, error) {
+	if strings.Contains(string(data), w.command) {
+		w.cancel()
+	}
+	return w.out.Write(data)
+}
+
+func TestInterruptedInstallHandsOverUnfinishedCommands(t *testing.T) {
+	for _, interrupted := range []string{"marketplace add", "plugin install"} {
+		t.Run(interrupted, func(t *testing.T) {
+			bin := isolatePluginRun(t)
+			log := writeHostFixture(t, bin, "claude", 0)
+			stubPluginEvidence(t, claudeOnPATH())
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			w := &cancelOnCommand{command: interrupted, cancel: cancel}
+			outcome := runPluginActions(ctx, w, pluginRunOptions{
+				Verb: plugin.VerbInstall, Hosts: []plugin.Host{plugin.HostClaudeCode},
+				PrintUnreachedCommands: true,
+			})
+			if !outcome.Failed {
+				t.Fatal("interrupted installation must fail")
+			}
+			_, retry, ok := strings.Cut(w.out.String(), "yourself")
+			if !ok || strings.Count(retry, "claude plugin install "+plugin.PluginID) != 1 {
+				t.Fatalf("missing install command in handover: %s", w.out.String())
+			}
+			first := interrupted == "marketplace add"
+			if strings.Contains(retry, "claude plugin marketplace add") != first {
+				t.Fatalf("incorrect marketplace handover: %s", retry)
+			}
+			if got := len(fixtureRuns(t, log)); first && got != 0 || !first && got != 1 {
+				t.Fatalf("ran %d commands before cancellation", got)
+			}
+		})
+	}
+}

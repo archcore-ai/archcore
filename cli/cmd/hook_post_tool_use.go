@@ -2,14 +2,18 @@ package cmd
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"archcore-cli/internal/advisory"
+	"archcore-cli/internal/agents"
 	"archcore-cli/internal/config"
 	"archcore-cli/internal/docs"
 	archsync "archcore-cli/internal/sync"
+	"archcore-cli/internal/wiring"
 )
 
 // Post-write checks.
@@ -22,13 +26,39 @@ import (
 // findings is read as noise; the first few are read as a to-do list.
 const maxValidationIssues = 5
 
+// postToolIdentity preserves the qualified-only protocol outside a wired
+// Cursor project. Both the project hook and the plugin reach this handler.
+func postToolIdentity(r hookRequest) (string, string) {
+	p := r.payload
+	tool, id := p.toolName(), p.toolUseID()
+	bare := strings.TrimPrefix(tool, mcpCanonicalPrefix)
+	if r.dialect.id != agents.Cursor || !mutatingMCPTools[bare] ||
+		p.str("hook_event_name") != "afterMCPExecution" || p.str("mcp_server_name") != "archcore" ||
+		!wiring.HasCursorPostHook(r.project()) {
+		return tool, id
+	}
+	tool = mcpCanonicalPrefix + bare
+	// A generation can contain multiple writes. Hash the shared fields to
+	// distinguish them without recording document content in the stamp.
+	generation := p.str("generation_id")
+	if id != "" || generation == "" || p.sessionID() == "" || p.node("tool_input") == nil {
+		return tool, id
+	}
+	data, err := json.Marshal([]any{r.baseDir, generation, tool, p.node("tool_input"),
+		p.node("result_json"), p.node("duration")})
+	if err != nil {
+		return tool, ""
+	}
+	return tool, fmt.Sprintf("cursor-mcp-%x", sha256.Sum256(data))
+}
+
 // postToolUseHandler runs the checks a document mutation warrants.
 func postToolUseHandler(_ context.Context, r hookRequest) hookDecision {
-	tool := r.payload.toolName()
+	tool, id := postToolIdentity(r)
 	// Gate on "did this change anything", not on "is this ours". Cursor installs
 	// its post-MCP event with no matcher, so every read would otherwise scan the
 	// whole corpus and report on a call that changed nothing.
-	if !isMutatingArchcoreTool(tool) || !claimToolAdvisory(r) {
+	if !isMutatingArchcoreTool(tool) || !claimToolAdvisory(r, id) {
 		return allowHook()
 	}
 	baseDir, ok := postWriteRoot(r)

@@ -235,7 +235,11 @@ func TestRemoveInstructionsForAgent_ReportsLegacyClaudeRemoval(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(legacy, []byte("hint\n"), 0o644); err != nil {
+	hint, err := os.ReadFile("../internal/agents/testdata/claude-legacy.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, hint, 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,8 +252,8 @@ func TestRemoveInstructionsForAgent_ReportsLegacyClaudeRemoval(t *testing.T) {
 	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
 		t.Fatalf("legacy file still present: %v", err)
 	}
-	if !strings.Contains(out, "Removed") {
-		t.Errorf("a removed legacy hint was reported as absent:\n%s", out)
+	if !strings.Contains(out, "Removed Archcore usage hint from .claude/rules/archcore.md") || strings.Contains(out, "CLAUDE.md") {
+		t.Errorf("wrong path for legacy-only removal:\n%s", out)
 	}
 }
 
@@ -370,4 +374,53 @@ func readFileString(t *testing.T, path string) string {
 		t.Fatalf("ReadFile %s: %v", path, err)
 	}
 	return string(data)
+}
+
+func TestClaudeCustomLegacyRuleIsANonfatalWarning(t *testing.T) {
+	base := t.TempDir()
+	legacy := filepath.Join(base, ".claude", "rules", "archcore.md")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("Team rule"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(string, *agents.Agent) error{installInstructionsForAgent, removeInstructionsForAgent} {
+		out := captureStdout(t, func() {
+			if err := change(base, agents.ByID(agents.ClaudeCode)); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if !strings.Contains(out, "kept unrecognized") || readFileString(t, legacy) != "Team rule" {
+			t.Fatalf("expected a warning and an unchanged legacy rule: %s", out)
+		}
+	}
+}
+
+func TestClaudeRemovalReportsOnlyManagedInstructions(t *testing.T) {
+	base := t.TempDir()
+	agent := agents.ByID(agents.ClaudeCode)
+	if err := agent.WriteInstructions(base); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(base, ".claude", "rules", "archcore.md")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("Team rule"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, first := range []bool{true, false} {
+		out := captureStdout(t, func() {
+			if err := removeInstructionsForAgent(base, agent); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if !strings.Contains(out, "kept unrecognized") || strings.Contains(out, "Removed Archcore usage hint from CLAUDE.md") != first {
+			t.Errorf("first=%v: %s", first, out)
+		}
+		if len(agents.RemovableInstructionPaths(agent, base)) != 0 || readFileString(t, legacy) != "Team rule" {
+			t.Error("custom rules must survive without counting as installed")
+		}
+	}
 }

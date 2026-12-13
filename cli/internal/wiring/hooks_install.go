@@ -189,6 +189,7 @@ func installHookEvents(spec hookInstallSpec) error {
 
 	for _, ev := range spec.Events {
 		entries, _ := hooks.Get(ev.Event)
+		ev = geminiBeforeToolCoverage(ev, entries)
 
 		entryJSON, err := json.Marshal(ev.Entry)
 		if err != nil {

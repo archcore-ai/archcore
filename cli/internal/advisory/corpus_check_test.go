@@ -605,7 +605,7 @@ func TestCheckCorpus_DuplicateCountIsMaximalSharedPassages(t *testing.T) {
 // R5-03: two documents of the same three words, 90,000 words each, are one
 // passage, counted in one pass per document, not per pair of occurrences.
 func TestCheckRun_DuplicatesStayLinearOnRepeatedProse(t *testing.T) {
-	t.Parallel()
+	// Measure the two-second limit without competing with this package's parallel tests.
 	text := []string{strings.Repeat("ash birch cedar ", 30000)}
 	live := []docs.Document{{Path: ".archcore/a.doc.md"}, {Path: ".archcore/b.doc.md"}}
 	c := &checkRun{out: CorpusCheck{Totals: map[CheckKind]int{}}}

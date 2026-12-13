@@ -169,7 +169,9 @@ func installInstructionsForAgents(baseDir string, list []*agents.Agent) {
 }
 
 func installInstructionsForAgent(baseDir string, agent *agents.Agent) error {
-	if err := agent.WriteInstructions(baseDir); err != nil {
+	if err := agent.WriteInstructions(baseDir); errors.Is(err, agents.ErrLegacyClaudeRulesKept) {
+		fmt.Println(display.WarnLine(err.Error()))
+	} else if err != nil {
 		return fmt.Errorf("writing %s instructions: %w", agent.DisplayName, err)
 	}
 	// Name every file the write touched, not just the primary target.
@@ -193,18 +195,22 @@ func removeInstructionsForAgents(baseDir string, list []*agents.Agent) {
 }
 
 func removeInstructionsForAgent(baseDir string, agent *agents.Agent) error {
-	path := agent.InstructionsPath(baseDir)
-	present := agents.InstructionsInstalled(agent, baseDir)
-	if err := agent.RemoveInstructions(baseDir); err != nil {
+	paths := agents.RemovableInstructionPaths(agent, baseDir)
+	if err := agent.RemoveInstructions(baseDir); errors.Is(err, agents.ErrLegacyClaudeRulesKept) {
+		fmt.Println(display.WarnLine(err.Error()))
+	} else if err != nil {
 		return fmt.Errorf("removing %s instructions: %w", agent.DisplayName, err)
 	}
-	if !present {
+	if len(paths) == 0 {
 		fmt.Println(display.HintLine(fmt.Sprintf(
-			"No Archcore usage hint in %s", wiring.DisplayPath(baseDir, path))))
+			"No Archcore usage hint in %s", wiring.DisplayPath(baseDir, agent.InstructionsPath(baseDir)))))
 		return nil
 	}
+	for i, path := range paths {
+		paths[i] = wiring.DisplayPath(baseDir, path)
+	}
 	fmt.Println(display.CheckLine(fmt.Sprintf(
-		"Removed Archcore usage hint from %s", wiring.DisplayPath(baseDir, path))))
+		"Removed Archcore usage hint from %s", strings.Join(paths, " and "))))
 	return nil
 }
 

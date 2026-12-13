@@ -19,11 +19,7 @@ import (
 // NewRemoveDocumentTool returns the tool definition for remove_document.
 func NewRemoveDocumentTool() mcp.Tool {
 	return mcp.NewTool("remove_document",
-		mcp.WithDescription(`Remove a document from the .archcore/ knowledge base and clean up all its relations.
-
-The file cannot be recovered.
-
-Confirm the deletion with the user explicitly; never act on inferred intent. To keep history of an outdated decision or an abandoned plan, set status "rejected" instead. Delete only a wrong, duplicate, or mistaken document.
+		mcp.WithDescription(`Delete a document and its relations. No undo. Check Git recovery. Require explicit user confirmation by path. Allow duplicates, mistakes, completed plans (including import), covered journeys, stale drafts and abandoned plans approved for cleanup. Keep unfinished work. To retain history, set status "rejected".
 
 Returns: JSON with path, title, type, category, and relations_removed.`),
 		mcp.WithString("path",

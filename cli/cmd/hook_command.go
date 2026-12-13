@@ -170,9 +170,8 @@ const toolStampWindow = 2 * time.Minute
 
 // claimToolAdvisory reports whether this invocation is the first for one tool
 // call and event, so a doubly registered hook advises once
-// (plugin-cli-compatibility.rule §5). A payload without a tool call id fails open.
-func claimToolAdvisory(r hookRequest) bool {
-	id := r.payload.toolUseID()
+// (plugin-cli-compatibility.rule §6). An unidentified call fails open.
+func claimToolAdvisory(r hookRequest, id string) bool {
 	dir := toolStampDir()
 	if id == "" || dir == "" {
 		return true
@@ -212,7 +211,7 @@ func preToolUseHandler(ctx context.Context, r hookRequest) hookDecision {
 	// Copilot's preToolUse carries only a permission decision, so context sent
 	// there is discarded. Skipping it here rather than dropping it downstream is
 	// the difference between not doing the corpus scan and doing it for nothing.
-	if !r.dialect.preToolContext || !claimToolAdvisory(r) {
+	if !r.dialect.preToolContext || !claimToolAdvisory(r, r.payload.toolUseID()) {
 		return allowHook()
 	}
 	var notes []string

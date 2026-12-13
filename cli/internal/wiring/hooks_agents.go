@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -207,6 +208,31 @@ func claudeShapedEvents(host, writeMatcher string) []hookEventInstall {
 	}
 }
 
+const cursorPostCommand = "archcore hooks cursor post-tool-use"
+
+// HasCursorPostHook distinguishes the project registration, which receives
+// bare tool names, from the legacy CLI protocol used by plugin launchers.
+func HasCursorPostHook(baseDir string) bool {
+	data, err := os.ReadFile(hookConfigPaths[agents.Cursor](baseDir))
+	if err != nil {
+		return false
+	}
+	var config struct {
+		Hooks struct {
+			AfterMCP []cursorHookEntry `json:"afterMCPExecution"`
+		} `json:"hooks"`
+	}
+	if json.Unmarshal(data, &config) != nil {
+		return false
+	}
+	for _, entry := range config.Hooks.AfterMCP {
+		if entry.Command == cursorPostCommand {
+			return true
+		}
+	}
+	return false
+}
+
 // InstallCursorHooks writes hooks config to .cursor/hooks.json.
 func InstallCursorHooks(baseDir string) error {
 	if err := requireArchcoreDir(baseDir); err != nil {
@@ -235,11 +261,32 @@ func InstallCursorHooks(baseDir string) error {
 				// MCP results arrive on their own event here, and it takes no
 				// matcher — the process filters by tool name instead.
 				Event:   "afterMCPExecution",
-				Command: cmd("post-tool-use"),
-				Entry:   cursorHookEntry{Command: cmd("post-tool-use"), Type: "command"},
+				Command: cursorPostCommand,
+				Entry:   cursorHookEntry{Command: cursorPostCommand, Type: "command"},
 			},
 		},
 	})
+}
+
+// A user can share the old write_file group with a foreign command. Expanding
+// its matcher would also run that command on replace. Leave the group intact
+// and install only the missing coverage in the standalone entry.
+func geminiBeforeToolCoverage(ev hookEventInstall, entries []json.RawMessage) hookEventInstall {
+	want, ok := ev.Entry.(geminiHookEntry)
+	if !ok || ev.Event != "BeforeTool" {
+		return ev
+	}
+	legacy := ev
+	legacy.Matcher = "write_file"
+	for _, entry := range entries {
+		// With no exact JSON match, only a mixed group can be current.
+		if matcherEntryHasCommand(entry, nil, legacy) == entryCurrent {
+			want.Matcher = "^replace$"
+			ev.Matcher, ev.Entry = want.Matcher, want
+			break
+		}
+	}
+	return ev
 }
 
 // InstallGeminiCLIHooks writes hooks config into .gemini/settings.json.
@@ -253,6 +300,7 @@ func InstallGeminiCLIHooks(baseDir string) error {
 	if err := requireArchcoreDir(baseDir); err != nil {
 		return err
 	}
+	const writeMatcher = "^(write_file|replace)$"
 	cmd := func(event string) string { return "archcore hooks gemini-cli " + event }
 	inner := func(command string, timeoutSec int) []geminiInnerHook {
 		return []geminiInnerHook{{Type: "command", Command: command, Timeout: timeoutSec * 1000}}
@@ -270,8 +318,8 @@ func InstallGeminiCLIHooks(baseDir string) error {
 			{
 				Event:   "BeforeTool",
 				Command: cmd("pre-tool-use"),
-				Matcher: "write_file",
-				Entry:   geminiHookEntry{Matcher: "write_file", Hooks: inner(cmd("pre-tool-use"), preToolTimeoutSec)},
+				Matcher: writeMatcher,
+				Entry:   geminiHookEntry{Matcher: writeMatcher, Hooks: inner(cmd("pre-tool-use"), preToolTimeoutSec)},
 			},
 			{
 				Event:   "AfterTool",

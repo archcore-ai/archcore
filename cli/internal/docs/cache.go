@@ -54,17 +54,12 @@ type scanCache struct {
 
 var sharedScanCache = scanCache{entries: map[string]docCacheEntry{}}
 
-// lookup returns the cached parse when it is still valid for the file's current
-// (mtime, size). An entry cached without a body is a miss for a caller that
-// needs one.
-func (s *scanCache) lookup(absPath string, modTime time.Time, size int64, needContent bool) (docCacheEntry, bool) {
+// A metadata hit can still require a body read when the cache is full.
+func (s *scanCache) lookup(absPath string, modTime time.Time, size int64) (docCacheEntry, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.entries[absPath]
 	if !ok || !e.modTime.Equal(modTime) || e.size != size {
-		return docCacheEntry{}, false
-	}
-	if needContent && !e.hasContent {
 		return docCacheEntry{}, false
 	}
 	return e, true

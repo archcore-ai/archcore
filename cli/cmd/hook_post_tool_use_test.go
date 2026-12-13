@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"archcore-cli/internal/wiring"
 )
 
 // Case names mirror check-cascade.bats, validate-archcore.bats and
@@ -164,5 +166,53 @@ func TestCascadeAdvisory_ScenarioDependsOnSpec(t *testing.T) {
 
 	if !strings.Contains(got, "refund.scenario.md") {
 		t.Errorf("cascade does not reach the scenario:\n%s", got)
+	}
+}
+
+func TestCursorPostToolUseProjectAndPlugin(t *testing.T) {
+	dir := t.TempDir()
+	prev := toolStampDir
+	toolStampDir = func() string { return dir }
+	t.Cleanup(func() { toolStampDir = prev })
+
+	base := setupArchcoreDir(t)
+	writeArchcoreDoc(t, base, "knowledge/bad.adr.md", "no frontmatter at all\n")
+	call := func(name, server, generation, content, id string) bool {
+		raw := fmt.Sprintf(`{"conversation_id":"conv","generation_id":%q,"hook_event_name":"afterMCPExecution",
+			"tool_name":%q,"mcp_server_name":%q,"tool_use_id":%q,
+			"tool_input":{"path":"knowledge/bad.adr.md","content":%q},"result_json":"{}","duration":12}`,
+			generation, name, server, id, content)
+		req := hookRequest{baseDir: base, dialect: dialectByID(t, "cursor"), event: eventPostToolUse,
+			payload: decodeHookPayload(strings.NewReader(raw))}
+		return postToolUseHandler(bg(), req).context != ""
+	}
+	const bare, qualified = "update_document", "mcp__archcore__update_document"
+	if call(bare, "archcore", "legacy", "a", "") || !call(qualified, "archcore", "legacy", "a", "") {
+		t.Fatal("without project wiring only the qualified launcher call should report")
+	}
+	if !call(qualified, "archcore", "legacy", "a", "") {
+		t.Fatal("a plugin-only call without a tool ID must still fail open")
+	}
+	if err := wiring.InstallCursorHooks(base); err != nil {
+		t.Fatal(err)
+	}
+	for _, server := range []string{"", "notion"} {
+		if call(bare, server, "g1", "a", "") {
+			t.Fatalf("reported on an unowned tool from %q", server)
+		}
+	}
+	if !call(bare, "archcore", "g1", "a", "") || call(qualified, "archcore", "g1", "a", "") {
+		t.Fatal("project first: expected one advisory")
+	}
+	if !call(qualified, "archcore", "g1", "b", "") || call(bare, "archcore", "g1", "b", "") {
+		t.Fatal("launcher first: another write in the same generation needs its own advisory")
+	}
+	if !call(bare, "archcore", "g2", "b", "") {
+		t.Fatal("new generation suppressed")
+	}
+	for _, id := range []string{"a", "b"} {
+		if !call(bare, "archcore", "g2", "b", id) || call(qualified, "archcore", "g2", "b", id) {
+			t.Fatalf("explicit call ID %q should take precedence", id)
+		}
 	}
 }

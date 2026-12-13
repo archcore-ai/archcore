@@ -2,6 +2,8 @@ package agents
 
 import (
 	"path/filepath"
+
+	"archcore-cli/internal/jsonfile"
 )
 
 func openCodeAgent() *Agent {
@@ -30,9 +32,11 @@ type openCodeMCPEntry struct {
 }
 
 func writeOpenCodeMCPConfig(baseDir string) error {
-	_, err := writeMCPConfig(filepath.Join(baseDir, "opencode.json"), "mcp", openCodeMCPEntry{
-		Type:    "local",
-		Command: []string{"archcore", "mcp"},
-	}, mcpKeepExisting)
+	path := filepath.Join(baseDir, "opencode.json")
+	entry := openCodeMCPEntry{Type: "local", Command: []string{"archcore", "mcp"}}
+	backedUp, err := jsonfile.EnsureJSONCEntry(path, "mcp", "archcore", entry)
+	if backedUp {
+		warnConfigBackup(path)
+	}
 	return err
 }

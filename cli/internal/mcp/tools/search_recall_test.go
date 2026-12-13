@@ -436,3 +436,22 @@ func callSearch(t *testing.T, base string, args map[string]any) *mcp.CallToolRes
 	}
 	return res
 }
+
+func TestShorterSearchPageKeepsTheSameSourceRepresentatives(t *testing.T) {
+	for _, order := range []string{"aaaabccdeb", "abbccccad", "abcde", "aaaaa"} {
+		var ranked []searchResult
+		for i, source := range order {
+			ranked = append(ranked, searchResult{Path: order[:i+1], SourceID: string(source), score: len(order) - i})
+		}
+		for limit := 1; limit <= len(ranked); limit++ {
+			page := ensureSourceRepresentation(ranked, limit, "relevance")
+			for k := 1; k < limit; k++ {
+				got := ensureSourceRepresentation(page, k, "relevance")
+				want := ensureSourceRepresentation(ranked, k, "relevance")
+				if !slices.Equal(rowPaths(got), rowPaths(want)) {
+					t.Fatalf("order %s limit %d cut %d: got %v, want %v", order, limit, k, rowPaths(got), rowPaths(want))
+				}
+			}
+		}
+	}
+}

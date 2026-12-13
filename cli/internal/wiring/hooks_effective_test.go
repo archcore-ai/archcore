@@ -12,6 +12,7 @@ func seedCodexConfig(t *testing.T, content string) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
 	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	if content == "" {
 		return
@@ -25,46 +26,48 @@ func seedCodexConfig(t *testing.T, content string) {
 	}
 }
 
-// TestCodexHooksEnabled reads the one condition in this file that can lie.
+// TestCodexHooksSetting reads the one condition in this file that can lie.
 //
 // Reporting "hooks are written and will run" when they cannot is the failure
 // this whole path exists to prevent, so a false positive here is worse than no
 // check at all.
-func TestCodexHooksEnabled(t *testing.T) {
+func TestCodexHooksSetting(t *testing.T) {
 	tests := []struct {
 		name   string
 		config string
-		want   bool
+		want   string
 	}{
 		{name: "no config file at all", config: ""},
-		{name: "current key under features", config: "[features]\nhooks = true\n", want: true},
-		{name: "legacy key under features", config: "[features]\ncodex_hooks = true\n", want: true},
-		{name: "dotted form", config: "features.hooks = true\n", want: true},
-		{name: "explicitly disabled", config: "[features]\nhooks = false\n"},
+		{name: "current key under features", config: "[features]\nhooks = true\n", want: "true"},
+		{name: "legacy key under features", config: "[features]\ncodex_hooks = true\n", want: "true"},
+		{name: "inline form", config: `features = { hooks = true }`, want: "true"},
+		{name: "current key overrides alias", config: "[features]\ncodex_hooks = true\nhooks = false", want: "false"},
+		{name: "dotted form", config: "features.hooks = true\n", want: "true"},
+		{name: "explicitly disabled", config: "[features]\nhooks = false\n", want: "false"},
 		{name: "key present in an unrelated table", config: "[experimental]\nhooks = true\n"},
 		{name: "a later table does not inherit features", config: "[features]\nother = 1\n\n[sandbox]\nhooks = true\n"},
-		{name: "indented under features still counts", config: "[features]\n  hooks = true\n", want: true},
+		{name: "indented under features still counts", config: "[features]\n  hooks = true\n", want: "true"},
 		{name: "unrelated config", config: "model = \"gpt-5\"\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			seedCodexConfig(t, tt.config)
-			if got := codexHooksEnabled(); got != tt.want {
-				t.Errorf("codexHooksEnabled() = %v, want %v for:\n%s", got, tt.want, tt.config)
+			if got, err := codexHooksSetting(); err != nil || got != tt.want {
+				t.Errorf("codexHooksSetting() = %v, want %v for:\n%s", got, tt.want, tt.config)
 			}
 		})
 	}
 }
 
-func TestCodexHooksEnabled_HonorsCodexHome(t *testing.T) {
+func TestCodexHooksSetting_HonorsCodexHome(t *testing.T) {
 	seedCodexConfig(t, "")
 	codexHome := t.TempDir()
 	t.Setenv("CODEX_HOME", codexHome)
 	if err := os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte("[features]\nhooks = true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !codexHooksEnabled() {
-		t.Error("codexHooksEnabled() = false with hooks on in $CODEX_HOME/config.toml")
+	if got, err := codexHooksSetting(); err != nil || got != "true" {
+		t.Error("codexHooksSetting() failed with hooks on in $CODEX_HOME/config.toml")
 	}
 }
 
@@ -179,5 +182,34 @@ func TestDetectInstalledPlugin_StopsAtTheDepthCap(t *testing.T) {
 
 	if _, found := detectInstalledPlugin(); found {
 		t.Error("detection reached past its depth cap")
+	}
+}
+
+func TestCodexHookNotesDistinguishDefaultAndDisabled(t *testing.T) {
+	if !codexRunsHooks {
+		t.Skip("hooks unavailable on this platform")
+	}
+	seedCodexConfig(t, "")
+	if msg := strings.Join(codexHookNotes(), " "); strings.Contains(msg, "will not run") || !strings.Contains(msg, "codex features list") || !strings.Contains(msg, "/hooks") {
+		t.Errorf("default: %s", msg)
+	}
+	seedCodexConfig(t, "features.hooks = false\n")
+	if msg := strings.Join(codexHookNotes(), " "); !strings.Contains(msg, "disabled") {
+		t.Errorf("disabled: %s", msg)
+	}
+}
+
+func TestCodexUnreadableFeatureStateIsInert(t *testing.T) {
+	if !codexRunsHooks {
+		t.Skip("hooks unavailable on this platform")
+	}
+	for _, input := range []string{"[features", "features.hooks = 'yes'", "features = 1"} {
+		seedCodexConfig(t, input)
+		msg := strings.Join(codexHookNotes(), " ")
+		for _, want := range []string{"written", "inactive", "config.toml", "codex features list"} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("config %q: missing %q in %q", input, want, msg)
+			}
+		}
 	}
 }

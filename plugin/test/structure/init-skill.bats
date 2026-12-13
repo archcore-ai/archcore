@@ -256,8 +256,8 @@ setup() {
 }
 
 # Host-wiring parity guards (CLI >= v0.6.1 moved the claude-code nudge from the owned
-# .claude/rules/archcore.md to CLAUDE.md + AGENTS.md managed blocks; the CLI deletes the
-# legacy file on rewire). The preview/closing file lists and the version gate must move
+# .claude/rules/archcore.md to CLAUDE.md + AGENTS.md managed blocks).
+# The preview/closing file lists and the version gate must move
 # in lockstep — a stale path or gate value re-opens the preview/reality mismatch where
 # the skill promises one layout and the CLI writes another.
 @test "init host wiring names CLAUDE.md + AGENTS.md for claude-code, never the legacy rules file" {
@@ -265,6 +265,12 @@ setup() {
   [ "$status" -ne 0 ] || fail "init still references the legacy .claude/rules/archcore.md: $output"
   grep -qE 'claude-code → .*CLAUDE\.md.*AGENTS\.md' "$INIT" \
     || fail "SKILL.md per-host list must name CLAUDE.md + AGENTS.md for claude-code"
+}
+
+@test "init protects existing configs when the active installer predates the CLI update" {
+  grep -Fq 'OpenCode JSONC, existing Codex TOML server definitions and modified legacy Claude rules' "$INIT"
+  grep -Fq 'Never use a fallback for a skipped host' "$INIT"
+  grep -Fq 'Omit `all_detected=true` even on `hosts: all`' "$INIT"
 }
 
 # Copilot host parity (copilot-adapter-design.adr). bin/detect-host cannot detect
@@ -358,7 +364,7 @@ setup() {
 # routes a real session into the ask-fallback (or worse, an unmapped id).
 @test "init SKILL.md and bin/detect-host agree on the emitted token set" {
   local tok
-  for tok in claude-code cursor codex-cli __UNKNOWN__; do
+  for tok in claude-code cursor codex-cli opencode __UNKNOWN__; do
     grep -qF "$tok" "$PLUGIN_ROOT/bin/detect-host" \
       || fail "bin/detect-host no longer emits '$tok' — SKILL.md Step -1 still documents it"
     grep -qF "$tok" "$INIT" \
@@ -532,4 +538,31 @@ setup() {
     || { fail "site reference targets must enter the size estimate"; return 1; }
   [[ "$sources" == *'An L4 `reference` site record includes L4 even when every page is `skip`'* ]] \
     || fail "reference-only sites must not take the no-source exit"
+}
+
+@test "init reads every local page before evaluating seed and import state" {
+  grep -qF 'tags=["import-plan"]' "$SKILL"
+  grep -qF 'offset = offset + returned' "$SKILL"
+  grep -qF 'truncated: true' "$SKILL"
+}
+
+@test "import discharge needs separate removal consent and keeps a declined plan" {
+  local discharge
+  discharge=$(sed -n '/^### gate: import.discharge/,$p' "$TRACK")
+  [[ "$discharge" == *"explicit confirmation to remove this plan"* ]]
+  [[ "$discharge" == *"Otherwise keep the plan"* ]]
+}
+
+@test "init offers OpenCode and previews OpenCode and Codex writes" {
+  grep -qF 'GitHub Copilot CLI / OpenCode' "$LIB/host-wiring.md"
+  grep -qF 'opencode → `opencode.json` + `AGENTS.md`' "$LIB/host-wiring.md"
+  grep -qF 'codex-cli → `.codex/config.toml` + `.codex/hooks.json`' "$LIB/host-wiring.md"
+}
+
+@test "refresh checks local spec paths before preview and after edits" {
+  grep -Fq 'source="local", types=["rule","guide","doc","spec"]' "$SKILL"
+  grep -Fq 'local spec paths' "$SKILL"
+  grep -Fq 'skip (exists)' "$LIB/seed-compose.md"
+  grep -Fq 'local spec paths' "$LIB/seed-compose.md"
+  grep -Fq 'Recheck' "$LIB/seed-compose.md"
 }

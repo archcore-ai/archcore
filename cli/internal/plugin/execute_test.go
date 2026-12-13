@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -281,20 +282,8 @@ func TestExecutePrintOnlyRunsNothing(t *testing.T) {
 	}
 }
 
-// TestExecuteStopsAtTheStepBound covers Failure Behavior 5: once the step bound
-// elapses the remaining hosts are skipped and print nothing. The host cut by
-// the bound is silent too — the bound ended the step, and reporting it as a
-// host failure would blame the host for the budget.
-// The slow command is a stub rather than a `sleep 30` fixture on PATH. A real
-// fixture makes the case depend on fork+execve of a freshly written shell script
-// outrunning the bound, and on `sleep` existing: a fixture that failed to start
-// would return before the bound elapsed, the second host would run, and the run
-// would fail for a reason that has nothing to do with the budget. The stub
-// spends the bound by construction. Its sibling below already had this shape.
-//
-// The stub reports a failure on purpose: the claim is that a host cut by the
-// bound is silent even then, because the bound ended the step and blaming the
-// host would blame it for the budget.
+// The first host was attempted (plugin-delivery.spec §18). Only the
+// unreached host is silent (updating-the-plugin.spec, Failure Behavior 5).
 func TestExecuteStopsAtTheStepBound(t *testing.T) {
 	isolateHome(t)
 	setInteractive(t, true)
@@ -311,11 +300,11 @@ func TestExecuteStopsAtTheStepBound(t *testing.T) {
 	actions := Plan(VerbUpdate, []Evidence{listedEvidence(HostClaudeCode), listedEvidence(HostCodexCLI)})
 	results := Execute(t.Context(), actions, reporter, ExecuteOptions{})
 
-	if len(results) != 0 {
-		t.Errorf("results = %+v, want none once the step bound elapsed", results)
+	if len(results) != 1 || !results[0].Failed || results[0].Host != HostClaudeCode {
+		t.Errorf("missing interrupted host failure: %+v", results)
 	}
-	if got := reporter.texts("failed"); len(got) != 0 {
-		t.Errorf("failure lines = %q, want silence once the step bound elapsed", got)
+	if got := reporter.texts("failed"); len(got) != 1 || got[0] != reporter.lastProgress() {
+		t.Errorf("expected interrupted command, got %q", got)
 	}
 	if got := reporter.forHost(HostCodexCLI); len(got) != 0 {
 		t.Errorf("Codex CLI reported %+v, want nothing for a host the step never reached", got)
@@ -356,6 +345,26 @@ func TestExecuteSkipsEveryRemainingKindAtTheStepBound(t *testing.T) {
 		if got := reporter.forHost(host); len(got) != 0 {
 			t.Errorf("%s reported %+v, want nothing once the step bound elapsed", host, got)
 		}
+	}
+}
+
+func TestInterruptedInstallBetweenCommands(t *testing.T) {
+	setInteractive(t, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stubRuns(t, func(Command) commandOutcome {
+		cancel()
+		return commandOutcome{}
+	})
+	actions := Plan(VerbInstall, []Evidence{{Host: HostClaudeCode, CLIPresent: true}})
+	reporter := &recordingReporter{}
+	results := Execute(ctx, actions, reporter, ExecuteOptions{PrintInterruptedCommands: true})
+	if len(results) != 1 || !results[0].Failed || results[0].Changed {
+		t.Fatalf("interrupted install: %+v", results)
+	}
+	if len(reporter.texts("progress")) != 1 || len(reporter.texts("note")) != 0 ||
+		!slices.Equal(reporter.texts("print"), []string{actions[0].Commands[1].String()}) {
+		t.Fatalf("expected only the unfinished install command for retry: %+v", reporter.lines)
 	}
 }
 

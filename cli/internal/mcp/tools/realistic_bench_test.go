@@ -2,8 +2,8 @@ package tools
 
 // Realistic scaling benchmark: builds corpora by replicating this repo's actual
 // .archcore/ documents (real size distribution ~5.5 KB avg, real frontmatter and
-// @-refs) and seeds relations at the real density (~2 per doc), so search pays
-// the real RelationsFor O(K·R) term that the synthetic bench (R=0) hid.
+// @-refs) and seeds relations at the real density (~2 per doc), so the measured
+// search includes relation processing that a corpus with no edges omits.
 //
 //	ARCHCORE_SCALING=1 go test ./internal/mcp/tools/ -run TestRealisticOutputSizes -v
 //	go test ./internal/mcp/tools/ -bench BenchmarkRealisticReadTools -benchmem -benchtime=15x
@@ -24,17 +24,17 @@ type realDoc struct {
 	content []byte
 }
 
-// loadRealDocs reads every *.md under this repo's own .archcore/ (three levels
-// up from the package dir). Skips the run if it cannot be located.
+// loadRealDocs reads every *.md under this repo's own .archcore/ (four levels
+// up from the package dir). A missing benchmark corpus must fail an explicit run.
 func loadRealDocs(tb testing.TB) []realDoc {
 	tb.Helper()
 	wd, err := os.Getwd()
 	if err != nil {
 		tb.Fatal(err)
 	}
-	realArchcore := filepath.Join(wd, "..", "..", "..", ".archcore")
+	realArchcore := filepath.Join(wd, "..", "..", "..", "..", ".archcore")
 	if _, statErr := os.Stat(realArchcore); statErr != nil {
-		tb.Skipf("real .archcore not found at %s", realArchcore)
+		tb.Fatalf("reading benchmark corpus: %v", statErr)
 	}
 	var docs []realDoc
 	walkErr := filepath.WalkDir(realArchcore, func(p string, d os.DirEntry, err error) error {
@@ -55,7 +55,7 @@ func loadRealDocs(tb testing.TB) []realDoc {
 		tb.Fatal(walkErr)
 	}
 	if len(docs) == 0 {
-		tb.Skip("no real docs found")
+		tb.Fatal("no real docs found")
 	}
 	return docs
 }

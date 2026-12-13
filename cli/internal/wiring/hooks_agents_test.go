@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -100,6 +101,56 @@ func TestCopilotHooks_TimeoutIsSeconds(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in:\n%s", want, got)
+		}
+	}
+}
+
+func TestGeminiBeforeToolMatcher(t *testing.T) {
+	base := setupArchcoreDir(t)
+	path := seedConfig(t, base, ".gemini/settings.json", `{"hooks":{"BeforeTool":[{"matcher":"write_file","hooks":[{"type":"command","command":"archcore hooks gemini-cli pre-tool-use"}]}]}}`)
+	if err := InstallGeminiCLIHooks(base); err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Hooks struct{ BeforeTool []hookMatcherGroup }
+	}
+	if err := json.Unmarshal([]byte(compactFile(t, path)), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	groups := cfg.Hooks.BeforeTool
+	if len(groups) != 1 || len(groups[0].Hooks) != 1 || groups[0].Hooks[0].Command != "archcore hooks gemini-cli pre-tool-use" {
+		t.Fatalf("unexpected installed hooks: %+v", groups)
+	}
+	re := regexp.MustCompile(groups[0].Matcher)
+	for name, want := range map[string]bool{"write_file": true, "replace": true, "read_file": false, "mcp_other_replace": false} {
+		if re.MatchString(name) != want {
+			t.Errorf("matcher %q for %s, want %v", re, name, want)
+		}
+	}
+}
+
+func TestGeminiMixedLegacyGroupRunsEachCommandOnce(t *testing.T) {
+	base := setupArchcoreDir(t)
+	const mixed = `{"matcher":"write_file","hooks":[{"command":"archcore hooks gemini-cli pre-tool-use","timeout":1500},{"command":"custom"}]}`
+	path := seedConfig(t, base, ".gemini/settings.json", `{"hooks":{"BeforeTool":[`+mixed+`]}}`)
+	for range 2 {
+		if err := InstallGeminiCLIHooks(base); err != nil {
+			t.Fatal(err)
+		}
+		data := compactFile(t, path)
+		if !strings.Contains(data, mixed) {
+			t.Fatalf("changed mixed group: %s", data)
+		}
+		var cfg struct {
+			Hooks struct{ BeforeTool []hookMatcherGroup }
+		}
+		if err := json.Unmarshal([]byte(data), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		groups := cfg.Hooks.BeforeTool
+		if len(groups) != 2 || groups[1].Matcher != "^replace$" || len(groups[1].Hooks) != 1 ||
+			groups[1].Hooks[0].Command != "archcore hooks gemini-cli pre-tool-use" {
+			t.Fatalf("expected one additional replace hook: %+v", groups)
 		}
 	}
 }

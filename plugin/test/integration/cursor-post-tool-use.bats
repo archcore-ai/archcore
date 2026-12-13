@@ -14,6 +14,7 @@ setup() {
   load '../helpers/mcp'
   common_setup
   mcp_start
+  export HOME="$BATS_TEST_TMPDIR/home" XDG_STATE_HOME="$BATS_TEST_TMPDIR/state"
   export PATH="$(dirname "$MCP_BINARY"):$PATH"
   CLI_VERSION=$("$MCP_BINARY" --version 2>/dev/null)
   # An ADR with one section and a short body: the CLI's precision scan reports
@@ -49,9 +50,7 @@ run_launcher() {
     run "$PLUGIN_ROOT/bin/post-tool-use"
 }
 
-@test "control: the CLI itself reports the incomplete ADR only under a qualified tool name" {
-  # The dispatch gap this file guards against, reproduced without the launcher:
-  # same CLI, same document, same payload but for the tool-name spelling.
+@test "without a project Cursor hook the CLI retains the qualified-only protocol" {
   cd "$MCP_ROOT"
   cursor_event update_document archcore > "$BATS_TEST_TMPDIR/bare.json"
   cursor_event mcp__archcore__update_document archcore > "$BATS_TEST_TMPDIR/qualified.json"
@@ -61,6 +60,31 @@ run_launcher() {
   run "$MCP_BINARY" hooks cursor post-tool-use < "$BATS_TEST_TMPDIR/qualified.json"
   assert_success
   [[ "$output" == *"missing section: ## Decision"* ]] || fail "CLI $CLI_VERSION gave no advisory under the qualified name: $output"
+}
+
+@test "CLI-only Cursor install ignores bare names without proven ownership" {
+  cd "$MCP_ROOT"
+  "$MCP_BINARY" hooks install --agent cursor --project "$MCP_ROOT"
+  for server in "" notion; do
+    cursor_event update_document "$server" > "$BATS_TEST_TMPDIR/event.json"
+    run "$MCP_BINARY" hooks cursor post-tool-use < "$BATS_TEST_TMPDIR/event.json"
+    assert_success
+    assert_output ""
+  done
+}
+
+@test "Cursor project hook and launcher together report one write exactly once" {
+  cd "$MCP_ROOT"
+  "$MCP_BINARY" hooks install --agent cursor --project "$MCP_ROOT"
+  cursor_event update_document archcore > "$BATS_TEST_TMPDIR/event.json"
+  run "$MCP_BINARY" hooks cursor post-tool-use < "$BATS_TEST_TMPDIR/event.json"
+  assert_success
+  local direct="$output"
+  run_launcher < "$BATS_TEST_TMPDIR/event.json"
+  assert_success
+  # Older CLIs rely on the launcher. Either registration can win on new CLIs.
+  printf '%s\n%s\n' "$direct" "$output" | jq -se \
+    'length == 1 and (.[0].additional_context | contains("missing section: ## Decision"))' >/dev/null
 }
 
 @test "positive: bare update_document from server archcore → launcher yields the Precision advisory" {

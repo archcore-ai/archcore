@@ -46,7 +46,7 @@ func writeMCPConfig(filePath, serversKey string, entry any, mode mcpWriteMode) (
 		return false, err
 	}
 	if backedUp {
-		fmt.Println(display.WarnLine(fmt.Sprintf("Corrupted %s backed up, starting fresh", filePath)))
+		warnConfigBackup(filePath)
 	}
 
 	servers := jsonfile.NewDoc()
@@ -84,6 +84,10 @@ func writeMCPConfig(filePath, serversKey string, entry any, mode mcpWriteMode) (
 		return false, fmt.Errorf("writing %s: %w", filePath, err)
 	}
 	return true, nil
+}
+
+func warnConfigBackup(path string) {
+	fmt.Fprintln(os.Stderr, display.WarnLine(fmt.Sprintf("Corrupted %s backed up, starting fresh", path)))
 }
 
 var (

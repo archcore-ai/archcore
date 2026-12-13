@@ -83,8 +83,23 @@ Say `/archcore:init import` in your agent. Archcore turns those files into typed
 | --- | --- |
 | Claude Code, Codex CLI, GitHub Copilot CLI | The installer adds the plugin |
 | OpenCode | `archcore init` adds the plugin to the global OpenCode config, or run `opencode plugin add @archcore/opencode-plugin`. [Details](https://docs.archcore.ai/guides/connect-your-agent/#opencode) |
-| Gemini CLI, Roo Code, Cline | `archcore init` connects them |
+| Gemini CLI, Roo Code | `archcore init` connects them |
+| Cline | Run `archcore init` for project instructions. Add `archcore mcp` manually in Cline’s MCP settings. |
 | Cursor | [One extra setup step](https://docs.archcore.ai/guides/connect-your-agent/) |
+
+</details>
+
+<details>
+<summary><b>Updating or rolling back an existing installation</b></summary>
+
+Restart the agent after changing the CLI. An open session can keep the previous MCP server running.
+
+- For projects that still declare `.archcore/global/<id>`, follow the [global source migration guide](.archcore/globals/vendoring-a-global.guide.md) before upgrading. Since v0.15.0, each source must sit outside the project's own `.archcore/`. Check that `list_documents` returns the original `source_id`.
+- Cursor projects that already register `archcore hooks cursor post-tool-use` can receive validation for bare Archcore tool names. The plugin still qualifies those names for older CLIs.
+- To add `replace` to an existing Gemini CLI hook, run `archcore hooks install --agent gemini-cli` in the project root.
+- Before changing a symlinked host config, check the target. Other projects can share the same file. If a linked JSON or JSONC file is malformed, Archcore skips that file without creating a backup or resetting the target. Repair the target before retrying the installation.
+
+**Before a rollback**, save a private copy of your host configs and custom Claude rules. Keep the existing wiring when you switch binaries. Use `archcore status` to check the project. Avoid running an older installer on OpenCode JSONC, quoted or inline Codex server definitions, or customized legacy Claude rules. CLI v0.16.2 can reset the JSONC file, duplicate the Codex server or delete the legacy rule. Older backups can retain broader permissions.
 
 </details>
 

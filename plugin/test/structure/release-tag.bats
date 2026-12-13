@@ -59,3 +59,35 @@ tag() {
   run "$CHECK" v0.10.5
   assert_success
 }
+
+@test "publishing an existing plugin tag accepts only the same tree and never moves main" {
+  export GITHUB_REF_NAME=v0.10.5
+  local remote="$BATS_TEST_TMPDIR/origin.git" first
+  git init -q --bare "$remote"
+  git remote add origin "$remote"
+  awk '/^          tag="refs\/tags\/plugin-/ { emit=1 }
+       emit { print }
+       emit && /git push --atomic/ { exit }' \
+    "$WORKSPACE_ROOT/.github/workflows/release.yml" > publish.sh
+  grep -q 'git push --atomic' publish.sh
+
+  first=$(git rev-parse HEAD)
+  run bash -e publish.sh
+  assert_success
+  git fetch -q --tags origin
+  [ "$(git --git-dir="$remote" rev-parse refs/tags/plugin-v0.10.5)" = "$first" ]
+
+  git -c user.name=t -c user.email=t@t commit -q --allow-empty -m retry
+  run bash -e publish.sh
+  assert_success
+  [ "$(git --git-dir="$remote" rev-parse refs/heads/main)" = "$first" ]
+
+  echo different > manifest
+  git add manifest
+  git -c user.name=t -c user.email=t@t commit -q -m different
+  run bash -e publish.sh
+  assert_failure
+  assert_output --partial 'different exported tree'
+  [ "$(git --git-dir="$remote" rev-parse refs/heads/main)" = "$first" ]
+  [ "$(git --git-dir="$remote" rev-parse refs/tags/plugin-v0.10.5)" = "$first" ]
+}

@@ -262,6 +262,7 @@ type searchResult struct {
 	// for a local document and the zero time for a global one — a vendored
 	// global's mtime is its clone date, not a relevance signal, and on a full
 	// tie a local document ranks first (search-documents.spec).
+	docIndex       int
 	score          int
 	typeRank       int
 	effectiveMtime time.Time
@@ -418,10 +419,6 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 		if mErr != nil {
 			return errorResult(sanitizeError("loading manifest", mErr)), nil
 		}
-		// One relation index per call: RelationsFor is a linear scan of ALL
-		// relations, and calling it per matched document made enrichment
-		// O(matched docs × relations).
-		outgoingIdx, incomingIdx := buildRelationIndex(manifest.Relations)
 
 		// Coverage counts every scanned document per source, after the source
 		// scope and before the query filters: it answers "what did this call
@@ -432,7 +429,7 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 		hits := make(map[string]int)
 
 		results := make([]searchResult, 0, len(docs))
-		for _, doc := range docs {
+		for docIndex, doc := range docs {
 			if !sourceAdmits(sourceFilter, doc.SourceID, doc.SourceKind) {
 				continue
 			}
@@ -519,6 +516,7 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 			rank, effectiveMtime := computeRelevanceKeys(doc)
 
 			result := searchResult{
+				docIndex:       docIndex,
 				Path:           doc.Path,
 				Title:          doc.Title,
 				Type:           doc.Type,
@@ -534,28 +532,9 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 				effectiveMtime: effectiveMtime,
 			}
 
-			// In full mode, attach the body so the caller can read the doc
-			// without a separate get_document round-trip. Content is present
-			// because needsBody forced scanDocumentsFull above.
-			if mode == searchModeFull {
-				result.Body = stripFrontmatter(doc.Content)
-			}
-
 			if matchesTotal > len(matches) {
 				result.MatchesTotal = matchesTotal
 			}
-
-			relPath := normalizeRelPath(doc.Path)
-			outgoing := make([]DocumentRelation, 0, len(outgoingIdx[relPath]))
-			for _, r := range outgoingIdx[relPath] {
-				outgoing = append(outgoing, DocumentRelation{Path: ".archcore/" + r.Target, Type: string(r.Type)})
-			}
-			incoming := make([]DocumentRelation, 0, len(incomingIdx[relPath]))
-			for _, r := range incomingIdx[relPath] {
-				incoming = append(incoming, DocumentRelation{Path: ".archcore/" + r.Source, Type: string(r.Type)})
-			}
-			result.OutgoingRelations, result.OutgoingRelationsTotal = capRelations(outgoing)
-			result.IncomingRelations, result.IncomingRelationsTotal = capRelations(incoming)
 
 			results = append(results, result)
 			hits[doc.SourceID]++
@@ -573,6 +552,7 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 			results = ensureSourceRepresentation(results, limit, sortMode)
 		}
 
+		enrichSearchPage(results, docs, manifest.Relations, mode)
 		index := make([]searchIndexEntry, len(results))
 		for i, r := range results {
 			index[i] = searchIndexEntry{Path: r.Path, Title: r.Title, SourceID: r.SourceID}
@@ -610,11 +590,11 @@ func HandleSearchDocuments(root RootProvider) func(ctx context.Context, request 
 		}
 		// Candidates leave before any row does (search-documents.spec §14.4).
 		if len(response.Candidates) > 0 {
-			if head, err = fitCandidates(&response, ranked, len(results), projectFieldBytes(ctx, baseDir), sortMode); err != nil {
+			if head, err = fitCandidates(&response, results, len(results), projectFieldBytes(ctx, baseDir), sortMode); err != nil {
 				return nil, err
 			}
 		}
-		response.Results, response.Truncated, err = fitSearchPage(ranked, len(results), len(head)+projectFieldBytes(ctx, baseDir), sortMode)
+		response.Results, response.Truncated, err = fitSearchPage(results, len(results), len(head)+projectFieldBytes(ctx, baseDir), sortMode)
 		if err != nil {
 			return nil, err
 		}
@@ -1116,14 +1096,33 @@ func compareRelevance(a, b *searchResult) int {
 	return strings.Compare(a.Path, b.Path)
 }
 
-// buildRelationIndex builds per-path relation lookups once per call. Keys are
-// manifest-relative paths (no ".archcore/" prefix), matching RelationsFor.
-func buildRelationIndex(rels []sync.Relation) (outgoing, incoming map[string][]sync.Relation) {
-	outgoing = make(map[string][]sync.Relation, len(rels))
-	incoming = make(map[string][]sync.Relation, len(rels))
-	for _, r := range rels {
-		outgoing[r.Source] = append(outgoing[r.Source], r)
-		incoming[r.Target] = append(incoming[r.Target], r)
+// A shorter page keeps the best row of each represented source before it
+// keeps repeats (search-documents.spec §8.2). All those rows are on this page.
+func enrichSearchPage(page []searchResult, documents []LocalDocument, relations []sync.Relation, mode searchMode) {
+	if len(page) == 0 {
+		return
 	}
-	return outgoing, incoming
+	rows := make(map[string]*searchResult, len(page))
+	for i := range page {
+		row := &page[i]
+		if mode == searchModeFull {
+			row.Body = stripFrontmatter(documents[row.docIndex].Content)
+		}
+		row.OutgoingRelations = []DocumentRelation{}
+		row.IncomingRelations = []DocumentRelation{}
+		rows[normalizeRelPath(row.Path)] = row
+	}
+	for _, rel := range relations {
+		if row := rows[rel.Source]; row != nil {
+			row.OutgoingRelations = append(row.OutgoingRelations, DocumentRelation{Path: ".archcore/" + rel.Target, Type: string(rel.Type)})
+		}
+		if row := rows[rel.Target]; row != nil {
+			row.IncomingRelations = append(row.IncomingRelations, DocumentRelation{Path: ".archcore/" + rel.Source, Type: string(rel.Type)})
+		}
+	}
+	for i := range page {
+		row := &page[i]
+		row.OutgoingRelations, row.OutgoingRelationsTotal = capRelations(row.OutgoingRelations)
+		row.IncomingRelations, row.IncomingRelationsTotal = capRelations(row.IncomingRelations)
+	}
 }

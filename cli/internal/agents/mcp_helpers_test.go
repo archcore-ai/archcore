@@ -387,3 +387,25 @@ func TestCopilotAndClaudeCodeShareOneMCPEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteMCPConfigPreservesSymlink(t *testing.T) {
+	base := t.TempDir()
+	path := filepath.Join(base, "mcp.json")
+	target := filepath.Join(base, "shared.json")
+	if err := os.Symlink("shared.json", path); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := WriteCursorMCPJSON(path); err == nil {
+		t.Fatal("overwrote a broken link")
+	}
+	writeFile(t, target, `{"mcpServers":{"other":{"command":"test"}}}`)
+	if err := WriteCursorMCPJSON(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.Readlink(path); err != nil || got != "shared.json" {
+		t.Fatalf("changed symlink: %s, %v", got, err)
+	}
+	if got := readFile(t, target); !strings.Contains(got, "archcore") || !strings.Contains(got, "other") {
+		t.Fatalf("unexpected target: %s", got)
+	}
+}

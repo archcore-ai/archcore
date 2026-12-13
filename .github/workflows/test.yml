@@ -115,10 +115,13 @@ jobs:
 
       - name: Build the CLI from this commit
         working-directory: cli
-        run: go build -ldflags '-X main.version=0.15.0-dev' -o "${RUNNER_TEMP}/archcore-source" .
+        # Launchers look up "archcore" on PATH beside ARCHCORE_BIN.
+        run: |
+          mkdir -p "${RUNNER_TEMP}/archcore-source"
+          go build -ldflags '-X main.version=0.15.0-dev' -o "${RUNNER_TEMP}/archcore-source/archcore" .
 
       - name: MCP integration tests against the source CLI
-        run: make test-integration ARCHCORE_BIN="${RUNNER_TEMP}/archcore-source"
+        run: make test-integration ARCHCORE_BIN="${RUNNER_TEMP}/archcore-source/archcore"
 
       - name: Resolve the v0.15.13 CLI asset
         id: cli-asset-legacy
@@ -162,8 +165,31 @@ jobs:
       - name: MCP integration tests against CLI v0.15.13
         run: make test-integration ARCHCORE_BIN="${{ steps.cli-asset-legacy.outputs.dir }}/archcore"
 
+      - name: Build the v0.16.2 compatibility baseline
+        working-directory: .
+        run: |
+          git fetch --depth=1 origin tag v0.16.2
+          test "$(git rev-parse 'v0.16.2^{commit}')" = d9b8280ecd46a42ccea8237d7d3e516141cb67e9
+          baseline="$RUNNER_TEMP/archcore-cli-0.16.2"
+          mkdir -p "$baseline"
+          git archive v0.16.2 cli | tar -x -C "$baseline"
+          cd "$baseline/cli"
+          go build -ldflags '-X main.version=0.16.2' -o "$baseline/archcore" .
+
+      - name: MCP integration tests against CLI v0.16.2
+        run: make test-integration ARCHCORE_BIN="$RUNNER_TEMP/archcore-cli-0.16.2/archcore"
+
+      - name: Check host config upgrades and rollbacks
+        run: |
+          ../scripts/host-config-compatibility.sh "${{ steps.cli-asset.outputs.dir }}/archcore" "${RUNNER_TEMP}/archcore-source/archcore"
+          ../scripts/host-config-compatibility.sh "${{ steps.cli-asset-legacy.outputs.dir }}/archcore" "${RUNNER_TEMP}/archcore-source/archcore"
+          ../scripts/host-config-compatibility.sh "$RUNNER_TEMP/archcore-cli-0.16.2/archcore" "$RUNNER_TEMP/archcore-source/archcore"
+
       - name: Fetch the v0.15.13 tag
         run: git fetch --depth=1 origin tag v0.15.13
 
       - name: v0.15.13 plugin against the source CLI
-        run: ../scripts/old-plugin-integration.sh v0.15.13 "${RUNNER_TEMP}/archcore-source"
+        run: ../scripts/old-plugin-integration.sh v0.15.13 "${RUNNER_TEMP}/archcore-source/archcore"
+
+      - name: v0.16.2 plugin against the source CLI
+        run: ../scripts/old-plugin-integration.sh v0.16.2 "$RUNNER_TEMP/archcore-source/archcore" v0.15.13

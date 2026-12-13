@@ -108,7 +108,10 @@ func runPluginActions(ctx context.Context, w io.Writer, opts pluginRunOptions) p
 		evidence = readServiceListings(ctx, evidence)
 	}
 	actions := plugin.Plan(opts.Verb, evidence)
-	results := plugin.Execute(ctx, actions, &pluginReporter{w: w}, plugin.ExecuteOptions{PrintOnly: opts.PrintOnly})
+	results := plugin.Execute(ctx, actions, &pluginReporter{w: w}, plugin.ExecuteOptions{
+		PrintOnly:                opts.PrintOnly,
+		PrintInterruptedCommands: opts.PrintUnreachedCommands,
+	})
 
 	outcome := pluginRunOutcome{Planned: actions, Results: results}
 	for _, res := range results {

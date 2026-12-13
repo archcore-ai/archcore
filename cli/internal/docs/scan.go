@@ -187,9 +187,7 @@ func scanAll(baseDir string, opt scanOptions) ([]Document, error) {
 // to compute the relative path stored in Document.Path. An unreadable file
 // still yields a document populated from its filename-derived fields.
 //
-// Reads go through sharedScanCache: on a (mtime, size) hit the file is neither
-// re-read nor re-parsed — the walk's DirEntry.Info() supplies the key, so a
-// warm scan costs walk+stat instead of ReadFile+YAML per document.
+// A (mtime, size) hit saves a YAML parse even when the body did not fit in the cache.
 func buildDoc(baseDir, absPath string, d fs.DirEntry, includeContent bool) Document {
 	name := d.Name()
 
@@ -206,30 +204,30 @@ func buildDoc(baseDir, absPath string, d fs.DirEntry, includeContent bool) Docum
 		haveInfo = true
 	}
 
-	var fm templates.Frontmatter
-	var content string
-	readOK := false
+	var cached docCacheEntry
+	var hit bool
 	if haveInfo {
-		if e, ok := sharedScanCache.lookup(absPath, modTime, size, includeContent); ok {
-			fm, content, readOK = e.fm, e.content, true
-		}
+		cached, hit = sharedScanCache.lookup(absPath, modTime, size)
 	}
-	if !readOK {
+	if !hit || (includeContent && !cached.hasContent) {
 		if data, readErr := os.ReadFile(absPath); readErr == nil {
-			// A YAML parse error is deliberately ignored: a malformed document
-			// is still indexed with empty metadata (search-documents.spec).
-			fm, _, _ = templates.SplitDocument(data)
-			content = string(data)
-			readOK = true
-			if haveInfo {
-				e := docCacheEntry{modTime: modTime, size: size, fm: fm}
-				if includeContent {
-					e.content, e.hasContent = content, true
-				}
-				sharedScanCache.store(absPath, e)
+			// Past the body cache limit, the frontmatter is still valid.
+			// Malformed YAML still yields a searchable document (search-documents.spec).
+			if !hit {
+				cached.fm, _, _ = templates.SplitDocument(data)
+				cached.modTime, cached.size = modTime, size
 			}
+			if includeContent {
+				cached.content, cached.hasContent = string(data), true
+			}
+			if haveInfo {
+				sharedScanCache.store(absPath, cached)
+			}
+		} else {
+			cached = docCacheEntry{}
 		}
 	}
+	fm := cached.fm
 
 	relPath, _ := filepath.Rel(baseDir, absPath)
 	relPath = filepath.ToSlash(relPath)
@@ -248,8 +246,8 @@ func buildDoc(baseDir, absPath string, d fs.DirEntry, includeContent bool) Docum
 		Tags:    slices.Clone(fm.Tags),
 		ModTime: modTime,
 	}
-	if includeContent && readOK {
-		doc.Content = content
+	if includeContent {
+		doc.Content = cached.content
 	}
 	return doc
 }

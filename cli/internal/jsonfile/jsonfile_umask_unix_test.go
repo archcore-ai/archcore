@@ -38,3 +38,35 @@ func TestWriteAtomic_ACreatedFileHonorsTheUmask(t *testing.T) {
 		t.Errorf("published at %#o under umask 077, want 0600", got)
 	}
 }
+
+func TestReadOrBackupKeepsBackupPrivate(t *testing.T) {
+	old := syscall.Umask(0o022)
+	t.Cleanup(func() { syscall.Umask(old) })
+	for _, existing := range []bool{false, true} {
+		path := filepath.Join(t.TempDir(), "settings.json")
+		const raw = "{broken"
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if existing {
+			if err := os.WriteFile(path+".bak", []byte("old"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, saved, err := ReadOrBackup(path); err != nil || !saved {
+			t.Fatalf("backup failed: %v, %v", saved, err)
+		}
+		for _, name := range []string{path, path + ".bak"} {
+			info, err := os.Stat(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := info.Mode().Perm(); got != 0o600 {
+				t.Errorf("mode of %s = %#o, want 0600", name, got)
+			}
+			if data, err := os.ReadFile(name); err != nil || string(data) != raw {
+				t.Errorf("content of %s: %q, %v", name, data, err)
+			}
+		}
+	}
+}

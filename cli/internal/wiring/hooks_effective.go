@@ -1,14 +1,18 @@
 package wiring
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
+	"strconv"
 	"strings"
 
 	"archcore-cli/internal/agents"
 	"archcore-cli/internal/xdg"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 // Effective-state reporting: say what was written, then whether it can take
@@ -80,16 +84,6 @@ func DescribeSelfCausedPluginConflict() string {
 		"The Archcore plugin is installed and current (%s). Its own hooks and these may both fire in the session that is already open, so expect duplicated context there. Restart the host session to clear it.", p)
 }
 
-var (
-	// codexTableRe matches a TOML table header, which scopes the keys below it.
-	codexTableRe = regexp.MustCompile(`^\s*\[([^\]]+)\]`)
-	// codexFeatureFlagRe matches either spelling of the hooks feature flag. The
-	// key was renamed in Codex 0.129.0, and both are in the wild.
-	codexFeatureFlagRe = regexp.MustCompile(`^\s*(codex_hooks|hooks)\s*=\s*true`)
-	// codexDottedFlagRe matches the same flag written at the top level.
-	codexDottedFlagRe = regexp.MustCompile(`^\s*features\s*\.\s*(codex_hooks|hooks)\s*=\s*true`)
-)
-
 // codexHookNotes reports the three conditions that can leave a written Codex
 // config inert.
 func codexHookNotes() []string {
@@ -101,50 +95,50 @@ func codexHookNotes() []string {
 		return notes
 	}
 
-	if !codexHooksEnabled() {
-		notes = append(notes,
-			"Codex CLI: hooks are written but will not run — the hooks feature is experimental and off by default. "+
-				"Enable it with `codex --enable hooks`, or add `[features]` with `hooks = true` (`codex_hooks = true` before Codex 0.129.0) to ~/.codex/config.toml.")
+	switch state, err := codexHooksSetting(); {
+	case err != nil:
+		notes = append(notes, "Codex CLI: hooks are written. Treat them as inactive because the hooks setting could not be read. Repair config.toml, then run `codex features list`. If hooks are disabled, run `codex --enable hooks`.")
+	case state == "false":
+		notes = append(notes, "Codex CLI: hooks are written but disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`.")
+	case state == "":
+		notes = append(notes, "Codex CLI: hooks are written without an explicit hooks setting. Treat them as inactive until `codex features list` confirms they are enabled. If disabled, run `codex --enable hooks`.")
 	}
-
 	notes = append(notes,
-		"Codex CLI: project-local hooks load only when the project's .codex/ layer is trusted. Trust the project in Codex if the hooks stay silent.")
+		"Codex CLI: trust the project's .codex/ layer and approve the hooks in `/hooks` before using them.")
 	return notes
 }
 
-// codexHooksEnabled reports whether the user's Codex config turns hooks on. An
-// unreadable config counts as disabled: the honest answer to "can this run?" is
-// no when we cannot tell.
-//
-// The flag is only meaningful inside [features], so the scan tracks the current
-// table. Matching it anywhere would report hooks as enabled for any config that
-// happens to carry `hooks = true` under some other table — suppressing the
-// warning the user needs. The inline form (`features = { hooks = true }`) stays
-// unsupported; this is a best-effort reporter, not a TOML parser.
-func codexHooksEnabled() bool {
+func codexHooksSetting() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return false
+		return "", fmt.Errorf("locating Codex config: %w", err)
 	}
 	data, err := os.ReadFile(filepath.Join(xdg.HostConfigDir("CODEX_HOME", filepath.Join(home, ".codex")), "config.toml"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
 	if err != nil {
-		return false
+		return "", fmt.Errorf("reading Codex config: %w", err)
 	}
 
-	inFeatures := false
-	for line := range strings.Lines(string(data)) {
-		if m := codexTableRe.FindStringSubmatch(line); m != nil {
-			inFeatures = strings.TrimSpace(m[1]) == "features"
-			continue
-		}
-		if codexDottedFlagRe.MatchString(line) {
-			return true
-		}
-		if inFeatures && codexFeatureFlagRe.MatchString(line) {
-			return true
+	var cfg map[string]any
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return "", fmt.Errorf("parsing Codex config: %w", err)
+	}
+	features, ok := cfg["features"].(map[string]any)
+	if !ok && cfg["features"] != nil {
+		return "", errors.New("reading Codex features: expected a table")
+	}
+	for _, key := range []string{"hooks", "codex_hooks"} {
+		if raw, found := features[key]; found {
+			value, ok := raw.(bool)
+			if !ok {
+				return "", fmt.Errorf("reading Codex features.%s: expected boolean", key)
+			}
+			return strconv.FormatBool(value), nil
 		}
 	}
-	return false
+	return "", nil
 }
 
 // pluginInstallDirs are the caches the Archcore plugin installs into, per host.

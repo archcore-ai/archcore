@@ -6,7 +6,7 @@
 # either for agent shell commands). detect-host resolves the host from
 # environment only and prints EXACTLY ONE token on stdout:
 #
-#   claude-code | cursor | codex-cli | __UNKNOWN__
+#   claude-code | cursor | codex-cli | opencode | __UNKNOWN__
 #
 # Contract:
 #   - env-only: never reads stdin, never inspects cwd;
@@ -21,6 +21,7 @@
 #   cursor:      CURSOR_TRACE_ID set
 #   codex-cli:   CODEX_THREAD_ID set (host-injected, the real marker) or
 #                CODEX_HOME set (user-exported config dir, fallback only)
+#   opencode:    OPENCODE=1 or OPENCODE=true
 #   copilot:     NONE — see the __UNKNOWN__ test below. Copilot CLI exports no
 #                marker into agent shell commands, so it is deliberately absent
 #                from the token set and the init skill asks the user instead.
@@ -200,4 +201,13 @@ setup() {
   run env -i PATH="$PATH" CURSOR_TRACE_ID=abc "$DETECT"
   assert_success
   assert_output "cursor"
+}
+
+@test "detect-host: OpenCode session wins over a shared Codex config directory" {
+  run env -i PATH="$PATH" OPENCODE=1 CODEX_HOME=/tmp/codex "$DETECT"
+  assert_success
+  assert_output "opencode"
+  run env -i PATH="$PATH" OPENCODE=true "$DETECT"
+  assert_success
+  assert_output "opencode"
 }

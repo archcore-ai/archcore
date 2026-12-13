@@ -198,3 +198,68 @@ func TestCodexCLI_WriteMCPConfig_KeepsSymlinkedConfig(t *testing.T) {
 		t.Errorf("the link target did not receive the entry:\n%s", data)
 	}
 }
+
+func TestCodexCLILeavesDanglingConfigLink(t *testing.T) {
+	base := t.TempDir()
+	path := ByID(CodexCLI).MCPConfigPath(base)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing.toml", path); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := writeCodexCLIMCPConfig(base); err == nil {
+		t.Fatal("expected the unresolved link to stop installation")
+	}
+	if target, err := os.Readlink(path); err != nil || target != "missing.toml" {
+		t.Fatalf("changed symlink: %q, %v", target, err)
+	}
+}
+
+func TestCodexCLIRespectsExistingServerDefinitions(t *testing.T) {
+	for _, tc := range []struct {
+		input   string
+		wantErr bool
+	}{
+		{`[mcp_servers."archcore"]`, false},
+		{`[ 'mcp_servers' . 'archcore' ] # user settings`, false},
+		{"[mcp_servers]\n\"archcore\" = { command = 'custom' }", false},
+		{`mcp_servers = { archcore = { command = 'custom' } }`, false},
+		{`mcp_servers.archcore.command = 'custom'`, false},
+		{`[mcp_servers."\u0061rchcore"]`, false},
+		{`mcp_servers = { other = { command = 'custom' } }`, true},
+		{`[broken`, true},
+		{"[mcp_servers.archcore]\n[mcp_servers.archcore]", true},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			base := t.TempDir()
+			path := ByID(CodexCLI).MCPConfigPath(base)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, path, tc.input)
+			if err := writeCodexCLIMCPConfig(base); (err != nil) != tc.wantErr {
+				t.Fatalf("unexpected result %v", err)
+			}
+			if readFile(t, path) != tc.input {
+				t.Fatal("changed existing server definition")
+			}
+		})
+	}
+}
+
+func TestCodexConfigTableInsideString(t *testing.T) {
+	base := t.TempDir()
+	path := ByID(CodexCLI).MCPConfigPath(base)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const original = "developer_instructions = \"\"\"\n[mcp_servers.archcore]\n\"\"\"\n# keep this comment"
+	writeFile(t, path, original)
+	if err := writeCodexCLIMCPConfig(base); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, path); got != original+codexArchcoreBlock {
+		t.Fatalf("unexpected TOML: %q", got)
+	}
+}

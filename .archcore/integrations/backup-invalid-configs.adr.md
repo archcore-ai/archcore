@@ -14,18 +14,18 @@ If archcore fails on invalid JSON, the user is blocked from installing. If archc
 
 ## Decision
 
-When a config file exists but cannot be parsed as valid JSON, archcore creates a backup at `{path}.bak` before proceeding with a fresh config. The shared implementation is `jsonfile.ReadOrBackup` (@cli/internal/jsonfile/jsonfile.go), used by the generic hook installer (@cli/internal/wiring/hooks_install.go) and the MCP config writer (@cli/internal/agents/mcp_helpers.go).
+Archcore checks each file against the format its host accepts. Before replacing a malformed configuration, Archcore saves its original bytes in `{path}.bak`. The backup can contain credentials. Only the owner receives access to a new or replacement backup.
 
 ### Behavior
 
 1. Read the existing file
-2. Attempt to parse as JSON
+2. Parse `opencode.json` as JSONC. Parse other JSON targets as strict JSON.
 3. **If parsing fails:**
-   - Write the original content atomically to `{path}.bak` (mode `0644`)
+   - Write the original bytes atomically to `{path}.bak`. Create the temporary file with mode `0600` subject to the process umask. Never inherit broader permissions from an old backup.
    - **If the backup write itself fails: abort the install with an error.** The original file is never overwritten without a confirmed backup — proceeding would destroy the only (possibly hand-recoverable) copy of the user's data.
    - Log a warning: `"Corrupted {path} backed up, starting fresh"`
    - Continue with an empty config structure
-4. **If parsing succeeds:** merge archcore entries into the existing config, round-tripping everything archcore does not own (unknown keys, foreign entries, key order) as opaque `json.RawMessage`; skip the write entirely when nothing changed
+4. If parsing succeeds, merge the Archcore entry into the existing configuration. Preserve unknown fields, foreign entries, and key order. Skip the write when nothing changed.
 5. **If file doesn't exist:** start with an empty config (no backup needed)
 
 All writes are atomic (temp file + rename), so a crash mid-write can never truncate a live user config.
@@ -42,9 +42,11 @@ The same principle governs MCP entries; the converge-ownership decision records 
 
 ### Scope
 
-Every host hook installer hands its event table to `installHookEvents`, which owns the read-parse-backup step (@cli/internal/wiring/hooks_install.go). The MCP JSON writers share it through @cli/internal/agents/mcp_helpers.go. `.codex/config.toml` is not covered: the Codex MCP entry is TOML, and hook wiring writes a separate `.codex/hooks.json` so that one writer owns each file.
+The hook installer in @cli/internal/wiring/hooks_install.go and strict JSON MCP writers in @cli/internal/agents/mcp_helpers.go use `jsonfile.ReadOrBackup`. The OpenCode writer in @cli/internal/agents/opencode.go uses `jsonfile.EnsureJSONCEntry`. Both paths use the same atomic backup writer in @cli/internal/jsonfile/jsonfile.go.
 
-No target archcore writes is JSONC, so every one takes backup-and-reset. A JSONC exception for `.vscode/mcp.json` was dropped when Copilot CLI stopped reading that file (v1.0.37). Its reasoning would apply again to any VS Code-owned target archcore starts writing: a valid JSONC config must not be replaced because strict JSON rejects it.
+For `opencode.json`, @cli/internal/jsonfile/jsonc.go preserves comments and trailing commas by inserting only the missing entry into the original bytes. If the MCP section is ambiguous, the installer reports an error and leaves the file intact.
+
+The backup policy excludes `.codex/config.toml`. The Codex writer in @cli/internal/agents/codex_cli.go uses `github.com/pelletier/go-toml/v2` to identify existing server keys and validate the proposed file before writing. A parse failure leaves the file intact.
 
 ## Alternatives Considered
 
@@ -64,7 +66,7 @@ Reject: Doesn't work in non-interactive contexts (CI, hooks, scripts). Adds comp
 Reject: Over-engineered. The scenario (invalid JSON) should be rare. A single `.bak` is sufficient to recover.
 
 ### Tolerating JSONC everywhere
-Reject: a JSONC parser is a new dependency for a case that only ever occurred in VS Code files, and archcore no longer writes one.
+Other JSON targets require strict JSON. Accepting comments there could leave a configuration that its host cannot load.
 
 ## Consequences
 
@@ -75,7 +77,7 @@ Reject: a JSONC parser is a new dependency for a case that only ever occurred in
 - An install that only needs to preserve, not change, writes nothing: the file keeps its bytes and its mtime
 - Works in CI and non-interactive environments without prompts
 - Installation proceeds automatically — no manual intervention needed
-- One policy across every target archcore writes, with no live exception to remember
+- All JSON and JSONC targets use the same private backup policy.
 
 ### Negative
 
@@ -83,4 +85,4 @@ Reject: a JSONC parser is a new dependency for a case that only ever occurred in
 - Users must know to check `.bak` files to recover original content
 - `.bak` files should be added to `.gitignore` to avoid accidental commits
 - A field archcore wrote in an earlier version and no longer writes stays in the config until the user removes it
-- A future VS Code-owned target would reopen the JSONC question, which is why the superseded exception is recorded above rather than deleted
+- A configuration with duplicate `mcp` sections requires manual correction before OpenCode installation can proceed.

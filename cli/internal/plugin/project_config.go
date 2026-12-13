@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"strings"
 
 	"archcore-cli/internal/git"
+	"archcore-cli/internal/jsonfile"
 )
 
 // maxProjectConfigBytes bounds one project config read. It protects the memory
@@ -163,7 +163,7 @@ func loadConfigListsPackage(path, pkg string) (bool, error) {
 		Plugin  []json.RawMessage `json:"plugin"`
 		Plugins []json.RawMessage `json:"plugins"`
 	}
-	if json.Unmarshal(dropTrailingCommas(stripComments(bytes.TrimPrefix(data, utf8BOM))), &config) != nil {
+	if json.Unmarshal(jsonfile.NormalizeJSONC(data), &config) != nil {
 		return false, errProjectConfigUnreadable
 	}
 	return slices.ContainsFunc(append(config.Plugin, config.Plugins...), func(raw json.RawMessage) bool {
@@ -192,79 +192,6 @@ func pluginSpecifier(raw json.RawMessage) string {
 		return ""
 	}
 	return spec
-}
-
-var (
-	utf8BOM     = []byte("\xef\xbb\xbf")
-	lineComment = []byte("//")
-	blockOpen   = []byte("/*")
-	blockClose  = []byte("*/")
-)
-
-// stripComments removes the comments JSONC allows outside strings. A block
-// comment becomes one space, so two tokens it separated stay separate.
-func stripComments(data []byte) []byte {
-	out := make([]byte, 0, len(data))
-	for i := 0; i < len(data); i++ {
-		switch {
-		case data[i] == '"':
-			end := stringEnd(data, i)
-			out = append(out, data[i:end]...)
-			i = end - 1
-		case bytes.HasPrefix(data[i:], lineComment):
-			end := bytes.IndexByte(data[i:], '\n')
-			if end < 0 {
-				return out
-			}
-			i += end - 1
-		case bytes.HasPrefix(data[i:], blockOpen):
-			end := bytes.Index(data[i+2:], blockClose)
-			if end < 0 {
-				return out
-			}
-			i += end + 3
-			out = append(out, ' ')
-		default:
-			out = append(out, data[i])
-		}
-	}
-	return out
-}
-
-// dropTrailingCommas removes a comma that JSONC allows before a closing
-// bracket and JSON does not.
-func dropTrailingCommas(data []byte) []byte {
-	out := make([]byte, 0, len(data))
-	for i := 0; i < len(data); i++ {
-		switch data[i] {
-		case '"':
-			end := stringEnd(data, i)
-			out = append(out, data[i:end]...)
-			i = end - 1
-		case ',':
-			rest := bytes.TrimLeft(data[i+1:], " \t\r\n")
-			if len(rest) > 0 && (rest[0] == '}' || rest[0] == ']') {
-				continue
-			}
-			out = append(out, ',')
-		default:
-			out = append(out, data[i])
-		}
-	}
-	return out
-}
-
-// stringEnd returns the index just past the JSON string that opens at start.
-func stringEnd(data []byte, start int) int {
-	for i := start + 1; i < len(data); i++ {
-		switch data[i] {
-		case '\\':
-			i++
-		case '"':
-			return i + 1
-		}
-	}
-	return len(data)
 }
 
 // ReadServiceListings adds OpenCode 2.x's own answer, `opencode plugin list`,

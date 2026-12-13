@@ -117,6 +117,15 @@ When a release retires a command form, list each retired form and its
 plain-language replacement in the GitHub release notes. The forms retired on
 2026-10-16 are in the Commands section of `plugin/README.md`.
 
+When a hook changes its response, name the host and the full command in the
+release notes. Include this note in the release that adds Cursor project validation.
+
+> Cursor — `archcore hooks cursor post-tool-use` now checks bare Archcore
+> mutations from `afterMCPExecution` when the project registers this command.
+> The plugin still qualifies tool names for older CLIs. Both registrations
+> share a deduplication stamp when Cursor supplies a call ID or an identifiable
+> generation and payload.
+
 ## Verification
 
 - `gh release view vX.Y.Z` lists 9 assets: 6 archives, `checksums.txt`,
@@ -133,6 +142,11 @@ plain-language replacement in the GitHub release notes. The forms retired on
   `-ldflags` line and the release commit in the `vcs.revision` line.
 
 ## Local verification
+
+To check upgrades and rollbacks, run
+`./scripts/host-config-compatibility.sh /path/to/old/archcore /path/to/new/archcore`.
+The script compares file hashes on all eight hosts using temporary projects
+and configuration formats that both CLIs support.
 
 Run these commands from the repository root:
 

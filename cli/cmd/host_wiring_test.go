@@ -74,7 +74,7 @@ func TestHostWiringExecutor_ClaudeCode_FreshProject(t *testing.T) {
 
 // TestHostWiringExecutor_ClaudeCode_UpgradeFromLegacy: rewiring a pre-migration
 // project (hand-written CLAUDE.md + legacy .claude/rules/archcore.md) must
-// migrate the legacy file away and upsert CLAUDE.md without losing user content.
+// preserve an unrecognized file and report it alongside the installed instructions.
 func TestHostWiringExecutor_ClaudeCode_UpgradeFromLegacy(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
@@ -95,12 +95,11 @@ func TestHostWiringExecutor_ClaudeCode_UpgradeFromLegacy(t *testing.T) {
 		t.Fatalf("executor: %v", err)
 	}
 	report := decodeWiringReport(t, raw)
-	if len(report.Agents) != 1 || len(report.Agents[0].Errors) != 0 {
-		t.Fatalf("unexpected agent reports: %+v", report.Agents)
+	if len(report.Agents) != 1 || len(report.Agents[0].Errors) != 0 || len(report.Agents[0].Warnings) != 1 {
+		t.Fatalf("expected the migration warning: %+v", report.Agents)
 	}
-
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Errorf("legacy .claude/rules/archcore.md should be migrated away, stat err = %v", err)
+	if got, err := os.ReadFile(legacy); err != nil || string(got) != "legacy nudge\n" {
+		t.Fatalf("changed unknown legacy file: %q, %v", got, err)
 	}
 	claudeMD, err := os.ReadFile(filepath.Join(base, "CLAUDE.md"))
 	if err != nil {

@@ -25,6 +25,7 @@ type wiringAgentReport struct {
 	// instructions_path keeps its single-primary-path meaning for existing
 	// consumers.
 	InstructionsExtra []string `json:"instructions_extra_paths,omitempty"`
+	Warnings          []string `json:"warnings,omitempty"`
 	Errors            []string `json:"errors,omitempty"`
 }
 
@@ -57,6 +58,7 @@ var hostWiringExecutor tools.HostWiringFunc = func(baseDir, host string, allDete
 			Agent:          string(a.Agent),
 			MCPManualHint:  a.MCPManualHint,
 			HooksSupported: a.HooksSupported,
+			Warnings:       a.Warnings,
 		}
 		if a.MCPConfigPath != "" {
 			r.MCPConfigPath = wiring.DisplayPath(baseDir, a.MCPConfigPath)

@@ -272,3 +272,51 @@ func TestOpenCode_WriteMCPConfig_NullMCPSection(t *testing.T) {
 		t.Error("archcore entry must be added over a null section")
 	}
 }
+
+func TestOpenCodePreservesJSONC(t *testing.T) {
+	const entry = `"archcore":{"type":"local","command":["archcore","mcp"]}`
+	const input = `{ // team preferences
+		"default_agent":"build", "url":"https://example.org", /* preserve */
+		"mcp":{ /* 配置 */ "other":{"type":"remote"},},
+	}`
+	for _, tc := range []struct{ name, before, after string }{
+		{"foreign server", input, strings.Replace(input, `"mcp":{`, `"mcp":{`+entry+",", 1)},
+		{"user server", strings.Replace(input, "other", "archcore", 1), strings.Replace(input, "other", "archcore", 1)},
+		{"missing section", "\ufeff/* 日本 */ {\r\n// hello\r\n}", "\ufeff/* 日本 */ {\"mcp\":{" + entry + "}\r\n// hello\r\n}"},
+		{"empty section", `{"mcp":{/* init */},}`, `{"mcp":{` + entry + `/* init */},}`},
+		{"null section", `{"mcp":/* init */ null,}`, `{"mcp":/* init */ {` + entry + `},}`},
+		{"nested name", `{"ui":{"mcp":{}},}`, `{"mcp":{` + entry + `},"ui":{"mcp":{}},}`},
+		{"escaped name", `{"\u006dcp":{},"list":[1, /* note */],}`, `{"\u006dcp":{` + entry + `},"list":[1, /* note */],}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := t.TempDir()
+			path := filepath.Join(base, "opencode.json")
+			writeFile(t, path, tc.before)
+			for range 2 {
+				if err := writeOpenCodeMCPConfig(base); err != nil {
+					t.Fatal(err)
+				}
+				if got := readFile(t, path); got != tc.after {
+					t.Fatalf("got %q, want %q", got, tc.after)
+				}
+				if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+					t.Fatalf("treated JSONC as corrupt: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestOpenCodeRefusesAmbiguousMCPSection(t *testing.T) {
+	for _, input := range []string{`{"mcp":[]}`, `{"mcp":{}, "mcp":{},}`} {
+		base := t.TempDir()
+		path := filepath.Join(base, "opencode.json")
+		writeFile(t, path, input)
+		if err := writeOpenCodeMCPConfig(base); err == nil {
+			t.Fatal("expected error")
+		}
+		if readFile(t, path) != input {
+			t.Fatal("changed an ambiguous config")
+		}
+	}
+}
