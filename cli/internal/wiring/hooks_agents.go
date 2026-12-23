@@ -179,13 +179,18 @@ func InstallCodexCLIHooks(baseDir string) error {
 	if err := requireArchcoreDir(baseDir); err != nil {
 		return err
 	}
-	return installHookEvents(hookInstallSpec{
-		Label: "Codex CLI",
-		Path:  hookConfigPaths[agents.CodexCLI](baseDir),
+	return installHookEvents(codexHookSpec("Codex CLI", hookConfigPaths[agents.CodexCLI](baseDir)))
+}
+
+// codexHookSpec is one hook set for both Codex files, the project's and the user's.
+func codexHookSpec(label, path string) hookInstallSpec {
+	return hookInstallSpec{
+		Label: label,
+		Path:  path,
 		Probe: matcherEntryHasCommand,
 		// Codex edits files through apply_patch as well as Write and Edit.
 		Events: claudeShapedEvents("codex-cli", `Write|Edit|apply_patch`, mcpDocumentTools),
-	})
+	}
 }
 
 // claudeShapedEvents builds the three events for a host that speaks Claude

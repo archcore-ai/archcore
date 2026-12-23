@@ -86,11 +86,11 @@ func DescribeSelfCausedPluginConflict() string {
 }
 
 func codexHooksSetting() (string, error) {
-	home, err := os.UserHomeDir()
+	dir, err := codexConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("locating Codex config: %w", err)
+		return "", err
 	}
-	data, err := os.ReadFile(filepath.Join(xdg.HostConfigDir("CODEX_HOME", filepath.Join(home, ".codex")), "config.toml"))
+	data, err := os.ReadFile(filepath.Join(dir, "config.toml"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

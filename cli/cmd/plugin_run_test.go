@@ -1208,3 +1208,78 @@ func TestInterruptedInstallHandsOverUnfinishedCommands(t *testing.T) {
 		})
 	}
 }
+
+// TestRunPluginActionsMovesTheCodexUserHooks: the user's hooks file follows the
+// plugin in both directions — plugin-delivery.spec §14a to §14d.
+func TestRunPluginActionsMovesTheCodexUserHooks(t *testing.T) {
+	listed := plugin.Evidence{Host: plugin.HostCodexCLI, CLIPresent: true, ListingOK: true, Listed: true}
+	absent := plugin.Evidence{Host: plugin.HostCodexCLI, CLIPresent: true, ListingOK: true}
+	const other = `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"other-tool"}]}]}}`
+	const own = `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"archcore hooks codex-cli session-start"}]}]}}`
+	tests := []struct {
+		name      string
+		verb      plugin.Verb
+		evidence  plugin.Evidence
+		exit      int
+		printOnly bool
+		before    string
+		want      bool // an Archcore hook is in the file afterwards
+	}{
+		{"install", plugin.VerbInstall, absent, 0, false, other, true},
+		{"install over a present plugin", plugin.VerbInstall, listed, 0, false, other, true},
+		{"failed install", plugin.VerbInstall, absent, 1, false, other, false},
+		{"printed install", plugin.VerbInstall, absent, 0, true, other, false},
+		{"install without a Codex CLI", plugin.VerbInstall, plugin.Evidence{Host: plugin.HostCodexCLI}, 0, false, other, false},
+		{"update writes nothing", plugin.VerbUpdate, listed, 0, false, other, false},
+		{"remove", plugin.VerbRemove, listed, 0, false, own, false},
+		{"remove after the plugin left by another route", plugin.VerbRemove, absent, 0, false, own, false},
+		{"failed remove", plugin.VerbRemove, listed, 1, false, own, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bin := isolatePluginRun(t)
+			writeHostFixture(t, bin, "codex", tt.exit)
+			stubPluginEvidence(t, tt.evidence)
+			dir := t.TempDir()
+			t.Setenv("CODEX_HOME", dir)
+			path := filepath.Join(dir, "hooks.json")
+			if err := os.WriteFile(path, []byte(tt.before), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			outcome := runPluginActions(t.Context(), &out, pluginRunOptions{
+				Verb: tt.verb, Hosts: []plugin.Host{plugin.HostCodexCLI}, PrintOnly: tt.printOnly,
+			})
+			if outcome.Failed != (tt.exit != 0) {
+				t.Errorf("Failed = %v:\n%s", outcome.Failed, out.String())
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(string(data), "archcore hooks codex-cli"); got != tt.want {
+				t.Errorf("Archcore hooks present = %v, want %v:\n%s", got, tt.want, data)
+			}
+			if tt.before == other && !strings.Contains(string(data), "other-tool") {
+				t.Errorf("another tool's hook was lost:\n%s", data)
+			}
+		})
+	}
+}
+
+// TestRunPluginActionsLeavesCodexAloneForAnotherHost: --agent names one host.
+func TestRunPluginActionsLeavesCodexAloneForAnotherHost(t *testing.T) {
+	bin := isolatePluginRun(t)
+	writeHostFixture(t, bin, "claude", 0)
+	stubPluginEvidence(t, listedClaude())
+	dir := t.TempDir()
+	t.Setenv("CODEX_HOME", dir)
+	var out strings.Builder
+	runPluginActions(t.Context(), &out, pluginRunOptions{
+		Verb: plugin.VerbInstall, Hosts: []plugin.Host{plugin.HostClaudeCode},
+		SettingsPath: filepath.Join(t.TempDir(), "settings.json"),
+	})
+	if _, err := os.Stat(filepath.Join(dir, "hooks.json")); err == nil {
+		t.Error("a Claude Code install wrote the Codex hooks")
+	}
+}

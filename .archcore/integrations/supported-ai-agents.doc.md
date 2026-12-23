@@ -115,6 +115,22 @@ Claude Code additionally gets an `autoUpdate: true` marketplace entry merged int
 `archcore update`'s step is deliberate: the step is the deterministic path and covers the hosts with
 no host-side auto-update.
 
+Codex CLI additionally gets the Archcore hooks in its user hooks file, `~/.codex/hooks.json`. The user
+approves them once in `/hooks`.
+
+### What a host does with hooks after a plugin update
+
+Read from vendor documentation and source on 2026-12-23. Only the Codex CLI row was also run live.
+
+| Host | Hook approval | After a plugin update |
+|---|---|---|
+| Codex CLI 0.180.0 | Each hook, in `/hooks` | Plugin hooks lose the approval and stop without a message; user and project hooks keep it |
+| Claude Code 2.1.357 | None per hook; folder trust holds settings hooks, the user file included | No new approval documented. A running session keeps the old plugin path until `/reload-plugins` or a restart; anthropics/claude-code#90135 (open) reports that its hooks then stop without a message |
+| GitHub Copilot CLI 1.0.129 | None per hook; folder trust holds repository hooks | No new approval documented |
+| Cursor | None documented | No new approval documented. The Cursor documentation now redirects to Grok Build, whose CLI skips project hooks until `/hooks-trust`; [assumption] the Archcore plugin is not checked there |
+| Gemini CLI 0.74.1 | Folder trust holds project and user settings hooks | Not applicable: no Archcore plugin |
+| OpenCode 2.6.7 | None for a global plugin | No new approval documented |
+
 The unattended update policy and the MCP background trigger never reach this surface. A background
 binary replacement runs zero plugin commands.
 
@@ -221,7 +237,8 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 
 ### Codex CLI
 
-- Config paths: `.codex/hooks.json` (hooks), `.codex/config.toml` (MCP)
+- Config paths: `.codex/hooks.json` (hooks), `.codex/config.toml` (MCP); with the plugin, also
+  `~/.codex/hooks.json` (user hooks)
 - Hook events: `SessionStart`; `PreToolUse` with matcher `Write|Edit|apply_patch`; `PostToolUse` with
   the MCP document-tool matcher
 - Hook commands: `archcore hooks codex-cli session-start|pre-tool-use|post-tool-use`
@@ -232,8 +249,10 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 - Note: the only agent that uses a TOML config format for MCP
 - Instruction file: `AGENTS.md` (fenced upsert)
 - Plugin: installed machine-level, not per project. Codex has no per-plugin update command, so
-  refreshing the marketplace snapshot is the update
-- Source: `@cli/internal/agents/codex_cli.go`, `@cli/internal/wiring/hooks_agents.go`
+  refreshing the marketplace snapshot is the update. `archcore plugin install` also writes the user
+  hooks, and `archcore plugin remove` deletes them
+- Source: `@cli/internal/agents/codex_cli.go`, `@cli/internal/wiring/hooks_agents.go`,
+  `@cli/internal/wiring/codex_user_hooks.go`
 - Hooks are experimental and off by default (`[features]` with `hooks = true`, spelled
   `codex_hooks = true` before Codex 0.129.0), unavailable on Windows, and project-local hooks load only
   when the `.codex/` layer is trusted. `hooks install` and `doctor` ask Codex for the state of each

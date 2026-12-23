@@ -156,10 +156,10 @@ func reportEffectiveHooks(ctx context.Context, baseDir string) {
 			printed = true
 		}
 	}
-	// The plugin wires Codex machine-wide, so a project without hooks of its own
-	// still depends on them (report-effective-hook-state.rule §10).
+	// The plugin and the user's hooks file wire Codex machine-wide, so a project
+	// without hooks of its own still depends on them (report-effective-hook-state.rule §10).
 	if !codexWired {
-		if note := wiring.DescribeCodexPluginHooks(ctx, baseDir); note != "" {
+		if note := wiring.DescribeCodexGlobalHooks(ctx, baseDir); note != "" {
 			fmt.Println(display.WarnLine(note))
 			printed = true
 		}

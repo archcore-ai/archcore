@@ -46,7 +46,7 @@ From the repository root, `make build` writes `bin/archcore` and `make test-inte
 | `archcore hooks install` | Install lifecycle hooks for detected agents |
 | `archcore hooks <host> <event>` | The hook entry points the plugin launchers call: `session-start`, `pre-tool-use`, `post-tool-use` |
 | `archcore instructions` | Manage the Archcore block in instruction files |
-| `archcore plugin` | `install`, `update`, `remove`, or `status` for the plugin per host |
+| `archcore plugin` | `install`, `update`, `remove`, or `status` for the plugin per host; on Codex CLI, `install` also writes the hooks to `~/.codex/hooks.json` |
 | `archcore status` | Check `.archcore/` structure and document health |
 | `archcore check [scope...]` | Report, as JSON, the document claims a lookup settles: unresolved paths, missing identifiers and interface text, drafts that code cites, shared text, copied code, machine paths, finished plans, oversize documents, journal paragraphs. Exits 1 when the branch added a blocking finding over its merge base |
 | `archcore doctor` | Check the setup and fix issues |

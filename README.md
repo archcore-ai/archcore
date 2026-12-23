@@ -53,6 +53,8 @@ irm https://archcore.ai/install.ps1 | iex
 
 The installer adds the CLI. It also adds the plugins for Claude Code, Codex CLI, GitHub Copilot CLI, and OpenCode when it finds them.
 
+On Codex CLI, open `/hooks` once after the install and approve the Archcore hooks. The approval stays valid after plugin updates.
+
 **2. Connect your project.**
 
 ```bash
@@ -97,6 +99,7 @@ Restart the agent after changing the CLI. An open session can keep the previous 
 - For projects that still declare `.archcore/global/<id>`, follow the [global source migration guide](.archcore/globals/vendoring-a-global.guide.md) before upgrading. Since v0.15.0, each source must sit outside the project's own `.archcore/`. Check that `list_documents` returns the original `source_id`.
 - Cursor projects that already register `archcore hooks cursor post-tool-use` can receive validation for bare Archcore tool names. The plugin still qualifies those names for older CLIs.
 - To add `replace` to an existing Gemini CLI hook, run `archcore hooks install --agent gemini-cli` in the project root.
+- To keep the Codex CLI hook approval across plugin updates on an existing installation, run `archcore plugin install --agent codex-cli`, then approve the hooks once in `/hooks`.
 - To name the documents for files a shell command changes in a Claude Code project wired without the plugin, run `archcore hooks install --agent claude-code` in the project root.
 - Before changing a symlinked host config, check the target. Other projects can share the same file. If a linked JSON or JSONC file is malformed, Archcore skips that file without creating a backup or resetting the target. Repair the target before retrying the installation.
 

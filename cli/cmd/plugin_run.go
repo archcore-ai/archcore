@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -120,6 +121,9 @@ func runPluginActions(ctx context.Context, w io.Writer, opts pluginRunOptions) p
 	if applyClaudeAutoUpdate(w, actions, results, opts) {
 		outcome.Failed = true
 	}
+	if applyCodexUserHooks(ctx, w, hosts, actions, results, opts) {
+		outcome.Failed = true
+	}
 	if opts.PrintUnreachedCommands {
 		printUnreachedCommands(w, actions, results)
 	}
@@ -199,13 +203,18 @@ func reportCodexPluginHooks(ctx context.Context, w io.Writer, verb plugin.Verb, 
 	if verb != plugin.VerbUpdate || !pluginActionSucceeded(outcome.Results, plugin.HostCodexCLI) {
 		return
 	}
-	// Project hooks approved here cover the plugin's; an unreadable working
+	reportCodexGlobalHooks(ctx, w)
+}
+
+// reportCodexGlobalHooks says which Archcore hooks wait for the user in Codex.
+func reportCodexGlobalHooks(ctx context.Context, w io.Writer) {
+	// Project hooks approved here cover the others; an unreadable working
 	// directory only costs the note (advisory).
 	dir, err := os.Getwd()
 	if err != nil {
 		return
 	}
-	if note := wiring.DescribeCodexPluginHooks(ctx, dir); note != "" {
+	if note := wiring.DescribeCodexGlobalHooks(ctx, dir); note != "" {
 		fmt.Fprintln(w, display.WarnLine(note))
 	}
 }
@@ -281,6 +290,43 @@ func applyClaudeAutoUpdate(w io.Writer, actions []plugin.Action, results []plugi
 		}
 	}
 	return failed
+}
+
+// applyCodexUserHooks writes the hooks beside a Codex install and takes them
+// back on removal — plugin-delivery.spec §14a to §14d. An install over a present
+// plugin writes them too, which is how an existing installation gets them.
+//
+// Removal does not need a planned action: a plugin the user removed through
+// Codex itself leaves these hooks behind. It stops only where the plugin's own
+// removal failed.
+func applyCodexUserHooks(ctx context.Context, w io.Writer, hosts []plugin.Host, actions []plugin.Action, results []plugin.Result, opts pluginRunOptions) bool {
+	if opts.PrintOnly || !slices.Contains(hosts, plugin.HostCodexCLI) {
+		return false
+	}
+	planned := slices.IndexFunc(actions, func(a plugin.Action) bool { return a.Host == plugin.HostCodexCLI })
+	if planned >= 0 && !pluginActionSucceeded(results, plugin.HostCodexCLI) {
+		return false
+	}
+	var err error
+	switch opts.Verb {
+	case plugin.VerbInstall:
+		if planned < 0 || actions[planned].Kind != plugin.ActionRun && actions[planned].Kind != plugin.ActionReportInstalled {
+			return false
+		}
+		if err = wiring.InstallCodexUserHooks(); err == nil {
+			reportCodexGlobalHooks(ctx, w)
+		}
+	case plugin.VerbRemove:
+		var removed bool
+		if removed, err = wiring.RemoveCodexUserHooks(); removed && err == nil {
+			fmt.Fprintln(w, display.CheckLine("Codex CLI: removed the Archcore hooks from the user hooks.json"))
+		}
+	case plugin.VerbUpdate, plugin.VerbStatus:
+	}
+	if err != nil {
+		fmt.Fprintln(w, display.FailLine(fmt.Sprintf("Codex CLI hooks: %v", err)))
+	}
+	return err != nil
 }
 
 // pluginActionSucceeded reports whether one host's action completed. Host is the

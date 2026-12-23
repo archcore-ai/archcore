@@ -104,7 +104,7 @@ func TestCodexHookNotes_FallBack(t *testing.T) {
 	}
 }
 
-func TestDescribeCodexPluginHooks(t *testing.T) {
+func TestDescribeCodexGlobalHooks(t *testing.T) {
 	const id = "archcore@archcore-plugins"
 	pluginModified := codexListing("plugin", id, "bin/x", "modified", "true", codexHookEvents...)
 	seed := func(t *testing.T, installed bool) {
@@ -120,8 +120,8 @@ func TestDescribeCodexPluginHooks(t *testing.T) {
 
 	seed(t, true)
 	fakeCodex(t, pluginModified)
-	note := DescribeCodexPluginHooks(t.Context(), t.TempDir())
-	for _, w := range []string{"do not run", "/hooks", "archcore hooks install --agent codex-cli"} {
+	note := DescribeCodexGlobalHooks(t.Context(), t.TempDir())
+	for _, w := range []string{"do not run", "/hooks", "archcore plugin install --agent codex-cli"} {
 		if !strings.Contains(note, w) {
 			t.Errorf("note %q lacks %q", note, w)
 		}
@@ -129,7 +129,7 @@ func TestDescribeCodexPluginHooks(t *testing.T) {
 
 	seed(t, false)
 	fakeCodex(t, pluginModified)
-	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); note != "" {
+	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); note != "" {
 		t.Errorf("no plugin installed: note = %q, want none", note)
 	}
 	for name, answer := range map[string]string{
@@ -141,24 +141,24 @@ func TestDescribeCodexPluginHooks(t *testing.T) {
 	} {
 		seed(t, true)
 		fakeCodex(t, answer)
-		if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); note != "" {
+		if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); note != "" {
 			t.Errorf("%s: note = %q, want none", name, note)
 		}
 	}
 
 	seed(t, true)
 	fakeCodex(t, `exit 1`)
-	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); !strings.Contains(note, "could not check") {
+	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); !strings.Contains(note, "could not check") {
 		t.Errorf("unanswerable: note = %q, want the generic line", note)
 	}
 	seed(t, true) // and no codex on PATH
-	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); note != "" {
+	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); note != "" {
 		t.Errorf("no codex: note = %q, want none", note)
 	}
 	seed(t, true)
 	disableCodexHooks(t)
 	fakeCodex(t, codexListing("plugin", id, "bin/x", "trusted", "true"))
-	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); !strings.Contains(note, "disabled in your user config") {
+	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); !strings.Contains(note, "disabled in your user config") {
 		t.Errorf("hooks feature off: note = %q, want the disabled feature", note)
 	}
 }

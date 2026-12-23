@@ -6,14 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	"archcore-cli/internal/xdg"
 )
 
 // Codex skips a hook the user has not approved and reports nothing, so the only
@@ -143,14 +140,14 @@ func codexProjectNote(hooks []codexHook) string {
 	if len(idle) == 0 {
 		return ""
 	}
-	listed := slices.ContainsFunc(hooks, func(h codexHook) bool { return h.Source == "project" })
+	listed := slices.ContainsFunc(hooks, func(h codexHook) bool { return !h.fromPlugin() })
 	if !listed {
 		if codexHooksDisabled() {
 			return codexDisabledNote
 		}
 		return "Codex CLI: hooks are written, but Codex does not load them. Trust this project in Codex, check that `codex features list` shows hooks as true, then approve the Archcore hooks in `/hooks`."
 	}
-	return "Codex CLI: Archcore hooks do not run (" + strings.Join(idle, ", ") + "). " + codexRemedy(hooks, idle)
+	return "Codex CLI: Archcore hooks do not run (" + strings.Join(idle, ", ") + "). " + codexRemedy(hooks, idle, codexProjectInstall)
 }
 
 // idleCodexEvents returns the archcore events for which no hook in hooks runs.
@@ -162,7 +159,9 @@ func idleCodexEvents(hooks []codexHook) []string {
 	})
 }
 
-func codexRemedy(hooks []codexHook, idle []string) string {
+// codexRemedy names the step that makes idle events run; install is the command
+// that writes the hooks an event still lacks.
+func codexRemedy(hooks []codexHook, idle []string, install string) string {
 	waits := func(match func(codexHook) bool) bool {
 		return slices.ContainsFunc(hooks, func(h codexHook) bool {
 			return slices.Contains(idle, h.EventName) && match(h)
@@ -174,7 +173,7 @@ func codexRemedy(hooks []codexHook, idle []string) string {
 	case waits(func(h codexHook) bool { return !h.Enabled }):
 		return "They are switched off: open Codex in this project, run `/hooks`, and enable them."
 	}
-	return "Run `archcore hooks install --agent codex-cli` to write the missing ones."
+	return "Run `" + install + "` to write the missing ones."
 }
 
 // codexHooksDisabled explains a listing without Archcore hooks. An unreadable
@@ -184,15 +183,16 @@ func codexHooksDisabled() bool {
 	return err == nil && state == "false"
 }
 
-// DescribeCodexPluginHooks reports plugin hooks Codex does not run in baseDir,
-// or "" when every event has a running Archcore hook there, or when the machine
-// has no Codex or no plugin for it — report-effective-hook-state.rule §10.
+// DescribeCodexGlobalHooks reports the hooks Codex should run in every project
+// and does not: those in the user's hooks file, else those of the plugin. It
+// returns "" when every event has a running Archcore hook in baseDir, or when
+// the machine has neither — report-effective-hook-state.rule §10.
 //
 // A plugin hook is approved by a hash of the whole plugin, so each plugin
-// update ends the approval. A project hook is approved by its own declaration
-// and keeps it (observed on codex 0.180.0).
-func DescribeCodexPluginHooks(ctx context.Context, baseDir string) string {
-	if !codexRunsHooks || !codexPluginInstalled() {
+// update ends the approval. A user hook is approved by its own declaration and
+// keeps it (observed on codex 0.180.0).
+func DescribeCodexGlobalHooks(ctx context.Context, baseDir string) string {
+	if !codexRunsHooks || !codexPluginInstalled() && !carriesCodexUserHooks() {
 		return ""
 	}
 	hooks, err := listCodexHooks(ctx, baseDir)
@@ -200,32 +200,40 @@ func DescribeCodexPluginHooks(ctx context.Context, baseDir string) string {
 		return ""
 	}
 	if err != nil {
-		return "Codex CLI: could not check whether the hooks of the Archcore plugin run. Open Codex, run `/hooks`, and approve them if they wait."
+		return "Codex CLI: could not check whether the Archcore hooks run. Open Codex, run `/hooks`, and approve them if they wait."
 	}
-	idle := idleCodexEvents(slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.isArchcore() }))
+	hooks = slices.DeleteFunc(hooks, func(h codexHook) bool { return !h.isArchcore() })
+	idle := idleCodexEvents(hooks)
 	if len(idle) == 0 {
 		return ""
 	}
-	hooks = slices.DeleteFunc(hooks, func(h codexHook) bool { return !h.fromPlugin() })
-	if len(hooks) == 0 {
+	events := strings.Join(idle, ", ")
+	if user := slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return h.Source != "user" }); len(user) > 0 {
+		return "Codex CLI: Archcore hooks do not run (" + events + "). " +
+			codexRemedy(user, idle, codexUserInstall) + " One approval covers every project and survives plugin updates."
+	}
+	if !slices.ContainsFunc(hooks, codexHook.fromPlugin) {
 		if codexHooksDisabled() {
-			return "Codex CLI: the Archcore plugin is installed, but hooks are disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`."
+			return "Codex CLI: Archcore is installed, but hooks are disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`."
 		}
 		return "" // the plugin is switched off in Codex, which is the user's choice
 	}
-	return "Codex CLI: hooks of the Archcore plugin do not run (" + strings.Join(idle, ", ") + "). " +
-		codexRemedy(hooks, idle) +
-		" Each plugin update ends this approval. To approve once per project, run `archcore hooks install --agent codex-cli` there and approve those hooks instead."
+	return "Codex CLI: hooks of the Archcore plugin do not run (" + events + "), and each plugin update ends their approval. " +
+		"To approve once for every project, run `" + codexUserInstall + "`, then open Codex, run `/hooks`, and approve the Archcore hooks."
 }
 
+const (
+	codexProjectInstall = "archcore hooks install --agent codex-cli"
+	codexUserInstall    = "archcore plugin install --agent codex-cli"
+)
+
 func codexPluginInstalled() bool {
-	home, err := os.UserHomeDir()
+	dir, err := codexConfigDir()
 	if err != nil {
 		return false
 	}
 	budget := pluginScanBudget
-	root := filepath.Join(xdg.HostConfigDir("CODEX_HOME", filepath.Join(home, ".codex")), "plugins")
-	_, found := scanForPlugin(root, "", pluginScanDepth, &budget)
+	_, found := scanForPlugin(filepath.Join(dir, "plugins"), "", pluginScanDepth, &budget)
 	return found
 }
 

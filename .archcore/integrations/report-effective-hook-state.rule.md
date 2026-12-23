@@ -21,8 +21,8 @@ Writing a config file and reporting success is honest only when the host will re
 4a. IF Codex gives no `hooks/list` answer, THEN the CLI MUST report the state of the hooks feature
    flag, the Windows limitation, and the `.codex/` trust requirement.
 4b. The CLI MUST NOT approve a Codex hook on behalf of the user.
-4c. WHILE an approved Archcore plugin hook runs for an event, the CLI MUST count that event as
-   working, even if the project hook for it waits for approval.
+4c. WHILE an approved Archcore hook of the plugin or of the user's hooks file runs for an event, the
+   CLI MUST count that event as working, even if another hook for it waits for approval.
 5. WHEN the CLI wires Copilot, the CLI MUST report that pre-write context injection is unavailable on
    that host.
 6. WHEN the CLI wires Gemini CLI, the CLI MUST report that its tool events come from the published
@@ -33,12 +33,12 @@ Writing a config file and reporting success is honest only when the host will re
 9. A host counts as wired only when its config file holds a hook command archcore wrote. `doctor`
    MUST skip every other host, and MUST NOT claim the wired hosts are healthy when it examined none.
    Requirement 10 is the one exception.
-10. IF Codex lists hooks of the Archcore plugin and runs none for an event archcore registers, THEN
+10. IF Codex lists Archcore hooks of the plugin or of the user's hooks file and runs none for an event archcore registers, THEN
    `doctor` MUST report that in a project without archcore-written Codex hooks.
-10a. IF the Archcore plugin is installed on Codex and the user config disables the hooks feature,
-   THEN `doctor` MUST report the disabled feature in that project.
-10b. IF Codex gives no `hooks/list` answer about an installed plugin, THEN the CLI MUST name
-   `/hooks` as the place to check.
+10a. IF the Archcore plugin or its user hooks are installed on Codex and the user config disables the
+   hooks feature, THEN `doctor` MUST report the disabled feature in that project.
+10b. IF Codex gives no `hooks/list` answer about an installed plugin or its user hooks, THEN the CLI
+   MUST name `/hooks` as the place to check.
 11. WHEN `archcore update` or `archcore plugin update` updates the plugin on Codex, the CLI MUST
    report each event for which Codex runs no Archcore hook in the current directory.
 
@@ -56,9 +56,9 @@ because nothing ran.
 Requirement 4 asks Codex because Codex skips an unapproved hook and prints nothing. The answer took
 0.1 to 0.3 seconds on Codex CLI 0.180.0; `codexQueryTimeout` bounds it at 3 seconds. Codex 0.180.0
 approves a plugin hook by a hash of the whole plugin, so each plugin update ends the approval, which
-is why requirement 11 exists. It approves a project hook by the hook's own declaration, so that
-approval survives an update. The report therefore names
-`archcore hooks install --agent codex-cli` as the durable route.
+is why requirement 11 exists. It approves a hook of the user's hooks file or of a project by the
+hook's own declaration, so that approval survives an update. The report on plugin hooks therefore
+names `archcore plugin install --agent codex-cli`, which writes the user hooks, as the durable route.
 
 Requirement 7 follows from what the question means. "Can this run?" answered from an unreadable
 config is not "yes" — it is "unknown", and the useful default for a diagnostic is the answer that
@@ -82,6 +82,7 @@ Good: `Codex CLI: hooks are written but will not run — the hooks feature is ex
 - `@cli/internal/wiring/hooks_effective.go` — `DescribeEffectiveHooks` returns the notes for one agent; an empty result means the wiring works.
 - `@cli/internal/wiring/codex_hooks.go` — the `hooks/list` exchange and the Codex notes;
   `@cli/internal/wiring/codex_hooks_test.go` pins each state, the fallback, and the timeout.
+- `@cli/internal/wiring/codex_user_hooks.go` — the hooks in the user's Codex hooks file.
 - `@cli/internal/wiring/hooks_agents.go` — "is this host wired?" reads the same path map the installers write through, so the two cannot drift.
 - `@cli/cmd/hooks.go` and `@cli/cmd/doctor.go` — the callers; `doctor` applies requirement 9 before reporting.
 - A host added to `hooksInstallers` without a matching entry in `hookConfigPaths` is never reported

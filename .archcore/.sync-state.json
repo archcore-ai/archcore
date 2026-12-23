@@ -2687,6 +2687,16 @@
       "source": "plugin/copilot-marketplace-v1-package.adr.md",
       "target": "plugin/copilot-mcp-architecture.adr.md",
       "type": "depends_on"
+    },
+    {
+      "source": "integrations/plugin-delivery.spec.md",
+      "target": "integrations/codex-hooks-live-in-the-user-config.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "integrations/codex-hooks-live-in-the-user-config.adr.md",
+      "target": "integrations/report-effective-hook-state.rule.md",
+      "type": "related"
     }
   ]
 }

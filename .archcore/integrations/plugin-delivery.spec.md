@@ -33,11 +33,11 @@ Per-host install actions:
 |---|---|---|
 | Claude Code | `claude plugin marketplace add archcore-ai/archcore`, then `claude plugin install archcore@archcore-plugins` (user scope by default); then merge the `autoUpdate: true` marketplace entry into `~/.claude/settings.json` | Commands verified 2026-08-12/15; already-registered marketplace tolerance [assumption] |
 | GitHub Copilot | `copilot plugin install archcore-ai/archcore:plugins/archcore` | Command form verified; the `plugins/archcore` subpath matches the repository layout [assumption until first run] |
-| Codex CLI | `codex plugin marketplace add archcore-ai/archcore --sparse .agents/plugins --sparse plugins/archcore`, then `codex plugin add archcore@archcore-plugins` | Verified 2026-08-12; `--sparse` added 2026-10-26. Without sparse paths, Codex clones the whole repository with `dev` and every tag (17 MB), and its 30 s clone timeout fails on a slow link. With them it clones without file contents and checks out the two paths (1.1 MB, `codex-rs/core-plugins/src/marketplace_upgrade/git.rs`). `--sparse` exists since the first `codex plugin marketplace` command (openai/codex `f9a8d1870`, 2026-04-11). |
+| Codex CLI | `codex plugin marketplace add archcore-ai/archcore --sparse .agents/plugins --sparse plugins/archcore`, then `codex plugin add archcore@archcore-plugins`; then write the Archcore hooks into the Codex user hooks file, `$CODEX_HOME/hooks.json` or `~/.codex/hooks.json` (`@cli/internal/wiring/codex_user_hooks.go`; nothing on Windows, where Codex runs no hooks) | Hooks file: run live on Codex CLI 0.180.0 on 2026-12-23. Commands: verified 2026-08-12; `--sparse` added 2026-10-26. Without sparse paths, Codex clones the whole repository with `dev` and every tag (17 MB), and its 30 s clone timeout fails on a slow link. With them it clones without file contents and checks out the two paths (1.1 MB, `codex-rs/core-plugins/src/marketplace_upgrade/git.rs`). `--sparse` exists since the first `codex plugin marketplace` command (openai/codex `f9a8d1870`, 2026-04-11). |
 | Cursor | none — print the UI instruction (Marketplace or `/add-plugin`) | UI-only per cursor.com/docs/plugins |
 | OpenCode | The entry goes into the global config (`~/.config/opencode/opencode.json`), as OpenCode npm plugins usually install. 1.x: `opencode plugin -g @archcore/opencode-plugin`; removal is a printed note. 2.x: `opencode plugin add @archcore/opencode-plugin`; removal runs `opencode plugin remove @archcore/opencode-plugin`. No command needs a project, and none runs with a working directory of its own | 1.x: read from the OpenCode 1.18.34 source (`packages/opencode/src/cli/cmd/plug.ts`); not run live [assumption]. 2.x: `opencode plugin add` run live on 2.1.4 on 2026-10-27 outside a project, without a terminal: exit 0, entry written under `plugins` in the global config |
 
-Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own uninstall (`copilot plugin uninstall archcore`, `codex plugin remove archcore@archcore-plugins`; Claude Code equivalents [assumption]) and removes the `autoUpdate` entry this surface wrote. OpenCode 1.x has no uninstall command, so its removal is a printed note to delete `@archcore/opencode-plugin` from the `plugin` array. OpenCode 2.x removal runs `opencode plugin remove @archcore/opencode-plugin`.
+Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own uninstall (`copilot plugin uninstall archcore`, `codex plugin remove archcore@archcore-plugins`; Claude Code equivalents [assumption]) and removes the `autoUpdate` entry and the Codex user hooks this surface wrote. OpenCode 1.x has no uninstall command, so its removal is a printed note to delete `@archcore/opencode-plugin` from the `plugin` array. OpenCode 2.x removal runs `opencode plugin remove @archcore/opencode-plugin`.
 
 ## Normative Behavior
 
@@ -49,12 +49,16 @@ Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own unin
 6. WHEN init runs non-interactively with `--agent <id>`, the flag carries the consent, the same way it carries init's wiring consent today (`@cli/cmd/init.go`).
 7. WHILE init runs non-interactively without `--agent`, the CLI MUST NOT run any plugin install; it MUST print the per-host commands instead.
 8. WHILE a CI variable is set, init MUST NOT run any plugin install; it MUST print the per-host commands instead.
-9. WHEN a host's listing already shows the Archcore plugin, the install action MUST report it as already installed and change nothing.
+9. WHEN a host's listing already shows the Archcore plugin, the install action MUST report it as already installed and leave the plugin unchanged.
 10. WHEN a user types `archcore plugin install`, `update`, or `remove`, the CLI MUST treat the typed command as consent for every host it targets.
 11. WHILE a direct `archcore plugin` invocation is non-interactive, the CLI MUST run it exactly as in an interactive session.
 12. WHEN `archcore plugin install` runs for Claude Code, the CLI MUST use user scope unless `--scope project` was passed.
 13. WHEN `--scope project` writes into `.claude/settings.json`, the CLI MUST print that the committed file delivers the declaration to every teammate.
 14. WHEN a Claude Code install succeeds, the CLI MUST merge the `autoUpdate: true` marketplace entry into `~/.claude/settings.json`, preserving unknown fields.
+14a. WHEN a Codex CLI install succeeds or finds the plugin present, the CLI MUST add each missing Archcore hook as the last entry of its event in the Codex user hooks file.
+14b. WHEN `archcore plugin remove` targets Codex CLI and the plugin's own removal did not fail, the CLI MUST delete only the entries whose every command is an Archcore hook.
+14c. IF another entry follows a deleted Codex hook, THEN the CLI MUST leave an empty group in its position.
+14d. The update action MUST NOT write the Codex user hooks file.
 15. WHEN this surface installed or updated a plugin, the duplicate-hook notice of `plugin-cli-compatibility.rule` requirement 4 MUST carry wording adjusted for a self-caused install.
 16. `archcore plugin status` MUST report per host: the evidence found, the plugin's presence per the host's listing when the CLI is on `PATH` and per the on-disk registry otherwise, and the version when the host reports one.
 17. `archcore plugin remove` MUST undo what this surface wrote and MUST run the host's own uninstall when the host CLI is present.
@@ -105,7 +109,7 @@ Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own unin
 - Constraint: version pinning is not available — a marketplace install takes the latest plugin; the plugin's own minimum-CLI gate is the only version guard.
 - Invariant: consent is carried by an explicit host selection — a checked host in the interactive screen, a host named with `--agent`, a typed `archcore plugin` verb, or a platform installer invocation that states it will install plugins for host CLIs already on `PATH`. No plugin installs on any other path.
 - Invariant: a host detected without a screen is not a consent. A non-interactive `archcore init` without `--agent` on a project that carries `.claude/` or `.codex/` wires the detected host, installs nothing, and prints one hint naming `archcore plugin install`; an interactive run reaches the screen instead, where a pre-checked host becomes a consent only when the user confirms the selection with it checked.
-- Invariant: install is idempotent — a rerun of `archcore init` over an installed plugin reports it and changes nothing, so repeated inits never nag and never re-install.
+- Invariant: install is idempotent — a rerun of `archcore init` over an installed plugin reports it and leaves the plugin unchanged, so repeated inits never re-install. A Codex rerun adds the user hooks only when they are missing.
 - Invariant: `archcore update`'s plugin step and `archcore plugin update` produce identical per-host actions — one planner, one executor, two entry points. The plan/execute split makes the invariant a plan-comparison test, not a convention.
 - Invariant: for a selected host, the hook and MCP wiring `archcore init` performs is unchanged by this surface; on an interactive run the selection screen decides which hosts are wired.
 
@@ -113,7 +117,7 @@ Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own unin
 
 1. IF a host CLI is absent at install time, THEN the CLI MUST print that host's exact install command and continue.
 2. IF a host command exits nonzero or times out, THEN the CLI MUST print the exact command it ran and continue.
-3. IF the `autoUpdate` merge into `~/.claude/settings.json` fails, THEN the CLI MUST report it and MUST NOT undo the completed install.
+3. IF the `autoUpdate` merge into `~/.claude/settings.json` or the write of the Codex user hooks fails, THEN the CLI MUST report it and MUST NOT undo the completed install.
 4. IF the settings file is invalid JSON, THEN the CLI MUST back it up as `.bak` before writing (`backup-invalid-configs.adr`).
 5. IF `archcore plugin remove` cannot reach a host CLI, THEN the CLI MUST print the exact uninstall command and continue.
 6. IF the settings file is invalid JSON, THEN `archcore plugin remove` MUST report it and stop.
@@ -121,6 +125,6 @@ Roo Code, Cline, and Gemini CLI have no plugin. Removal runs the host's own unin
 
 ## Conformance
 
-An implementation is conformant when a plugin installs only behind an explicit host selection — a checked host, an `--agent` flag, or a typed `archcore plugin` verb; the selection screen opens on every interactive run with detected hosts pre-checked, names the plugin install, and marks machine-level hosts; an unchecked host is neither wired nor installed in that run; `--yes` without `--agent` and CI environments print commands and run nothing; a rerun over an installed plugin is a reported no-op; Claude Code defaults to user scope and gains the `autoUpdate: true` entry; every failure prints the exact command; the init step never changes init's exit code while the direct command reports its failures with a nonzero exit; and all entry points share one planner and one executor.
+An implementation is conformant when a plugin installs only behind an explicit host selection — a checked host, an `--agent` flag, or a typed `archcore plugin` verb; the selection screen opens on every interactive run with detected hosts pre-checked, names the plugin install, and marks machine-level hosts; an unchecked host is neither wired nor installed in that run; `--yes` without `--agent` and CI environments print commands and run nothing; a rerun over an installed plugin is a reported no-op; Claude Code defaults to user scope and gains the `autoUpdate: true` entry; Codex CLI gains the user hooks without moving another tool's entry; every failure prints the exact command; the init step never changes init's exit code while the direct command reports its failures with a nonzero exit; and all entry points share one planner and one executor.
 
 Given an interactive `archcore init` on a project that carries `.claude/`, on a machine with `claude` on `PATH`, when the selection screen opens with Claude Code pre-checked and the user confirms it, then the CLI wires the host, installs `archcore@archcore-plugins` at user scope, merges the `autoUpdate: true` entry, and prints the adjusted duplicate-hook notice — with no second prompt.
