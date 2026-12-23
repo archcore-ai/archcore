@@ -69,7 +69,11 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
 20. WHEN a bound cuts the scan, the builder MUST add "(the search stopped at its
     bound)" to the recap.
 21. The builder MUST print one `PLAN PROGRESS` line for each of the 3 newest
-    draft plans with a checkbox `T<n>` task in Tasks.
+    `draft` or `accepted` plans whose every checkbox `T<n>` task is proven.
+21a. The builder MUST print one `PLAN PROGRESS` line for each of the 3 newest
+    `draft` plans that hold a checkbox `T<n>` task and are not finished.
+21b. The builder MUST place the lines of behavior 21 before the lines of
+    behavior 21a.
 22. The builder MUST NOT print a `PLAN PROGRESS` line for any other plan.
 
 ## Constraints & Invariants
@@ -82,6 +86,8 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
   envelope itself. The plugin splices its own advisories into the same JSON
   document on Copilot, where a failed parse discards the entire payload — a
   change to the wrapper would break that splice with no error anywhere.
+- Constraint: behaviors 21 and 21a hold separate caps, so a backlog of finished
+  plans never hides the active plan.
 - Constraint: `CORPUS` omits any status counted zero, not only `rejected`.
 - Constraint: every dedup scope keeps its own stamp directory. A sweep expires
   everything older than its own window, so a shared directory would let the

@@ -553,7 +553,8 @@ func hitLine(hit string) int {
 	return n
 }
 
-// finishedPlans reports a draft plan that is finished. A proof-tracked plan is
+// finishedPlans reports a draft or accepted plan that is finished: a completed
+// plan leaves the corpus whatever its status. A proof-tracked plan is
 // finished when it has no frontier phase. A legacy plan is finished when every
 // checkbox of its Tasks is checked, or when the corpus holds every document its
 // Declared Delta creates or adds; the second case is kept only when the merge
@@ -562,7 +563,7 @@ func hitLine(hit string) int {
 // (corpus-check.spec#24-25b).
 func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Document) {
 	for _, d := range live {
-		if d.Type != templates.TypePlan || d.Status != templates.StatusDraft {
+		if d.Type != templates.TypePlan || d.Status == templates.StatusRejected {
 			continue
 		}
 		if progress, tracked := docs.ParsePlanProgress(d.Content); tracked {

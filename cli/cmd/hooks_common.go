@@ -400,44 +400,58 @@ func localDocuments(corpus []docs.Document) []docs.Document {
 }
 
 const (
-	// maxPlanProgressLines bounds the PLAN PROGRESS block of the session context.
+	// maxPlanProgressLines bounds each half of the PLAN PROGRESS block, finished
+	// and open plans, so a backlog of finished plans never hides the active one.
 	maxPlanProgressLines = 3
 	// maxPlanTextRunes bounds the phase name and the task text one progress line quotes.
 	maxPlanTextRunes = 120
 )
 
-// writePlanProgress names, for each proof-tracked draft plan, the frontier and
-// its next task, so a resumed session starts where the plan stopped. A legacy
-// plan renders nothing (session-start-context.spec#21-22).
+// planRow is one proof-tracked plan with the state its Tasks section records.
+type planRow struct {
+	doc      docs.Document
+	progress docs.PlanProgress
+}
+
+// writePlanProgress names the finished plans first, then, for each open draft
+// plan, the frontier and its next task, so a resumed session starts where the
+// plan stopped. A legacy plan renders nothing (session-start-context.spec#21-22).
 func writePlanProgress(b *strings.Builder, corpus []docs.Document) {
-	type row struct {
-		doc      docs.Document
-		progress docs.PlanProgress
-	}
-	var rows []row
+	var finished, open []planRow
 	for _, d := range corpus {
-		if d.Type != templates.TypePlan || !d.InAgentContext() || effectiveStatus(d) != templates.StatusDraft {
+		if d.Type != templates.TypePlan || !d.InAgentContext() || effectiveStatus(d) == templates.StatusRejected {
 			continue
 		}
-		if p, ok := docs.ParsePlanProgress(d.Content); ok {
-			rows = append(rows, row{d, p})
+		p, tracked := docs.ParsePlanProgress(d.Content)
+		switch {
+		case !tracked:
+		case p.Phase == "":
+			finished = append(finished, planRow{d, p})
+		case effectiveStatus(d) == templates.StatusDraft:
+			open = append(open, planRow{d, p})
 		}
 	}
-	if len(rows) == 0 {
+	if len(finished)+len(open) == 0 {
 		return
 	}
-	slices.SortStableFunc(rows, func(a, c row) int {
+	b.WriteString("\nPLAN PROGRESS (finished plans, then open ones, newest first; a checked task counts only with `proof: <check> @ <sha>`, where <sha> is the first commit that passes the check and ends the line; when a phase is proven, expand the next one):\n")
+	writePlanRows(b, finished, "finished — archcore check")
+	writePlanRows(b, open, `— list_documents(types=["plan"], status="draft")`)
+}
+
+// writePlanRows writes the newest rows and names the call that lists the rest.
+func writePlanRows(b *strings.Builder, rows []planRow, moreCall string) {
+	slices.SortStableFunc(rows, func(a, c planRow) int {
 		if n := c.doc.ModTime.Compare(a.doc.ModTime); n != 0 {
 			return n
 		}
 		return cmp.Compare(a.doc.Path, c.doc.Path)
 	})
-	b.WriteString("\nPLAN PROGRESS (newest first; a checked task counts only with `proof: <check> @ <sha>`, where <sha> is the first commit that passes the check and ends the line; when a phase is proven, expand the next one):\n")
 	for _, r := range rows[:min(len(rows), maxPlanProgressLines)] {
 		fmt.Fprintf(b, "  - %s — %s\n", r.doc.Path, planProgressText(r.progress))
 	}
 	if rest := len(rows) - maxPlanProgressLines; rest > 0 {
-		fmt.Fprintf(b, "  … and %d more — list_documents(types=[\"plan\"], status=\"draft\")\n", rest)
+		fmt.Fprintf(b, "  … and %d more %s\n", rest, moreCall)
 	}
 }
 

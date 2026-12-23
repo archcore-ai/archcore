@@ -80,6 +80,8 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 	done := "1. [x] T1 Do it\n   - proof: go test @ 0123abc"
 	writeArchcoreDoc(t, base, "done.plan.md", plan("draft", done))
 	writeArchcoreDoc(t, base, "accepted.plan.md", plan("accepted", done))
+	writeArchcoreDoc(t, base, "accepted-open.plan.md", plan("accepted", done+"\n2. [ ] T2 Do more\n   - proof: —"))
+	writeArchcoreDoc(t, base, "rejected.plan.md", plan("rejected", done))
 	writeArchcoreDoc(t, base, "legacy.plan.md", plan("draft", "- [x] did it"))
 	writeArchcoreDoc(t, base, "legacy-half.plan.md", plan("draft", "- [x] did it\n- [ ] not yet"))
 	writeArchcoreDoc(t, base, "legacy-none.plan.md", plan("draft", "Do things."))
@@ -95,7 +97,7 @@ func TestCheckCorpus_FinishedPlan(t *testing.T) {
 			got = append(got, f.Doc)
 		}
 	}
-	if want := []string{".archcore/done.plan.md", ".archcore/legacy.plan.md"}; !slices.Equal(got, want) {
+	if want := []string{".archcore/accepted.plan.md", ".archcore/legacy-accepted.plan.md", ".archcore/done.plan.md", ".archcore/legacy.plan.md"}; !slices.Equal(got, want) {
 		t.Errorf("finished plans = %q, want %q", got, want)
 	}
 }

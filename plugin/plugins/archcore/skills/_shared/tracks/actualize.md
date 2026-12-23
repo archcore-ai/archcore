@@ -92,7 +92,7 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    | `machine_path` | `spec-wrong` with a project-relative path or a visible placeholder; `ok` for a route or a path that is the same on every machine |
    | `oversize` | a split candidate: the body passes its type's write size cap; propose moving a sub-surface or closed items into a document of their own, never cutting a live clause to fit |
    | `journal` | a cut candidate per check 5: dated revision paragraphs are history; the Journal fix form batches them |
-   | `finished_plan` | `shipped` per check 7: every task carries its proof and the plan is still `draft`; the closeout track removes the plan |
+   | `finished_plan` | `shipped` per check 7: every task carries its proof and the plan is still in the corpus, `draft` or `accepted`; the closeout track removes the plan |
 
    6. Report every finding on an `accepted` document that is not
       `historical`, and every `draft_cited_by_code` document by name: one line

@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -272,6 +273,50 @@ func TestBuildSessionContext_PlanProgressCapAndOrder(t *testing.T) {
 	}
 	if !strings.Contains(block, "… and 2 more") {
 		t.Errorf("want an overflow line; block=%q", block)
+	}
+}
+
+// TestBuildSessionContext_FinishedPlansFirst pins session-start-context.spec#21-22:
+// a finished plan shows first whatever its status, and a backlog of them never
+// hides the active plan.
+func TestBuildSessionContext_FinishedPlansFirst(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	const done, open = "1. [x] T1 Do it\n   - proof: go test @ 0123abc\n", "1. [ ] T1 Do it\n"
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, plan := range []struct{ name, status, tasks string }{
+		{"f1", "accepted", done}, {"f2", "accepted", done}, {"f3", "draft", done}, {"f4", "draft", done},
+		{"rejected", "rejected", done}, {"accepted-open", "accepted", open}, {"active", "draft", open},
+	} {
+		path := filepath.Join(base, ".archcore", plan.name+".plan.md")
+		if err := os.WriteFile(path, []byte("---\ntitle: P\nstatus: "+plan.status+"\n---\n## Tasks\n\n"+plan.tasks), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		mtime := start.Add(time.Duration(i) * time.Hour)
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ctx, _ := buildSessionContext(bg(), base)
+
+	_, block, _ := strings.Cut(ctx, "PLAN PROGRESS")
+	var got []string
+	for _, line := range strings.Split(block, "\n")[1:] {
+		if line == "" {
+			break
+		}
+		got = append(got, line)
+	}
+	want := []string{
+		"  - .archcore/f4.plan.md — every task proven; ready for closeout",
+		"  - .archcore/f3.plan.md — every task proven; ready for closeout",
+		"  - .archcore/f2.plan.md — every task proven; ready for closeout",
+		"  … and 1 more finished — archcore check",
+		`  - .archcore/active.plan.md — "Tasks": 0 of 1 proven; next: "T1 Do it"`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("PLAN PROGRESS = %q, want %q", got, want)
 	}
 }
 
