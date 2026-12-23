@@ -14,7 +14,7 @@ next: closeout.accept
 
 gate: closeout.accept
 skip_when: no scoped document carries status: draft
-budget: 1 question per draft document in scope
+budget: 1
 taxonomy: Completion Signals
 produces: none
 next: closeout.capture

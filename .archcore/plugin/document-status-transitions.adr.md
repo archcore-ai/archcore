@@ -14,7 +14,7 @@ The status field carries three values — draft, accepted, rejected — and ever
 
 ## Decision
 
-A document status changes only through an explicitly confirmed action: `closeout.accept` transitions draft → accepted after a per-document user confirmation, `decision.resolve` sets an rfc to accepted or rejected on the recorded verdict, and every other transition stays a direct user-driven `update_document` — hooks, subagents, and unconfirmed gate steps MUST NOT change a status.
+A document status changes only through an explicitly confirmed action: `closeout.accept` and the shipped-draft lines of `actualize.fix` transition draft → accepted after one user confirmation over a list that names every document, where a struck line leaves that document's status unchanged, `decision.resolve` sets an rfc to accepted or rejected on the recorded verdict, and every other transition stays a direct user-driven `update_document` — hooks, subagents, and unconfirmed gate steps MUST NOT change a status.
 
 ## Alternatives Considered
 
@@ -22,12 +22,15 @@ A document status changes only through an explicitly confirmed action: `closeout
 2. Hook-driven transitions (PostToolUse promotes a document when `archcore doctor` passes) — ruled out because the plugin architecture holds the invariant that staleness detection never modifies a document autonomously, and every PostToolUse handler exits 0 as an advisory.
 3. Richer status vocabulary (proposed / superseded per MADR 4.0) — deferred because the CLI schema pins three values and no consumer — grounding filters, hooks, dashboards — distinguishes more states yet.
 
+4. One confirmation per document — replaced by the list, because a separate question for each draft adds exchanges and no control: the list names each document with its verify verdict, and the user can strike any line.
+
 ## Consequences
 
 - Positive: draft → accepted becomes a gated, auditable ceremony at feature completion; the health dashboard's draft count starts to measure genuinely unfinished work. [expected]
 - Positive: the rfc lifecycle closes — an accepted proposal leaves an `adr` trail through `extends`, a rejected one is queryable as `status: rejected`. [expected]
-- Negative: closeout adds one confirmation per draft document at feature completion, the same per-document cost `actualize.fix` already carries.
-- Negative: bulk acceptance of a large init seed (up to 40 hotspot specs at deep depth) stays manual until a batch confirmation form exists. [expected]
+- Positive: closeout asks once for all drafts of a feature, whatever their number.
+- Negative: a user can confirm the list without reading every line, so an unread draft can become canon. The verify verdict on each line is the remaining safeguard.
+- Negative: bulk acceptance of a large init seed (up to 40 hotspot specs at deep depth) stays manual, because the list covers only the drafts in the closeout or review scope. [expected]
 
 ## Superseded when
 

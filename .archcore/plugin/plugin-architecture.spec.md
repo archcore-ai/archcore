@@ -83,7 +83,7 @@ Agents are an escalation path, not the primary interface. Both are restricted to
 - Invariant: no tool call is ever denied by the plugin for a reason other than the CLI's verdict.
 - Invariant: every session starts with project context loaded and the staleness check run, or with a warning when the CLI is missing.
 - Invariant: no agent holds Write, Edit, or Bash access to a `.archcore/` file.
-- Invariant: staleness detection never modifies a document autonomously; only the actualize and closeout tracks modify, and only on per-document confirmation.
+- Invariant: staleness detection never modifies a document autonomously; only the actualize and closeout tracks modify, and only on a user confirmation that names the document, alone or as a line of one list.
 - Invariant: every Archcore document type is reachable through at least one intent skill, or directly through MCP.
 - Invariant: skill and agent content is byte-identical across hosts; only the container format differs.
 - Invariant: one kind of statement has one owning document across the documents a track produces on one topic, per `prd-spec-plan-content-ownership.adr`.

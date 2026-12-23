@@ -178,6 +178,17 @@ gate_of() {
     || fail "the closeout route reaches the shipped-draft check without its inputs"
 }
 
+@test "one strikable list confirms every acceptance at closeout and in the fix batch" {
+  local accept
+  accept=$(gate_of "$TRACKS/closeout.md" closeout.accept)
+  [[ "$accept" == *'one list for every draft document in scope, one strikable line per document'* ]] \
+    || fail "closeout asks about each draft on its own"
+  [[ "$accept" == *'every status transition followed the list confirmation and applies a line the user did not strike'* ]] \
+    || fail "closeout can accept a draft the user struck or never saw"
+  [[ "$(flat "$TRACKS/actualize.md")" == *'set `accepted` only on a line the user did not strike'* ]] \
+    || fail "the fix batch can accept a struck draft"
+}
+
 @test "a draft that code cites ranks first in the promotion batch without replacing claim sampling" {
   local actualize
   actualize=$(flat "$TRACKS/actualize.md")

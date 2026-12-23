@@ -55,6 +55,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 16. Each launcher MUST be POSIX shell compatible.
 17. Each launcher MUST exit 0 except where it propagates the CLI's deny.
 18. WHEN `actualize.fix` removes hung plans, one confirmation over a list naming every plan MUST count as the confirmation of item 13 (approved 2026-11-02).
+19. WHEN `actualize.fix` accepts shipped drafts, one confirmation over a list naming every draft MUST count as the confirmation of item 13 (approved 2026-12-23).
 
 ## Constraints & Invariants
 
