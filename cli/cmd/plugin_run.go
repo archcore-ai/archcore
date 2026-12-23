@@ -203,18 +203,18 @@ func reportCodexPluginHooks(ctx context.Context, w io.Writer, verb plugin.Verb, 
 	if verb != plugin.VerbUpdate || !pluginActionSucceeded(outcome.Results, plugin.HostCodexCLI) {
 		return
 	}
-	reportCodexGlobalHooks(ctx, w)
+	// Project hooks approved here cover the others.
+	reportCodexHooks(ctx, w, wiring.DescribeCodexGlobalHooks)
 }
 
-// reportCodexGlobalHooks says which Archcore hooks wait for the user in Codex.
-func reportCodexGlobalHooks(ctx context.Context, w io.Writer) {
-	// Project hooks approved here cover the others; an unreadable working
-	// directory only costs the note (advisory).
+// reportCodexHooks prints what describe finds for the working directory. An
+// unreadable one only costs the note (advisory).
+func reportCodexHooks(ctx context.Context, w io.Writer, describe func(context.Context, string) string) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return
 	}
-	if note := wiring.DescribeCodexGlobalHooks(ctx, dir); note != "" {
+	if note := describe(ctx, dir); note != "" {
 		fmt.Fprintln(w, display.WarnLine(note))
 	}
 }
@@ -314,7 +314,7 @@ func applyCodexUserHooks(ctx context.Context, w io.Writer, hosts []plugin.Host, 
 			return false
 		}
 		if err = wiring.InstallCodexUserHooks(); err == nil {
-			reportCodexGlobalHooks(ctx, w)
+			reportCodexHooks(ctx, w, wiring.DescribeCodexUserHooks)
 		}
 	case plugin.VerbRemove:
 		var removed bool

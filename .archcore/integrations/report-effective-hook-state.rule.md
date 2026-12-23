@@ -41,6 +41,8 @@ Writing a config file and reporting success is honest only when the host will re
    MUST name `/hooks` as the place to check.
 11. WHEN `archcore update` or `archcore plugin update` updates the plugin on Codex, the CLI MUST
    report each event for which Codex runs no Archcore hook in the current directory.
+11a. WHEN `archcore plugin install` leaves an Archcore hook in the Codex user hooks file unapproved,
+   the CLI MUST name `/hooks`, even while an approved plugin hook runs for the same event.
 
 ## Rationale
 
@@ -58,7 +60,8 @@ Requirement 4 asks Codex because Codex skips an unapproved hook and prints nothi
 approves a plugin hook by a hash of the whole plugin, so each plugin update ends the approval, which
 is why requirement 11 exists. It approves a hook of the user's hooks file or of a project by the
 hook's own declaration, so that approval survives an update. The report on plugin hooks therefore
-names `archcore plugin install --agent codex-cli`, which writes the user hooks, as the durable route.
+names `archcore plugin install --agent codex-cli`, which writes the user hooks, as the durable route. Requirement 11a departs from 4c because the
+approved plugin hook stops at the next plugin update.
 
 Requirement 7 follows from what the question means. "Can this run?" answered from an unreadable
 config is not "yes" — it is "unknown", and the useful default for a diagnostic is the answer that

@@ -118,15 +118,15 @@ func TestDescribeCodexGlobalHooks_UserHooks(t *testing.T) {
 		t.Skip("Codex runs no hooks here")
 	}
 	const own = "archcore hooks codex-cli x"
-	list := func(trust string) string {
+	list := func(trust, pluginTrust string) string {
 		return `echo '{"id":2,"result":{"data":[{"hooks":[` + hookJSON(t, "user", "", own, trust) + "," +
-			hookJSON(t, "plugin", "archcore@archcore-plugins", "bin/x", "modified") + `]}]}}'`
+			hookJSON(t, "plugin", "archcore@archcore-plugins", "bin/x", pluginTrust) + `]}]}}'`
 	}
 	seedCodexUserHooks(t, "")
 	if err := InstallCodexUserHooks(); err != nil {
 		t.Fatal(err)
 	}
-	fakeCodex(t, list("untrusted"))
+	fakeCodex(t, list("untrusted", "modified"))
 	note := DescribeCodexGlobalHooks(t.Context(), t.TempDir())
 	if !strings.Contains(note, "run `/hooks`, and approve them") || !strings.Contains(note, "survives plugin updates") {
 		t.Errorf("waiting user hooks: note = %q", note)
@@ -134,7 +134,17 @@ func TestDescribeCodexGlobalHooks_UserHooks(t *testing.T) {
 	if notes := codexHookNotes(t.Context(), t.TempDir()); len(notes) != 1 || strings.Contains(notes[0], "Trust this project") {
 		t.Errorf("waiting user hooks in a wired project: notes = %q", notes)
 	}
-	fakeCodex(t, list("trusted"))
+	fakeCodex(t, list("untrusted", "trusted"))
+	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); note != "" {
+		t.Errorf("approved plugin hooks cover the events: note = %q, want none", note)
+	}
+	if note := DescribeCodexUserHooks(t.Context(), t.TempDir()); !strings.Contains(note, "run `/hooks`, and approve them") {
+		t.Errorf("an install beside approved plugin hooks must still ask for the approval: note = %q", note)
+	}
+	fakeCodex(t, list("trusted", "modified"))
+	if note := DescribeCodexUserHooks(t.Context(), t.TempDir()); note != "" {
+		t.Errorf("approved user hooks after an install: note = %q, want none", note)
+	}
 	if note := DescribeCodexGlobalHooks(t.Context(), t.TempDir()); note != "" {
 		t.Errorf("approved user hooks: note = %q, want none", note)
 	}

@@ -49,6 +49,8 @@ type codexHook struct {
 
 func (h codexHook) fromPlugin() bool { return strings.HasPrefix(h.PluginID, codexPluginHookPrefix) }
 
+func (h codexHook) fromUser() bool { return h.Source == "user" && h.isArchcore() }
+
 func (h codexHook) isArchcore() bool {
 	return h.fromPlugin() || strings.Contains(h.Command, archcoreHookMarker)
 }
@@ -192,6 +194,19 @@ func codexHooksDisabled() bool {
 // update ends the approval. A user hook is approved by its own declaration and
 // keeps it (observed on codex 0.180.0).
 func DescribeCodexGlobalHooks(ctx context.Context, baseDir string) string {
+	return codexGlobalNote(ctx, baseDir, codexHook.isArchcore)
+}
+
+// DescribeCodexUserHooks reports the hooks in the user's hooks file that Codex
+// does not run, right after they were written. A plugin hook that runs today
+// does not cover them: the next plugin update ends its approval —
+// report-effective-hook-state.rule §11a.
+func DescribeCodexUserHooks(ctx context.Context, baseDir string) string {
+	return codexGlobalNote(ctx, baseDir, codexHook.fromUser)
+}
+
+// codexGlobalNote names the events for which no hook accepted by counts runs.
+func codexGlobalNote(ctx context.Context, baseDir string, counts func(codexHook) bool) string {
 	if !codexRunsHooks || !codexPluginInstalled() && !carriesCodexUserHooks() {
 		return ""
 	}
@@ -203,13 +218,13 @@ func DescribeCodexGlobalHooks(ctx context.Context, baseDir string) string {
 		return "Codex CLI: could not check whether the Archcore hooks run. Open Codex, run `/hooks`, and approve them if they wait."
 	}
 	hooks = slices.DeleteFunc(hooks, func(h codexHook) bool { return !h.isArchcore() })
-	idle := idleCodexEvents(hooks)
+	idle := idleCodexEvents(slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !counts(h) }))
 	if len(idle) == 0 {
 		return ""
 	}
 	events := strings.Join(idle, ", ")
-	if user := slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return h.Source != "user" }); len(user) > 0 {
-		return "Codex CLI: Archcore hooks do not run (" + events + "). " +
+	if user := slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.fromUser() }); len(user) > 0 {
+		return "Codex CLI: the Archcore hooks in your user hooks.json do not run (" + events + "). " +
 			codexRemedy(user, idle, codexUserInstall) + " One approval covers every project and survives plugin updates."
 	}
 	if !slices.ContainsFunc(hooks, codexHook.fromPlugin) {
