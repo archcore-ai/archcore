@@ -199,7 +199,7 @@ func reportCodexPluginHooks(ctx context.Context, w io.Writer, verb plugin.Verb, 
 	if verb != plugin.VerbUpdate || !pluginActionSucceeded(outcome.Results, plugin.HostCodexCLI) {
 		return
 	}
-	// Plugin hooks are the same in every directory, so an unreadable working
+	// Project hooks approved here cover the plugin's; an unreadable working
 	// directory only costs the note (advisory).
 	dir, err := os.Getwd()
 	if err != nil {

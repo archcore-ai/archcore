@@ -3,10 +3,12 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"archcore-cli/internal/agents"
+	"archcore-cli/internal/plugin"
 )
 
 // seedInstalledPlugin puts an Archcore plugin checkout in an isolated HOME,
@@ -138,4 +140,48 @@ func TestReportEffectiveHooks_OnlyWiredHosts(t *testing.T) {
 			t.Errorf("a wired, healthy host produced no report:\n%s", out)
 		}
 	})
+}
+
+// TestCodexPluginHooks_ReportedAtTheCommands: a plugin update ends the Codex
+// approval, and only these commands tell the user (report-effective-hook-state.rule §10, §11).
+func TestCodexPluginHooks_ReportedAtTheCommands(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake codex is a #!/bin/sh script")
+	}
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	if err := os.MkdirAll(filepath.Join(home, ".codex", "plugins", "cache", "archcore-plugins"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\nread a; read b; read c\necho '" +
+		`{"id":2,"result":{"data":[{"hooks":[{"eventName":"preToolUse","pluginId":"archcore@x","enabled":true,"trustStatus":"modified"}]}]}}` + "'\n"
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const want = "hooks of the Archcore plugin do not run"
+
+	base := setupArchcoreDir(t)
+	if out := captureStdout(t, func() { reportEffectiveHooks(bg(), base) }); !strings.Contains(out, want) {
+		t.Errorf("doctor lacks %q:\n%s", want, out)
+	}
+	updated := pluginRunOutcome{Results: []plugin.Result{{Host: plugin.HostCodexCLI}}}
+	failed := pluginRunOutcome{Results: []plugin.Result{{Host: plugin.HostCodexCLI, Failed: true}}}
+	for _, tt := range []struct {
+		name    string
+		verb    plugin.Verb
+		outcome pluginRunOutcome
+		report  bool
+	}{
+		{"update", plugin.VerbUpdate, updated, true},
+		{"failed update", plugin.VerbUpdate, failed, false},
+		{"install", plugin.VerbInstall, updated, false},
+	} {
+		var out strings.Builder
+		reportCodexPluginHooks(bg(), &out, tt.verb, tt.outcome)
+		if got := strings.Contains(out.String(), want); got != tt.report {
+			t.Errorf("%s: reported = %v, want %v:\n%s", tt.name, got, tt.report, out.String())
+		}
+	}
 }

@@ -20,7 +20,7 @@ and is not part of this subsystem. Everything described here degrades to silence
 
 ### The four engines
 
-- `CodeAlignment` runs before a source edit (`preToolUseHandler`) or on `search_documents` with `for_path`. It returns the documents that constrain the file.
+- `CodeAlignment` runs before a source edit (`preToolUseHandler`) or on `search_documents` with `for_path`. It returns the documents that constrain the file. `ChangedFileAlignment` gives the same result after a Claude Code `Bash` call changed files (`changedFilesHandler`).
 - `Precision` runs after a document write (`postToolUseHandler`). It reports vague requirements.
 - `Restatement` runs after a document write. It reports a statement copied from a document the written one builds on.
 - `Staleness` runs at session start (`buildSessionContext`). It reports documents that mention directories that moved.

@@ -48,7 +48,7 @@ From the repository root, `make build` writes `bin/archcore` and `make test-inte
 | `archcore instructions` | Manage the Archcore block in instruction files |
 | `archcore plugin` | `install`, `update`, `remove`, or `status` for the plugin per host |
 | `archcore status` | Check `.archcore/` structure and document health |
-| `archcore check [scope...]` | Report, as JSON, the document claims a lookup settles: unresolved paths, missing identifiers and interface text, drafts that code cites, shared text, copied code, machine paths, finished draft plans, oversize documents, journal paragraphs. Exits 1 when the branch added a blocking finding over its merge base |
+| `archcore check [scope...]` | Report, as JSON, the document claims a lookup settles: unresolved paths, missing identifiers and interface text, drafts that code cites, shared text, copied code, machine paths, finished plans, oversize documents, journal paragraphs. Exits 1 when the branch added a blocking finding over its merge base |
 | `archcore doctor` | Check the setup and fix issues |
 | `archcore config` | Read or set `.archcore/settings.json` |
 | `archcore sync` | Push `.archcore/` state to a configured server |
@@ -62,7 +62,7 @@ From the repository root, `make build` writes `bin/archcore` and `make test-inte
 
 ### Hooks
 
-Three events. `session-start` injects the recap of decisions and work in progress. `pre-tool-use` refuses direct writes to `.archcore/` documents and injects the documents that name the edited path. `post-tool-use` reports precision findings on a written document, including a `journal` finding for a line that records history (a revision opener, a dated decision, a bare-date heading, a struck-through item, a repeated list number). Each host has a dialect for its payload and its deny shape; the plugin's `bin/` launchers call `archcore hooks <host> <event>`.
+Three events. `session-start` injects the recap of decisions and work in progress. `pre-tool-use` refuses direct writes to `.archcore/` documents and injects the documents that name the edited path. `post-tool-use` reports precision findings on a written document, including a `journal` finding for a line that records history (a revision opener, a dated decision, a bare-date heading, a struck-through item, a repeated list number). On Claude Code it also names the documents that constrain the files a shell command changed. On Claude Code and Codex CLI, a file gets its documents once per conversation, and again after a compaction. Each host has a dialect for its payload and its deny shape; the plugin's `bin/` launchers call `archcore hooks <host> <event>`.
 
 ### Configuration
 

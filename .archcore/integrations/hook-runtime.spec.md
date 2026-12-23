@@ -42,10 +42,11 @@ payload is read into a tool identity and its targets; the text of the session-st
 14. WHEN a target path is absolute, the write guard MUST resolve the project root as the nearest ancestor directory of that path that holds `.archcore/`, per @.archcore/mcp/call-root-resolution.spec.md.
 15. WHEN a target path is relative, the write guard MUST read the path against the payload working directory before it resolves the project root per behavior 14.
 16. WHEN the resolved root of a target differs from the session root, the pre-tool-use command MUST emit one advisory per session, root, and host naming the `project` argument, claimed through a dedup stamp keyed by session id, root, and host.
-17. WHEN the event is `post-tool-use`, the command MUST validate the document under the first root below that is an absolute directory holding `.archcore/`:
+17. WHEN a `post-tool-use` event reports a document mutation, the command MUST validate the document under the first root below that is an absolute directory holding `.archcore/`:
     - the `project` field of the tool result;
     - the `project` argument in `tool_input`;
     - the nearest ancestor of the payload working directory that holds `.archcore/`.
+17a. WHEN a Claude Code `post-tool-use` event reports a `Bash` call, the command MUST run the shell-change hook of @.archcore/integrations/file-context-resolution.spec.md.
 18. WHEN a `pre-tool-use` payload names no file path and carries a patch, the command MUST feed the first patch target to the code-alignment advisory.
 19. The command MUST take the session project of the payload working directory as the session root, per @.archcore/mcp/session-project-resolution.spec.md.
 20. WHEN a write would create a new `.archcore/` inside an initialized project, the write guard MUST deny it, per @.archcore/mcp/session-project-resolution.spec.md behavior 20.

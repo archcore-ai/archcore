@@ -178,16 +178,22 @@ func ChangedSince(ctx context.Context, dir, sha string, excludes ...string) ([]s
 }
 
 // DirtyFiles lists the changed and the untracked files under dir, relative to
-// dir, in git's order. A file whose change is committed is not listed.
+// dir, in git's order. A file whose change is committed is not listed, and a
+// listing past maxOutput is cut there.
 //
 // Optional locks stay off: this runs beside the user's own git commands, and a
 // status that refreshes the index would make one of them fail on index.lock.
 func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
-	call := batchCall{timeout: callTimeout, limit: maxOutput}
+	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
 	out, err := runBatchEnv(ctx, dir, call,
 		"--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--", ".")
-	if err != nil || out == "" {
+	if errors.Is(err, ErrOutputCut) {
+		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
+	} else if err != nil {
 		return nil, err
+	}
+	if out == "" {
+		return nil, nil
 	}
 	// The porcelain format names every path from the top of the working tree.
 	prefix, _, err := run(ctx, dir, "rev-parse", "--show-prefix")
@@ -336,12 +342,14 @@ func runBatch(ctx context.Context, dir string, args ...string) (string, error) {
 }
 
 // batchCall is what a batch query adds to the process: environment, stdin, its
-// own time limit, and an output cap other than maxBatchOutput.
+// own time limit, an output cap other than maxBatchOutput, and a wait other than
+// batchWaitDelay.
 type batchCall struct {
 	env     []string
 	stdin   string
 	timeout time.Duration
 	limit   int
+	wait    time.Duration
 }
 
 // runBatchEnv is runBatch with the environment, stdin, and limit of call.
@@ -352,7 +360,7 @@ func runBatchEnv(ctx context.Context, dir string, call batchCall, args ...string
 	ctx, cancel := context.WithTimeout(ctx, call.timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.WaitDelay = batchWaitDelay
+	cmd.WaitDelay = cmp.Or(call.wait, batchWaitDelay)
 	if call.env != nil {
 		cmd.Env = append(os.Environ(), call.env...)
 	}

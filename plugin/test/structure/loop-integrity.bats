@@ -172,6 +172,10 @@ gate_of() {
     || fail "a plain branch review leaves shipped drafts unchecked without a drift signal"
   [[ "$review" == *'IF the corpus check of step 2 gave a draft a `spec-wrong` finding, THEN report that finding, sample no claim of the draft, and do not offer it.'* ]] \
     || fail "a draft that cites missing code can be offered for acceptance"
+  [[ "$review" == *'after the track exits → the shipped-draft check (step 3, item 9) |'* ]] \
+    || fail "a closeout the user names never reaches the shipped-draft check"
+  [[ "$review" == *'first run directions 1 and 3 of step 2 over the closeout scope'* ]] \
+    || fail "the closeout route reaches the shipped-draft check without its inputs"
 }
 
 @test "a draft that code cites ranks first in the promotion batch without replacing claim sampling" {

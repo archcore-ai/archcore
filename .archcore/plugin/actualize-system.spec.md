@@ -25,7 +25,7 @@ Three kinds of staleness: **code→doc drift** (source changes that invalidate d
 |---|---|---|---|---|
 | 1 — passive | SessionStart | git diff heuristic | staleness line in the session recap | CLI, via `bin/session-start` |
 | 2 — reactive | PostToolUse on a document mutation | relation-graph traversal | `[Archcore Cascade]` notice as `additionalContext` | CLI, via `bin/post-tool-use` |
-| 3 — deep | `/archcore:review` with a staleness request | code↔doc cross-reference plus relation graph | findings report and confirmed fixes | skill, via the actualize track |
+| 3 — deep | `/archcore:review` with a staleness request; the hung-plan and shipped-draft checks also on every branch review | code↔doc cross-reference plus relation graph | findings report and confirmed fixes | skill, via the actualize track |
 
 **Layer 1.** The CLI resolves the last `.archcore/` commit, diffs non-`.archcore/` paths from there to HEAD, and matches each document's directory references against the changed set. The launcher emits the recap verbatim and adds its own advisories — install nudge, Copilot wiring, CLI-update notice — each rate-limited to once per 24 hours through a per-repository stamp file under XDG state.
 

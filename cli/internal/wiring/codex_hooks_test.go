@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"archcore-cli/internal/agents"
 )
 
 // fakeCodex puts a codex on PATH that answers hooks/list with answer once it
@@ -131,14 +133,92 @@ func TestDescribeCodexPluginHooks(t *testing.T) {
 		t.Errorf("no plugin installed: note = %q, want none", note)
 	}
 	for name, answer := range map[string]string{
-		"approved":     codexListing("plugin", id, "bin/x", "trusted", "true", codexHookEvents...),
-		"none listed":  codexListing("project", "", "archcore hooks codex-cli x", "untrusted", "true", codexHookEvents...),
-		"unanswerable": `exit 1`,
+		"approved":    codexListing("plugin", id, "bin/x", "trusted", "true", codexHookEvents...),
+		"none listed": codexListing("project", "", "archcore hooks codex-cli x", "untrusted", "true", codexHookEvents...),
+		"project hooks cover it": `echo '{"id":2,"result":{"data":[{"hooks":[` + strings.Join([]string{
+			hookJSON(t, "project", "", "archcore hooks codex-cli x", "trusted"), hookJSON(t, "plugin", id, "bin/x", "modified"),
+		}, ",") + `]}]}}'`,
 	} {
 		seed(t, true)
 		fakeCodex(t, answer)
 		if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); note != "" {
 			t.Errorf("%s: note = %q, want none", name, note)
+		}
+	}
+
+	seed(t, true)
+	fakeCodex(t, `exit 1`)
+	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); !strings.Contains(note, "could not check") {
+		t.Errorf("unanswerable: note = %q, want the generic line", note)
+	}
+	seed(t, true) // and no codex on PATH
+	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); note != "" {
+		t.Errorf("no codex: note = %q, want none", note)
+	}
+	seed(t, true)
+	disableCodexHooks(t)
+	fakeCodex(t, codexListing("plugin", id, "bin/x", "trusted", "true"))
+	if note := DescribeCodexPluginHooks(t.Context(), t.TempDir()); !strings.Contains(note, "disabled in your user config") {
+		t.Errorf("hooks feature off: note = %q, want the disabled feature", note)
+	}
+}
+
+// hookJSON renders one source's hooks for every event, without the envelope.
+func hookJSON(t *testing.T, source, pluginID, command, trust string) string {
+	t.Helper()
+	_, rest, _ := strings.Cut(codexListing(source, pluginID, command, trust, "true", codexHookEvents...), `"hooks":[`)
+	hooks, _, ok := strings.Cut(rest, "]}]}}")
+	if !ok {
+		t.Fatal("codexListing changed its shape")
+	}
+	return hooks
+}
+
+func disableCodexHooks(t *testing.T) {
+	t.Helper()
+	dir := os.Getenv("CODEX_HOME")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("features.hooks = false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestCodexHookNotes_ListingOutranksUserConfig: a trusted project layer can
+// switch hooks on over the user config, and only Codex knows the result.
+func TestCodexHookNotes_ListingOutranksUserConfig(t *testing.T) {
+	seedCodexConfig(t, "features.hooks = false\n")
+	fakeCodex(t, codexListing("project", "", "archcore hooks codex-cli x", "trusted", "true", codexHookEvents...))
+	if notes := codexHookNotes(t.Context(), t.TempDir()); len(notes) != 0 {
+		t.Errorf("running hooks: notes = %q, want none", notes)
+	}
+	fakeCodex(t, codexListing("project", "", "", "", "true"))
+	if notes := codexHookNotes(t.Context(), t.TempDir()); len(notes) != 1 || !strings.Contains(notes[0], "disabled in your user config") {
+		t.Errorf("nothing listed: notes = %q, want the disabled feature", notes)
+	}
+}
+
+// TestPostToolMatcher_ShellOnClaudeCodeOnly: file-context-resolution.spec §25.
+func TestPostToolMatcher_ShellOnClaudeCodeOnly(t *testing.T) {
+	for id, want := range map[agents.AgentID]bool{agents.ClaudeCode: true, agents.CodexCLI: false} {
+		base := t.TempDir()
+		if err := os.Mkdir(filepath.Join(base, ".archcore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InstallHooksForAgent(base, agents.ByID(id)); err != nil {
+			t.Fatal(err)
+		}
+		path, ok := HookConfigPath(base, id)
+		if !ok {
+			t.Fatalf("%s has no hook config path", id)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(data), "^Bash$"); got != want {
+			t.Errorf("%s: shell matcher written = %v, want %v:\n%s", id, got, want, data)
 		}
 	}
 }

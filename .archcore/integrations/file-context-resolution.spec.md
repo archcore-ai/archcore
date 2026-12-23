@@ -54,7 +54,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 25. WHEN a Claude Code `Bash` call completes, the shell-change hook MUST emit a hint for each file under the project root that changed since the previous `Bash` call of the conversation, within the caps below.
 26. The shell-change hook MUST take the changed files from the git working tree, never from the command text.
 27. WHEN more than 3 changed files await a hint, the shell-change hook MUST state the count of the files it did not check.
-28. WHEN a conversation already received general rows from the shell-change hook, the hook MUST omit general rows.
+28. WHEN a conversation already received the general rows of a project from the shell-change hook, the hook MUST omit the general rows of that project.
 29. IF the host gives no compaction signal or the payload names no session, THEN the pre-edit hook MUST emit the hint on every edit.
 
 ## Constraints & Invariants
@@ -63,7 +63,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 - Constraint: general rows MUST NOT exceed 10.
 - Constraint: the hint of one file MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
 - Constraint: the shell-change hook emits at most 3 hints per call and starts no hint after 1 second. Without a previous `Bash` call, its window is the reported `duration_ms` plus 2 seconds.
-- Constraint: the shell-change hook does not see a change the same command committed, a deleted file, or a file whose modification time the command kept. A change by another process inside the window is named too.
+- Constraint: the shell-change hook does not see a change the same command committed, a deleted file, a file inside a submodule or a nested repository, or a file whose modification time the command kept. A change by another process inside the window is named too.
 - Constraint: on 2026-12-23 the shell-change hook took a median of 86 ms in a field repository of about 17 000 tracked files and 16 to 26 ms in three smaller ones, without the plugin launcher, which took 53 ms.
 - Constraint: a row `outline` holds at most 8 H2 headings of at most 40 runes each, so outlines cannot spend the response budget.
 - Constraint: the `for_path` response MUST NOT exceed 8 000 characters. Copilot in VS Code stores a result over 8 × 1 024 characters in a file.

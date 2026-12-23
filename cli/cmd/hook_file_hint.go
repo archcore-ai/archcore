@@ -27,15 +27,17 @@ const (
 	fileHintWindow = 24 * time.Hour
 	// maxChangedHints bounds the hints one shell command adds to the context.
 	maxChangedHints = 3
-	// changedHintBudget protects the 3-second post-tool budget: a command that
-	// rewrites a whole tree stops here, however many files it touched.
-	changedHintBudget = time.Second
 	// shellStartSlack widens the first window of a session past the reported
 	// duration, to cover the launcher that runs between the command and this hook.
 	shellStartSlack = 2 * time.Second
 	// claudeShellTool is the name Claude Code gives its shell tool.
 	claudeShellTool = "Bash"
 )
+
+// changedHintBudget protects the 3-second post-tool budget: a command that
+// rewrites a whole tree stops here, however many files it touched. Tests spend
+// it at once; production never reassigns it.
+var changedHintBudget = time.Second
 
 // fileHintDir and sessionMarkDir are seams so tests isolate the stamps;
 // production never reassigns them. Two directories, because a sweep belongs to
@@ -104,15 +106,15 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 	if since.IsZero() {
 		since = now.Add(-r.payload.duration() - shellStartSlack)
 	}
-	stamp.Mark(sessionMarkDir(), mark, now, fileHintWindow)
-
-	// Advisory read: without git there is no list, and nothing to say.
+	// Advisory read: without git there is no list, and nothing to say. The window
+	// stays open, so the next call covers what this one could not list.
 	dirty, err := git.DirtyFiles(ctx, root)
 	if err != nil {
 		return allowHook()
 	}
+	stamp.Mark(sessionMarkDir(), mark, now, fileHintWindow)
+
 	roots := newHookRoots(root, root)
-	general := newFileHint(r, root, "")
 	var notes []string
 	rest := 0
 	for _, rel := range slices.Sorted(slices.Values(dirty)) {
@@ -129,6 +131,7 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 			rest++
 			continue
 		}
+		general := newFileHint(r, owner, "") // each project has general rules of its own
 		withGeneral := !general.shown()
 		if note := advisory.ChangedFileAlignment(owner, file, withGeneral); note != "" && hint.claim() {
 			notes = append(notes, note)

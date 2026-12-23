@@ -105,6 +105,8 @@ func listCodexHooks(ctx context.Context, baseDir string) ([]codexHook, error) {
 	return readCodexHooks(stdout)
 }
 
+const codexDisabledNote = "Codex CLI: hooks are written but disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`."
+
 var errCodexNoListing = errors.New("codex returned no hook listing")
 
 // readCodexHooks reads the answer to request 2, past every other message.
@@ -132,8 +134,9 @@ func readCodexHooks(r io.Reader) ([]codexHook, error) {
 	}
 }
 
-// codexProjectNote says why Codex does not run the hooks archcore wrote into
-// baseDir, or "" when it runs every one of them.
+// codexProjectNote says why no Archcore hook runs for an event in a wired
+// project, or "" when every event has one. An approved plugin hook covers an
+// event whose project hook still waits: the user gets the context either way.
 func codexProjectNote(hooks []codexHook) string {
 	hooks = slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.isArchcore() })
 	idle := idleCodexEvents(hooks)
@@ -142,6 +145,9 @@ func codexProjectNote(hooks []codexHook) string {
 	}
 	listed := slices.ContainsFunc(hooks, func(h codexHook) bool { return h.Source == "project" })
 	if !listed {
+		if codexHooksDisabled() {
+			return codexDisabledNote
+		}
 		return "Codex CLI: hooks are written, but Codex does not load them. Trust this project in Codex, check that `codex features list` shows hooks as true, then approve the Archcore hooks in `/hooks`."
 	}
 	return "Codex CLI: Archcore hooks do not run (" + strings.Join(idle, ", ") + "). " + codexRemedy(hooks, idle)
@@ -171,10 +177,16 @@ func codexRemedy(hooks []codexHook, idle []string) string {
 	return "Run `archcore hooks install --agent codex-cli` to write the missing ones."
 }
 
-// DescribeCodexPluginHooks reports plugin hooks Codex does not run, or "" when
-// they run, when no plugin ships them, or when Codex gives no answer: archcore
-// wrote no config here, so an unknown state is no claim to correct —
-// report-effective-hook-state.rule §10.
+// codexHooksDisabled explains a listing without Archcore hooks. An unreadable
+// config explains nothing, so it reads as not disabled (advisory).
+func codexHooksDisabled() bool {
+	state, err := codexHooksSetting()
+	return err == nil && state == "false"
+}
+
+// DescribeCodexPluginHooks reports plugin hooks Codex does not run in baseDir,
+// or "" when every event has a running Archcore hook there, or when the machine
+// has no Codex or no plugin for it — report-effective-hook-state.rule §10.
 //
 // A plugin hook is approved by a hash of the whole plugin, so each plugin
 // update ends the approval. A project hook is approved by its own declaration
@@ -184,13 +196,22 @@ func DescribeCodexPluginHooks(ctx context.Context, baseDir string) string {
 		return ""
 	}
 	hooks, err := listCodexHooks(ctx, baseDir)
+	if errors.Is(err, exec.ErrNotFound) {
+		return ""
+	}
 	if err != nil {
+		return "Codex CLI: could not check whether the hooks of the Archcore plugin run. Open Codex, run `/hooks`, and approve them if they wait."
+	}
+	idle := idleCodexEvents(slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.isArchcore() }))
+	if len(idle) == 0 {
 		return ""
 	}
 	hooks = slices.DeleteFunc(hooks, func(h codexHook) bool { return !h.fromPlugin() })
-	idle := idleCodexEvents(hooks)
-	if len(hooks) == 0 || len(idle) == 0 {
-		return ""
+	if len(hooks) == 0 {
+		if codexHooksDisabled() {
+			return "Codex CLI: the Archcore plugin is installed, but hooks are disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`."
+		}
+		return "" // the plugin is switched off in Codex, which is the user's choice
 	}
 	return "Codex CLI: hooks of the Archcore plugin do not run (" + strings.Join(idle, ", ") + "). " +
 		codexRemedy(hooks, idle) +
@@ -215,23 +236,22 @@ func codexHookNotes(ctx context.Context, baseDir string) []string {
 		return []string{"Codex CLI: hooks are written but will not run — Codex does not support hooks on Windows."}
 	}
 
+	// Advisory read: without an answer the generic notes below stand.
+	if hooks, err := listCodexHooks(ctx, baseDir); err == nil {
+		if note := codexProjectNote(hooks); note != "" {
+			return []string{note}
+		}
+		return nil
+	}
+
 	var notes []string
 	switch state, err := codexHooksSetting(); {
 	case err != nil:
 		notes = append(notes, "Codex CLI: hooks are written. Treat them as inactive because the hooks setting could not be read. Repair config.toml, then run `codex features list`. If hooks are disabled, run `codex --enable hooks`.")
 	case state == "false":
-		notes = append(notes, "Codex CLI: hooks are written but disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`.")
-	default:
-		// Advisory read: without an answer the generic notes below stand.
-		if hooks, err := listCodexHooks(ctx, baseDir); err == nil {
-			if note := codexProjectNote(hooks); note != "" {
-				return []string{note}
-			}
-			return nil
-		}
-		if state == "" {
-			notes = append(notes, "Codex CLI: hooks are written without an explicit hooks setting. Treat them as inactive until `codex features list` confirms they are enabled. If disabled, run `codex --enable hooks`.")
-		}
+		notes = append(notes, codexDisabledNote)
+	case state == "":
+		notes = append(notes, "Codex CLI: hooks are written without an explicit hooks setting. Treat them as inactive until `codex features list` confirms they are enabled. If disabled, run `codex --enable hooks`.")
 	}
 	return append(notes,
 		"Codex CLI: trust the project's .codex/ layer and approve the hooks in `/hooks` before using them.")

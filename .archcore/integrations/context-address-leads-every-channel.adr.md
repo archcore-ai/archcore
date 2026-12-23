@@ -37,7 +37,7 @@ Negative:
 
 - The document-type catalog, the relation conventions, and the type-selection rules leave the server instructions. They must reach the agent through tool descriptions and the plugin skills; `create_document` already exceeds the cap at 3 696 characters.
 - A project whose existing block sits at the end of a large `AGENTS.md` keeps the Codex risk until the user moves the block.
-- [expected] The same 500-character address appears in up to four channels, about 2 000 characters per session at most. The pre-edit hint stays without it, because it fires on every edit.
+- [expected] The same 500-character address appears in up to four channels, about 2 000 characters per session at most. The pre-edit hint stays without it, because it fires for every edited file.
 
 ## Superseded when
 

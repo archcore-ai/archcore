@@ -21,6 +21,8 @@ Writing a config file and reporting success is honest only when the host will re
 4a. IF Codex gives no `hooks/list` answer, THEN the CLI MUST report the state of the hooks feature
    flag, the Windows limitation, and the `.codex/` trust requirement.
 4b. The CLI MUST NOT approve a Codex hook on behalf of the user.
+4c. WHILE an approved Archcore plugin hook runs for an event, the CLI MUST count that event as
+   working, even if the project hook for it waits for approval.
 5. WHEN the CLI wires Copilot, the CLI MUST report that pre-write context injection is unavailable on
    that host.
 6. WHEN the CLI wires Gemini CLI, the CLI MUST report that its tool events come from the published
@@ -33,8 +35,12 @@ Writing a config file and reporting success is honest only when the host will re
    Requirement 10 is the one exception.
 10. IF Codex lists hooks of the Archcore plugin and runs none for an event archcore registers, THEN
    `doctor` MUST report that in a project without archcore-written Codex hooks.
+10a. IF the Archcore plugin is installed on Codex and the user config disables the hooks feature,
+   THEN `doctor` MUST report the disabled feature in that project.
+10b. IF Codex gives no `hooks/list` answer about an installed plugin, THEN the CLI MUST name
+   `/hooks` as the place to check.
 11. WHEN `archcore update` or `archcore plugin update` updates the plugin on Codex, the CLI MUST
-   report each plugin hook event Codex no longer runs.
+   report each event for which Codex runs no Archcore hook in the current directory.
 
 ## Rationale
 

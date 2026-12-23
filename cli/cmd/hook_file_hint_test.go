@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ type hintSession struct {
 	t     *testing.T
 	base  string
 	host  string
+	id    string
 	agent string
 	calls int
 }
@@ -27,7 +29,7 @@ func newHintSession(t *testing.T) *hintSession {
 		*dir = func() string { return state }
 		t.Cleanup(func() { *dir = prev })
 	}
-	s := &hintSession{t: t, base: setupArchcoreDir(t), host: "claude-code"}
+	s := &hintSession{t: t, base: setupArchcoreDir(t), host: "claude-code", id: "s1"}
 	writeAlignmentHandlerDoc(t, s.base, "knowledge/api.rule.md", "API Rule", "Applies to src/api/ code.")
 	writeAlignmentHandlerDoc(t, s.base, "knowledge/all.rule.md", "Pathless Rule", "Applies everywhere.")
 	s.write("src/api/old.go", time.Hour)
@@ -59,7 +61,7 @@ func (s *hintSession) request(tool string, input, extra map[string]any) hookRequ
 	s.t.Helper()
 	s.calls++
 	payload := map[string]any{
-		"session_id": "s1", "tool_use_id": s.calls, "tool_name": tool, "tool_input": input, "agent_id": s.agent,
+		"session_id": s.id, "tool_use_id": strconv.Itoa(s.calls), "tool_name": tool, "tool_input": input, "agent_id": s.agent,
 	}
 	for k, v := range extra {
 		payload[k] = v
@@ -103,9 +105,15 @@ func TestFileHint_OncePerFileUntilTheContextIsLost(t *testing.T) {
 	if got := s.edit("src/api/old.go"); got != "" {
 		t.Errorf("resume keeps the context, yet the hint repeated:\n%s", got)
 	}
-	s.start("compact")
+	for _, source := range []string{"compact", "clear"} {
+		s.start(source)
+		if s.edit("src/api/old.go") == "" {
+			t.Errorf("after %s the hint must show again", source)
+		}
+	}
+	s.id = "s2"
 	if s.edit("src/api/old.go") == "" {
-		t.Error("after compaction the hint must show again")
+		t.Error("another conversation has not seen the hint")
 	}
 }
 
@@ -152,8 +160,17 @@ func TestShellHint_NamesTheFilesTheCommandChanged(t *testing.T) {
 func TestShellHint_CoversAFailedCommandThroughTheNextCall(t *testing.T) {
 	s := newHintSession(t)
 	s.bash()
-	s.write("src/api/old.go", 0)
-	time.Sleep(20 * time.Millisecond) // the failed call reports through no post event
+	marks, err := filepath.Glob(filepath.Join(sessionMarkDir(), "*"))
+	if err != nil || len(marks) == 0 {
+		t.Fatalf("no mark of the first call: %v", err)
+	}
+	for _, m := range marks {
+		at := time.Now().Add(-time.Hour)
+		if err := os.Chtimes(m, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.write("src/api/old.go", 10*time.Minute) // the failed call reports through no post event
 	if !strings.Contains(s.bash(), "src/api/old.go changed.") {
 		t.Error("the change of a failed command was lost")
 	}
@@ -182,5 +199,70 @@ func TestShellHint_BoundsAndSilence(t *testing.T) {
 	s.host = "codex-cli"
 	if got := s.bash(); got != "" {
 		t.Errorf("Codex edits through apply_patch, got a shell hint:\n%s", got)
+	}
+}
+
+// TestShellHint_FirstWindowCoversTheWholeCommand: no earlier call marks the
+// start, so the reported duration does.
+func TestShellHint_FirstWindowCoversTheWholeCommand(t *testing.T) {
+	s := newHintSession(t)
+	s.write("src/api/old.go", 5*time.Minute)
+	req := s.request("Bash", map[string]any{"command": "make"}, map[string]any{"duration_ms": 600000})
+	if got := postToolUseHandler(bg(), req).context; !strings.Contains(got, "src/api/old.go changed.") {
+		t.Errorf("a file written early in a long command was lost:\n%s", got)
+	}
+}
+
+// TestShellHint_OneAnswerPerCall: the plugin and the project config can both
+// register the hook, and one call must not be answered twice.
+func TestShellHint_OneAnswerPerCall(t *testing.T) {
+	s := newHintSession(t)
+	req := s.request("Bash", map[string]any{"command": "make"}, map[string]any{"duration_ms": 1000})
+	s.write("src/api/old.go", 0)
+	if postToolUseHandler(bg(), req).context == "" {
+		t.Fatal("the first registration must answer")
+	}
+	s.write("src/api/later.go", 0) // the second registration would find work of its own
+	if got := postToolUseHandler(bg(), req).context; got != "" {
+		t.Errorf("the second registration answered too:\n%s", got)
+	}
+}
+
+func TestShellHint_StopsAtItsTimeBudget(t *testing.T) {
+	prev := changedHintBudget
+	changedHintBudget = 0
+	t.Cleanup(func() { changedHintBudget = prev })
+	s := newHintSession(t)
+	s.write("src/api/old.go", 0)
+	if got := s.bash(); !strings.Contains(got, "1 more changed files not checked") {
+		t.Errorf("a spent budget must leave only the count:\n%s", got)
+	}
+}
+
+// TestShellHint_KeepsTheWindowWhenGitFails: a listing that failed must not
+// close the window over changes nobody named.
+func TestShellHint_KeepsTheWindowWhenGitFails(t *testing.T) {
+	s := newHintSession(t)
+	s.write("src/api/old.go", 0)
+	hidden := filepath.Join(s.base, ".git-off")
+	if err := os.Rename(filepath.Join(s.base, ".git"), hidden); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.bash(); got != "" {
+		t.Fatalf("without git there is nothing to list, got:\n%s", got)
+	}
+	if marks, err := os.ReadDir(sessionMarkDir()); err != nil || len(marks) != 0 {
+		t.Errorf("a failed listing closed the window: %v, %v", marks, err)
+	}
+}
+
+func TestShellHint_GeneralRulesOfANestedProject(t *testing.T) {
+	s := newHintSession(t)
+	writeAlignmentHandlerDoc(t, filepath.Join(s.base, "pkg/x"), "knowledge/nested.rule.md", "Nested Rule", "Applies everywhere here.")
+	s.write("src/api/old.go", 0)
+	s.bash()
+	s.write("pkg/x/src/b.go", 0)
+	if got := s.bash(); !strings.Contains(got, "Nested Rule") {
+		t.Errorf("the general rule of the nested project was lost:\n%s", got)
 	}
 }

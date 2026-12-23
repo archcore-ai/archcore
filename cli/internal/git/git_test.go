@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -354,5 +355,28 @@ func TestDirtyFiles(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"a.go", "deep/new file.go", "target.go"}; !slices.Equal(got, want) {
 		t.Errorf("DirtyFiles = %q, want %q", got, want)
+	}
+}
+
+// TestDirtyFiles_CutListing: a tree with more changes than the cap still names
+// the first ones, and every name is whole.
+func TestDirtyFiles_CutListing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	long := strings.Repeat("n", 240)
+	for i := range maxOutput/240 + 100 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%05d%s", i, long)), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := DirtyFiles(t.Context(), dir)
+	if err != nil || len(got) == 0 {
+		t.Fatalf("DirtyFiles = %d names, %v; want the names before the cap", len(got), err)
+	}
+	if last := got[len(got)-1]; len(last) != 245 {
+		t.Errorf("last name is a fragment of %d bytes", len(last))
 	}
 }
