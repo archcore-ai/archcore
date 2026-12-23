@@ -177,6 +177,40 @@ func ChangedSince(ctx context.Context, dir, sha string, excludes ...string) ([]s
 	return names, nil
 }
 
+// DirtyFiles lists the changed and the untracked files under dir, relative to
+// dir, in git's order. A file whose change is committed is not listed.
+//
+// Optional locks stay off: this runs beside the user's own git commands, and a
+// status that refreshes the index would make one of them fail on index.lock.
+func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
+	call := batchCall{timeout: callTimeout, limit: maxOutput}
+	out, err := runBatchEnv(ctx, dir, call,
+		"--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--", ".")
+	if err != nil || out == "" {
+		return nil, err
+	}
+	// The porcelain format names every path from the top of the working tree.
+	prefix, _, err := run(ctx, dir, "rev-parse", "--show-prefix")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	entries := splitNames(out)
+	for i := 0; i < len(entries); i++ {
+		entry := entries[i]
+		if len(entry) < 4 {
+			continue
+		}
+		if name, under := strings.CutPrefix(entry[3:], prefix); under {
+			names = append(names, name)
+		}
+		if strings.ContainsAny(entry[:2], "RC") {
+			i++ // the next entry is the path this one was renamed or copied from
+		}
+	}
+	return names, nil
+}
+
 // Roots names the two working trees a path can be anchored against: Current is
 // the working tree holding the queried directory, Main is the repository's main
 // worktree. They are equal outside a linked worktree.

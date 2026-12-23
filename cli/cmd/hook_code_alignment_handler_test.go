@@ -70,7 +70,7 @@ func TestToolAdvisory_DoubleRegistrationAdvisesOnce(t *testing.T) {
 	base := setupArchcoreDir(t)
 	writeAlignmentHandlerDoc(t, base, "knowledge/api.rule.md", "API Rule", "Applies to src/api/ code.")
 	call := func(id string) hookDecision {
-		p := decodeHookPayload(strings.NewReader(`{"session_id":"s1","tool_use_id":"` + id + `","tool_name":"Write","tool_input":{"file_path":"src/api/h.go"}}`))
+		p := decodeHookPayload(strings.NewReader(`{"session_id":"s1","tool_use_id":"` + id + `","tool_name":"Write","tool_input":{"file_path":"src/api/` + id + `.go"}}`))
 		return preToolUseHandler(bg(), hookRequest{baseDir: base, dialect: hookDialects[0], event: eventPreToolUse, payload: p})
 	}
 
@@ -81,7 +81,7 @@ func TestToolAdvisory_DoubleRegistrationAdvisesOnce(t *testing.T) {
 		t.Errorf("the second copy of one call advised again:\n%s", got)
 	}
 	if call("t2").context == "" {
-		t.Error("a new tool call must advise")
+		t.Error("a new tool call on another file must advise")
 	}
 }
 

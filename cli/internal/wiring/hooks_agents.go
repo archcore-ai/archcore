@@ -77,6 +77,11 @@ const mcpDocumentTools = `mcp__archcore__(create_document|update_document|remove
 	`mcp_archcore_(create_document|update_document|remove_document|add_relation|remove_relation)|` +
 	`archcore-(create_document|update_document|remove_document|add_relation|remove_relation)`
 
+// claudePostTools adds the shell to the document tools on Claude Code, where an
+// agent edits many files through it (file-context-resolution.spec §25). Codex
+// edits through apply_patch, which the pre-write event already covers.
+const claudePostTools = mcpDocumentTools + `|^Bash$`
+
 // Per-host budgets. Pre-write blocks the user, so it is short; post-write only
 // reports, so it may scan.
 const (
@@ -161,7 +166,7 @@ func InstallClaudeCodeHooks(baseDir string) error {
 	return installHookEvents(hookInstallSpec{
 		Path:   hookConfigPaths[agents.ClaudeCode](baseDir),
 		Probe:  matcherEntryHasCommand,
-		Events: claudeShapedEvents("claude-code", `Write|Edit`),
+		Events: claudeShapedEvents("claude-code", `Write|Edit`, claudePostTools),
 	})
 }
 
@@ -179,13 +184,13 @@ func InstallCodexCLIHooks(baseDir string) error {
 		Path:  hookConfigPaths[agents.CodexCLI](baseDir),
 		Probe: matcherEntryHasCommand,
 		// Codex edits files through apply_patch as well as Write and Edit.
-		Events: claudeShapedEvents("codex-cli", `Write|Edit|apply_patch`),
+		Events: claudeShapedEvents("codex-cli", `Write|Edit|apply_patch`, mcpDocumentTools),
 	})
 }
 
 // claudeShapedEvents builds the three events for a host that speaks Claude
 // Code's schema: PascalCase event names and matcher-wrapped entries.
-func claudeShapedEvents(host, writeMatcher string) []hookEventInstall {
+func claudeShapedEvents(host, writeMatcher, postMatcher string) []hookEventInstall {
 	cmd := func(event string) string { return "archcore hooks " + host + " " + event }
 	return []hookEventInstall{
 		{
@@ -202,8 +207,8 @@ func claudeShapedEvents(host, writeMatcher string) []hookEventInstall {
 		{
 			Event:   "PostToolUse",
 			Command: cmd("post-tool-use"),
-			Matcher: mcpDocumentTools,
-			Entry:   hookMatcherGroup{Matcher: mcpDocumentTools, Hooks: []hookEntry{{Type: "command", Command: cmd("post-tool-use")}}},
+			Matcher: postMatcher,
+			Entry:   hookMatcherGroup{Matcher: postMatcher, Hooks: []hookEntry{{Type: "command", Command: cmd("post-tool-use")}}},
 		},
 	}
 }

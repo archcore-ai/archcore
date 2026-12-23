@@ -5,6 +5,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Hook payload decoding.
@@ -109,6 +110,16 @@ func asObject(v any) (map[string]any, bool) {
 // Codex send session_id; Cursor sends conversation_id.
 func (p *hookPayload) sessionID() string {
 	return p.firstStr([]string{"session_id"}, []string{"conversation_id"})
+}
+
+// agentID returns the host's id for the subagent that made the call, or "" for
+// the main conversation. A subagent has a context of its own.
+func (p *hookPayload) agentID() string { return p.str("agent_id") }
+
+// duration returns how long the reported tool call ran, or 0 when unknown.
+func (p *hookPayload) duration() time.Duration {
+	ms, _ := p.node("duration_ms").(float64)
+	return time.Duration(ms) * time.Millisecond
 }
 
 func (p *hookPayload) source() string { return p.str("source") }

@@ -147,6 +147,15 @@ hook_root_vars() {
   fi
 }
 
+@test "PostToolUse covers the shell on Claude Code and nowhere else" {
+  # file-context-resolution.spec 25: the CLI names the documents behind files a
+  # shell command changed. Codex edits through apply_patch, which PreToolUse sees.
+  jq -e '[.hooks.PostToolUse[].matcher | split("|")[]] | index("Bash")' "$PLUGIN_ROOT/hooks/hooks.json" >/dev/null \
+    || fail "hooks.json: PostToolUse does not match Bash"
+  jq -e '[.hooks.PostToolUse[].matcher | split("|")[]] | index("Bash") | not' "$PLUGIN_ROOT/hooks/codex.hooks.json" >/dev/null \
+    || fail "codex.hooks.json: PostToolUse matches Bash"
+}
+
 @test "hooks.json: PostToolUse matchers all target mcp__archcore__*" {
   local matchers
   matchers=$(jq -r '.hooks.PostToolUse[].matcher' "$PLUGIN_ROOT/hooks/hooks.json")

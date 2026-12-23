@@ -64,6 +64,10 @@ type hostDialect struct {
 	// copilot-cli#2585). Sending it anyway would add a second stdout document
 	// next to the decision and break the single-parse contract.
 	preToolContext bool
+	// compactSignal reports that the host starts a session again, with source
+	// "compact" or "clear", after it drops context. Only then may a hint be shown
+	// once per session: elsewhere a compaction would lose it for good.
+	compactSignal bool
 	// wireEvents overrides the event name a host expects inside its envelope.
 	// Absent means the canonical name. Only the name-carrying envelopes need an
 	// entry; the flat ones carry no event name at all.
@@ -99,7 +103,7 @@ func (d hostDialect) wireEvent(e hookEvent) string {
 // envelope makes, and for the same reason: the banner is a line for the user,
 // and smuggling it into the context channel makes it input for the model.
 var hookDialects = []hostDialect{
-	{id: agents.ClaudeCode, session: envelopeClaudeWrapper, envelope: envelopeClaudeWrapper, deny: denyExitTwo, preToolContext: true},
+	{id: agents.ClaudeCode, session: envelopeClaudeWrapper, envelope: envelopeClaudeWrapper, deny: denyExitTwo, preToolContext: true, compactSignal: true},
 	{id: agents.Cursor, session: envelopeClaudeWrapper, envelope: envelopeCursorFlat, deny: denyExitTwo, preToolContext: true},
 	{id: agents.GeminiCLI, session: envelopeClaudeWrapper, envelope: envelopeClaudeWrapper, deny: denyExitTwo, preToolContext: true,
 		// Gemini is wired as BeforeTool / AfterTool, and its envelope carries the
@@ -107,7 +111,7 @@ var hookDialects = []hostDialect{
 		// never registered.
 		wireEvents: map[hookEvent]string{eventPreToolUse: "BeforeTool", eventPostToolUse: "AfterTool"}},
 	{id: agents.Copilot, session: envelopeCopilotFlat, envelope: envelopeCopilotFlat, deny: denyCopilotJSON, preToolContext: false},
-	{id: agents.CodexCLI, session: envelopeClaudeWrapper, envelope: envelopeClaudeWrapper, deny: denyExitTwo, preToolContext: true},
+	{id: agents.CodexCLI, session: envelopeClaudeWrapper, envelope: envelopeClaudeWrapper, deny: denyExitTwo, preToolContext: true, compactSignal: true},
 	{id: agents.OpenCode, session: envelopePlainText, envelope: envelopePlainText, deny: denyExitTwo, preToolContext: true},
 }
 

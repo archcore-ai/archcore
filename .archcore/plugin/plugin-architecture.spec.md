@@ -62,7 +62,7 @@ Agents are an escalation path, not the primary interface. Both are restricted to
 20. WHEN `create_document` or `update_document` completes, that handler MUST run the precision scan.
 21. The plugin MUST NOT register a PostToolUse hook for `Write|Edit`, because PreToolUse already blocks a `.archcore/` write before it succeeds and the entry would fork a shell on every write anywhere in the repository.
 22. WHEN a session starts, the session-start launcher MUST emit the recap carrying the staleness advisory.
-23. A behavior's trigger set MUST be identical across hosts; only the selecting mechanism — matcher or in-CLI filter — may differ.
+23. A behavior's trigger set MUST be identical across hosts; only the selecting mechanism — matcher or in-CLI filter — may differ. The PostToolUse trigger for `Bash` is the one exception: only the Claude Code config registers it, because Codex edits files through `apply_patch`, which PreToolUse matches, and no other host is measured.
 24. WHEN a track gate produces a second document on a topic, the executing skill MUST assign each statement to one owning document per the content-kind ownership table in `skills/_shared/prd-contract.md`.
 
 ## Constraints & Invariants

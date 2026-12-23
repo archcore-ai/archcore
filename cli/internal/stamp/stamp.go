@@ -57,6 +57,32 @@ func Fresh(stampDir, key string, window time.Duration) bool {
 	return err == nil && time.Since(info.ModTime()) < window
 }
 
+// Mark records now as the time of key, over any earlier mark, and sweeps its
+// scope. It answers "since when?", where Claim answers "who is first?".
+// Best-effort: a mark that cannot be written leaves MarkedAt on its old answer.
+func Mark(stampDir, key string, now time.Time, window time.Duration) {
+	if stampDir == "" || os.MkdirAll(stampDir, 0o755) != nil {
+		return
+	}
+	path := PathFor(stampDir, key)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	_ = f.Close()
+	_ = os.Chtimes(path, now, now)
+	sweep(stampDir, window)
+}
+
+// MarkedAt returns the time Mark recorded for key within window, or the zero time.
+func MarkedAt(stampDir, key string, window time.Duration) time.Time {
+	info, err := os.Stat(PathFor(stampDir, key))
+	if stampDir == "" || err != nil || time.Since(info.ModTime()) >= window {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
 // stale reports whether the file at path exists and is older than window. A
 // missing file is not stale: there is nothing to reclaim.
 func stale(path string, window time.Duration) bool {

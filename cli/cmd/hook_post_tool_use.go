@@ -53,7 +53,10 @@ func postToolIdentity(r hookRequest) (string, string) {
 }
 
 // postToolUseHandler runs the checks a document mutation warrants.
-func postToolUseHandler(_ context.Context, r hookRequest) hookDecision {
+func postToolUseHandler(ctx context.Context, r hookRequest) hookDecision {
+	if r.dialect.id == agents.ClaudeCode && r.payload.rawToolName() == claudeShellTool {
+		return changedFilesHandler(ctx, r)
+	}
 	tool, id := postToolIdentity(r)
 	// Gate on "did this change anything", not on "is this ours". Cursor installs
 	// its post-MCP event with no matcher, so every read would otherwise scan the

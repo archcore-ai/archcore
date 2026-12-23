@@ -453,19 +453,33 @@ func CodeAlignment(baseDir, filePath string) string {
 	if err != nil {
 		return ""
 	}
-	return renderFileContext(fc)
+	return renderFileContext(fc, "Read these before editing "+fc.Rel+":")
+}
+
+// ChangedFileAlignment is CodeAlignment for a file a command already changed,
+// so the edit cannot wait for the reader. withGeneral false leaves out the
+// documents that apply to every file, for a caller that has shown them.
+func ChangedFileAlignment(baseDir, filePath string, withGeneral bool) string {
+	fc, err := ResolveFileContext(baseDir, filePath)
+	if err != nil {
+		return ""
+	}
+	if !withGeneral {
+		fc.General = slices.DeleteFunc(fc.General, func(row ContextRow) bool { return row.Reason == ReasonGeneral })
+	}
+	return renderFileContext(fc, fc.Rel+" changed. Read these and check the change against them:")
 }
 
 // renderFileContext writes the hook text. It drops rows from the tail — general
 // rows first — until the text fits the rune budget, and states every remainder.
-func renderFileContext(fc FileContext) string {
+func renderFileContext(fc FileContext, lead string) string {
 	matched := min(len(fc.Matched), MaxContextMatched)
 	general := min(len(fc.General), MaxContextGeneral)
 	if matched+general == 0 {
 		return ""
 	}
 	for {
-		text := writeFileContext(fc, matched, general)
+		text := writeFileContext(fc, lead, matched, general)
 		if len([]rune(text)) <= maxAlignmentRunes || matched+general <= 1 {
 			return truncateRunes(text, maxAlignmentRunes)
 		}
@@ -477,9 +491,9 @@ func renderFileContext(fc FileContext) string {
 	}
 }
 
-func writeFileContext(fc FileContext, matched, general int) string {
+func writeFileContext(fc FileContext, lead string, matched, general int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "[Archcore Context] Read these before editing %s:\n", fc.Rel)
+	b.WriteString("[Archcore Context] " + lead + "\n")
 	for _, row := range fc.Matched[:matched] {
 		writeContextRow(&b, row)
 	}

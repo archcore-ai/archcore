@@ -624,13 +624,13 @@ func TestPreToolUse_SessionBelowAProjectRoot(t *testing.T) {
 	}
 	src := filepath.Join(w.a, "src")
 
-	for _, target := range []string{filepath.Join(api, "h.go"), "api/h.go"} {
+	for _, target := range []string{filepath.Join(api, "h.go"), "api/i.go"} {
 		dec := preToolUseHandler(bg(), reqFor(t, "claude-code", src, sessionPayload(t, target)))
 		if dec.deny || strings.Contains(dec.context, "[Archcore Project]") {
 			t.Errorf("target %q: decision = %+v, want no foreign-project note for the session's own project", target, dec)
 		}
-		if !strings.Contains(dec.context, "A API Rule") || !strings.Contains(dec.context, "src/api/h.go") {
-			t.Errorf("target %q: context = %q, want the project's rule for src/api/h.go", target, dec.context)
+		if !strings.Contains(dec.context, "A API Rule") || !strings.Contains(dec.context, "src/api/"+filepath.Base(target)) {
+			t.Errorf("target %q: context = %q, want the project's rule for the file", target, dec.context)
 		}
 	}
 	for _, target := range []string{filepath.Join(w.a, ".archcore", "knowledge", "x.adr.md"), "../.archcore/knowledge/x.adr.md"} {

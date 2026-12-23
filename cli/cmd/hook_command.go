@@ -155,6 +155,7 @@ func deriveDedupKey(r hookRequest) string {
 // sessionStartHandler emits the session recap, deduplicated per session.
 func sessionStartHandler(version string) hookHandler {
 	return func(ctx context.Context, r hookRequest) hookDecision {
+		noteContextLoss(r)
 		context, banner, emitted := handleSessionStartDeduped(
 			ctx, r.baseDir, version, deriveDedupKey(r), defaultSessionStampDir())
 		if !emitted {
@@ -236,8 +237,11 @@ func preToolUseHandler(ctx context.Context, r hookRequest) hookDecision {
 		alignTarget = patchPaths[0]
 	}
 	root := roots.rootOf(alignTarget)
-	if note := advisory.CodeAlignment(root, roots.anchored(alignTarget)); note != "" {
-		notes = append(notes, note)
+	alignTarget = roots.anchored(alignTarget)
+	if hint := newFileHint(r, root, alignTarget); !hint.shown() {
+		if note := advisory.CodeAlignment(root, alignTarget); note != "" && hint.claim() {
+			notes = append(notes, note)
+		}
 	}
 	if len(notes) == 0 {
 		return allowHook()

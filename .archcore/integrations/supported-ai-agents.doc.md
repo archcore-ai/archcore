@@ -175,7 +175,7 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 
 - Config paths: `.claude/settings.json` (hooks), `.mcp.json` (MCP)
 - Hook events: `SessionStart`; `PreToolUse` with matcher `Write|Edit`; `PostToolUse` with the MCP
-  document-tool matcher
+  document-tool matcher and `Bash`
 - Hook commands: `archcore hooks claude-code session-start|pre-tool-use|post-tool-use`
 - MCP format: standard `mcpServers` JSON (`{"command": "archcore", "args": ["mcp"]}`)
 - Instruction file: `CLAUDE.md` (fenced upsert, read natively by Claude Code) and `AGENTS.md` (fenced
@@ -236,7 +236,9 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 - Source: `@cli/internal/agents/codex_cli.go`, `@cli/internal/wiring/hooks_agents.go`
 - Hooks are experimental and off by default (`[features]` with `hooks = true`, spelled
   `codex_hooks = true` before Codex 0.129.0), unavailable on Windows, and project-local hooks load only
-  when the `.codex/` layer is trusted. `hooks install` and `doctor` report these conditions.
+  when the `.codex/` layer is trusted. `hooks install` and `doctor` ask Codex for the state of each
+  hook (`hooks/list` of `codex app-server`) and report only what does not run. Without an answer they
+  report these conditions.
 - `apply_patch` names its files only inside the patch body, so the write guard reads the body rather
   than a file-path argument. [assumption] The key that carries the patch is unverified from this
   repository; `patchText`, `input`, and `patch` are all read.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -312,5 +313,46 @@ func TestPathHistory_NestedProjectKeysByProjectPath(t *testing.T) {
 	}
 	if got["src/a.go"].MovedTo != "src/b.go" {
 		t.Errorf("renamed file = %+v, want target src/b.go relative to the project", got["src/a.go"])
+	}
+}
+
+func TestDirtyFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitCmd := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		path := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitCmd("init", "-q")
+	write("app/a.go", "a")
+	write("app/moved.go", "a long enough body to be recognized as a rename")
+	write("app/clean.go", "c")
+	write("other/x.go", "x")
+	gitCmd("add", ".")
+	gitCmd("commit", "-qm", "x")
+	write("app/a.go", "changed")
+	write("app/deep/new file.go", "n")
+	write("other/x.go", "changed")
+	gitCmd("mv", "app/moved.go", "app/target.go")
+
+	got, err := DirtyFiles(t.Context(), filepath.Join(dir, "app"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	if want := []string{"a.go", "deep/new file.go", "target.go"}; !slices.Equal(got, want) {
+		t.Errorf("DirtyFiles = %q, want %q", got, want)
 	}
 }

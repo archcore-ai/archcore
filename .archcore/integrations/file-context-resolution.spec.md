@@ -10,7 +10,7 @@ tags:
 
 ## Purpose & Scope
 
-This spec defines the file-context result: for one repository file, the ordered, bounded set of `.archcore/` documents that constrain an edit to it. Normative for the engine in @cli/internal/advisory/code_alignment.go and its two renderers: the pre-edit hook (`preToolUseHandler` in @cli/cmd/hook_command.go) and the `for_path` mode of `search_documents` (@cli/internal/mcp/tools/search_documents.go). Dependents: coding agents on every host Archcore wires, the plugin's next-step mod (@plugin/plugins/archcore/hooks/next-step.tsx), and the context-panel pilot.
+This spec defines the file-context result: for one repository file, the ordered, bounded set of `.archcore/` documents that constrain an edit to it. Normative for the engine in @cli/internal/advisory/code_alignment.go and its three renderers: the pre-edit hook (`preToolUseHandler` in @cli/cmd/hook_command.go), the shell-change hook (`changedFilesHandler` in @cli/cmd/hook_file_hint.go), and the `for_path` mode of `search_documents` (@cli/internal/mcp/tools/search_documents.go). Dependents: coding agents on every host Archcore wires, the plugin's next-step mod (@plugin/plugins/archcore/hooks/next-step.tsx), and the context-panel pilot.
 
 Out of scope: the write guard; the other `search_documents` modes; the context address that tells an agent to request this result.
 
@@ -20,7 +20,9 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 - Row fields: `path` (with the `.archcore/` prefix), `type`, `title`, `status`, `source_kind`, `reason`. The `for_path` envelope adds `size` (body bytes without frontmatter), `outline` (H2 headings), and `outline_more` (headings past the outline cap); the hook text does not render them.
 - `reason` values: `file` (the body names the file), `kind` (an accepted `rule` or `cpat` names the file's compound extension, such as `.test.tsx`, or a base name several tracked files share, or a glob such as `Apps/**/*.swift` that matches the file), `directory` (the body names a directory of the file), `general` (an accepted pathless `rule`, `cpat`, or `adr`).
 - Result parts, in order: matched rows (`file`, `kind`, then `directory`), the rules part (accepted `rule` and `cpat` rows whose own scope covers the file, then general rows), one remainder line per part. The general remainder names `adr` in its `list_documents` call only when the cut removed an `adr` row. The hook opens the rules part with the line `Rules that apply to this file:`.
-- Renderings: the hook text, opened by the marker line `[Archcore Context] Read these before editing <file>:`, and the JSON envelope of `search_documents` under `for_path`.
+- Renderings: the pre-edit hook text, opened by the marker line `[Archcore Context] Read these before editing <file>:`; the shell-change hook text, opened by `[Archcore Context] <file> changed. Read these and check the change against them:`; and the JSON envelope of `search_documents` under `for_path`.
+- Compaction signal: the host starts a session with source `compact` or `clear` after it drops context. Claude Code and Codex CLI give the signal.
+- Conversation: the main thread of a session, or one subagent of it, told apart by `agent_id`.
 - Ranked types: `rule`, `cpat`, `adr`, `spec`, `scenario`, `guide`, `doc`, in that priority.
 
 ## Normative Behavior
@@ -39,7 +41,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 12. WHEN the hook renders a non-empty result, the hook MUST open it with one line telling the agent to read the rows before editing.
 13. The hook and the `for_path` mode MUST return the same matched rows, in the same order, for one file and one corpus.
 14. The engine MUST mark a row from a global source as global in both renderings.
-15. WHEN the session already received this exact result for this file, the hook SHOULD emit one reminder line instead of the rows.
+15. WHEN a conversation already received a hint for a file and no compaction signal followed, the hooks MUST NOT emit another hint for that file.
 16. WHEN an accepted `rule` or `cpat` names the compound extension of the edited file, the engine MUST give it reason `kind`.
 17. WHEN two general rows share a type priority, the engine MUST rank a local document above a global one.
 18. WHEN the stem of the edited file is a generic stem, the engine MUST NOT give reason `file` for its bare name.
@@ -49,12 +51,20 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 22. The engine MUST give reason `directory` for a higher directory of the edited file only where the document names that directory as itself. A path or a glob through it does not count.
 23. WHEN `search_documents` renders a `for_path` row, the handler MUST add `size`, `outline`, and `outline_more`.
 24. The engine MUST rank every general `rule` and `cpat` row above every general `adr` row.
+25. WHEN a Claude Code `Bash` call completes, the shell-change hook MUST emit a hint for each file under the project root that changed since the previous `Bash` call of the conversation, within the caps below.
+26. The shell-change hook MUST take the changed files from the git working tree, never from the command text.
+27. WHEN more than 3 changed files await a hint, the shell-change hook MUST state the count of the files it did not check.
+28. WHEN a conversation already received general rows from the shell-change hook, the hook MUST omit general rows.
+29. IF the host gives no compaction signal or the payload names no session, THEN the pre-edit hook MUST emit the hint on every edit.
 
 ## Constraints & Invariants
 
 - Constraint: matched rows MUST NOT exceed 5, so five documents fit the hook budget with their titles.
 - Constraint: general rows MUST NOT exceed 10.
-- Constraint: the hook text MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
+- Constraint: the hint of one file MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
+- Constraint: the shell-change hook emits at most 3 hints per call and starts no hint after 1 second. Without a previous `Bash` call, its window is the reported `duration_ms` plus 2 seconds.
+- Constraint: the shell-change hook does not see a change the same command committed, a deleted file, or a file whose modification time the command kept. A change by another process inside the window is named too.
+- Constraint: on 2026-12-23 the shell-change hook took a median of 86 ms in a field repository of about 17 000 tracked files and 16 to 26 ms in three smaller ones, without the plugin launcher, which took 53 ms.
 - Constraint: a row `outline` holds at most 8 H2 headings of at most 40 runes each, so outlines cannot spend the response budget.
 - Constraint: the `for_path` response MUST NOT exceed 8 000 characters. Copilot in VS Code stores a result over 8 × 1 024 characters in a file.
 - Constraint: the hook computation MUST finish inside the one-second host budget of the hook runtime contract.
@@ -74,8 +84,9 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 3. IF `for_path` names an absolute path with no ancestor directory holding `.archcore/`, THEN `search_documents` MUST return an error that holds no absolute path and names the `project` argument.
 3a. IF `for_path` names a relative path that escapes the project root, THEN `search_documents` MUST return an error that holds no absolute path.
 4. IF one document cannot be read, THEN the engine MUST skip it and keep the other rows.
+4a. IF git cannot list the changed files, THEN the shell-change hook MUST emit nothing.
 5. IF the engine cannot list the tracked files, THEN the engine MUST apply only behavior 18 to bare names.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–14 and 16–24, holds every constraint and invariant, and degrades per the failure rules. Behavior 15 is conformant when absent; a session stamp hides the rows after `/compact`, so it waits for a compaction signal.
+An implementation is conformant when it satisfies behaviors 1–29, holds every constraint and invariant, and degrades per the failure rules. @cli/cmd/hook_file_hint_test.go pins behaviors 15 and 25–29.
