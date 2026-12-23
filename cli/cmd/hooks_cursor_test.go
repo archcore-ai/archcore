@@ -13,7 +13,7 @@ func TestRunHooksInstallForAgent_CursorAlsoInstallsMCP(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 
-	if err := runHooksInstallForAgent(base, agents.Cursor); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.Cursor); err != nil {
 		t.Fatalf("runHooksInstallForAgent: %v", err)
 	}
 

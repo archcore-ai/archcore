@@ -1,0 +1,238 @@
+package wiring
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"archcore-cli/internal/xdg"
+)
+
+// Codex skips a hook the user has not approved and reports nothing, so the only
+// reliable answer to "do these hooks run?" is Codex's own hook listing —
+// report-effective-hook-state.rule §4.
+
+// codexQueryTimeout bounds one exchange with the Codex app server. It protects
+// the wait of `doctor` and `hooks install`; codex 0.180.0 answered in 0.1–0.3 s.
+const codexQueryTimeout = 3 * time.Second
+
+// codexQueryWaitDelay bounds how long Wait blocks on pipes a grandchild of the
+// codex launcher still holds, so the timeout above stays a bound.
+const codexQueryWaitDelay = 100 * time.Millisecond
+
+// maxCodexAnswer bounds the listing kept in memory; its size grows with the
+// hooks the user configured, which this process does not control.
+const maxCodexAnswer = 4 << 20
+
+// codexPluginHookPrefix opens the plugin id of every hook the Archcore plugin
+// ships, whichever marketplace delivered it.
+const codexPluginHookPrefix = "archcore@"
+
+// codexHookEvents are the events archcore registers on Codex, in Codex's spelling.
+var codexHookEvents = []string{"sessionStart", "preToolUse", "postToolUse"}
+
+// codexHook is one entry of the hooks/list answer. The struct reads a wire
+// format Codex owns, so unknown fields and values pass through.
+type codexHook struct {
+	EventName   string `json:"eventName"`
+	Command     string `json:"command"`
+	Source      string `json:"source"`
+	PluginID    string `json:"pluginId"`
+	Enabled     bool   `json:"enabled"`
+	TrustStatus string `json:"trustStatus"`
+}
+
+func (h codexHook) fromPlugin() bool { return strings.HasPrefix(h.PluginID, codexPluginHookPrefix) }
+
+func (h codexHook) isArchcore() bool {
+	return h.fromPlugin() || strings.Contains(h.Command, archcoreHookMarker)
+}
+
+func (h codexHook) approved() bool { return h.TrustStatus == "trusted" || h.TrustStatus == "managed" }
+
+// listCodexHooks asks Codex which hooks it sees for a session in baseDir.
+func listCodexHooks(ctx context.Context, baseDir string) ([]codexHook, error) {
+	bin, err := exec.LookPath("codex")
+	if err != nil {
+		return nil, fmt.Errorf("locating codex: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, codexQueryTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, bin, "app-server")
+	cmd.WaitDelay = codexQueryWaitDelay
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("opening codex stdin: %w", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("opening codex stdout: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("starting codex app-server: %w", err)
+	}
+	// The npm launcher starts the real binary as a child, so killing the launcher
+	// leaves the pipe open and the read below blocked.
+	stop := context.AfterFunc(ctx, func() { _ = stdout.Close() })
+	defer func() {
+		stop()
+		// Codex drops an unanswered request when stdin closes and exits on it.
+		_ = stdin.Close()
+		_ = cmd.Wait()
+	}()
+
+	requests := json.NewEncoder(stdin)
+	for _, req := range []map[string]any{
+		{"id": 1, "method": "initialize", "params": map[string]any{
+			"clientInfo": map[string]string{"name": "archcore", "version": "0"},
+		}},
+		{"method": "initialized"},
+		{"id": 2, "method": "hooks/list", "params": map[string]any{"cwds": []string{baseDir}}},
+	} {
+		if err := requests.Encode(req); err != nil {
+			return nil, fmt.Errorf("asking codex for its hooks: %w", err)
+		}
+	}
+	return readCodexHooks(stdout)
+}
+
+var errCodexNoListing = errors.New("codex returned no hook listing")
+
+// readCodexHooks reads the answer to request 2, past every other message.
+func readCodexHooks(r io.Reader) ([]codexHook, error) {
+	messages := json.NewDecoder(io.LimitReader(r, maxCodexAnswer))
+	for {
+		var msg struct {
+			ID     any `json:"id"`
+			Result struct {
+				Data []struct {
+					Hooks []codexHook `json:"hooks"`
+				} `json:"data"`
+			} `json:"result"`
+		}
+		if err := messages.Decode(&msg); err != nil {
+			return nil, fmt.Errorf("reading the codex hook listing: %w", err)
+		}
+		if msg.ID != float64(2) {
+			continue
+		}
+		if len(msg.Result.Data) == 0 {
+			return nil, errCodexNoListing // a Codex without hooks/list answers with an error object
+		}
+		return msg.Result.Data[0].Hooks, nil
+	}
+}
+
+// codexProjectNote says why Codex does not run the hooks archcore wrote into
+// baseDir, or "" when it runs every one of them.
+func codexProjectNote(hooks []codexHook) string {
+	hooks = slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.isArchcore() })
+	idle := idleCodexEvents(hooks)
+	if len(idle) == 0 {
+		return ""
+	}
+	listed := slices.ContainsFunc(hooks, func(h codexHook) bool { return h.Source == "project" })
+	if !listed {
+		return "Codex CLI: hooks are written, but Codex does not load them. Trust this project in Codex, check that `codex features list` shows hooks as true, then approve the Archcore hooks in `/hooks`."
+	}
+	return "Codex CLI: Archcore hooks do not run (" + strings.Join(idle, ", ") + "). " + codexRemedy(hooks, idle)
+}
+
+// idleCodexEvents returns the archcore events for which no hook in hooks runs.
+func idleCodexEvents(hooks []codexHook) []string {
+	return slices.DeleteFunc(slices.Clone(codexHookEvents), func(event string) bool {
+		return slices.ContainsFunc(hooks, func(h codexHook) bool {
+			return h.EventName == event && h.Enabled && h.approved()
+		})
+	})
+}
+
+func codexRemedy(hooks []codexHook, idle []string) string {
+	waits := func(match func(codexHook) bool) bool {
+		return slices.ContainsFunc(hooks, func(h codexHook) bool {
+			return slices.Contains(idle, h.EventName) && match(h)
+		})
+	}
+	switch {
+	case waits(func(h codexHook) bool { return h.Enabled && !h.approved() }):
+		return "Codex waits for your approval: open Codex in this project, run `/hooks`, and approve them."
+	case waits(func(h codexHook) bool { return !h.Enabled }):
+		return "They are switched off: open Codex in this project, run `/hooks`, and enable them."
+	}
+	return "Run `archcore hooks install --agent codex-cli` to write the missing ones."
+}
+
+// DescribeCodexPluginHooks reports plugin hooks Codex does not run, or "" when
+// they run, when no plugin ships them, or when Codex gives no answer: archcore
+// wrote no config here, so an unknown state is no claim to correct —
+// report-effective-hook-state.rule §10.
+//
+// A plugin hook is approved by a hash of the whole plugin, so each plugin
+// update ends the approval. A project hook is approved by its own declaration
+// and keeps it (observed on codex 0.180.0).
+func DescribeCodexPluginHooks(ctx context.Context, baseDir string) string {
+	if !codexRunsHooks || !codexPluginInstalled() {
+		return ""
+	}
+	hooks, err := listCodexHooks(ctx, baseDir)
+	if err != nil {
+		return ""
+	}
+	hooks = slices.DeleteFunc(hooks, func(h codexHook) bool { return !h.fromPlugin() })
+	idle := idleCodexEvents(hooks)
+	if len(hooks) == 0 || len(idle) == 0 {
+		return ""
+	}
+	return "Codex CLI: hooks of the Archcore plugin do not run (" + strings.Join(idle, ", ") + "). " +
+		codexRemedy(hooks, idle) +
+		" Each plugin update ends this approval. To approve once per project, run `archcore hooks install --agent codex-cli` there and approve those hooks instead."
+}
+
+func codexPluginInstalled() bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	budget := pluginScanBudget
+	root := filepath.Join(xdg.HostConfigDir("CODEX_HOME", filepath.Join(home, ".codex")), "plugins")
+	_, found := scanForPlugin(root, "", pluginScanDepth, &budget)
+	return found
+}
+
+// codexHookNotes reports what keeps a written Codex config inert. Codex's own
+// listing decides; the generic notes stand in when Codex gives no answer.
+func codexHookNotes(ctx context.Context, baseDir string) []string {
+	if !codexRunsHooks {
+		return []string{"Codex CLI: hooks are written but will not run — Codex does not support hooks on Windows."}
+	}
+
+	var notes []string
+	switch state, err := codexHooksSetting(); {
+	case err != nil:
+		notes = append(notes, "Codex CLI: hooks are written. Treat them as inactive because the hooks setting could not be read. Repair config.toml, then run `codex features list`. If hooks are disabled, run `codex --enable hooks`.")
+	case state == "false":
+		notes = append(notes, "Codex CLI: hooks are written but disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`.")
+	default:
+		// Advisory read: without an answer the generic notes below stand.
+		if hooks, err := listCodexHooks(ctx, baseDir); err == nil {
+			if note := codexProjectNote(hooks); note != "" {
+				return []string{note}
+			}
+			return nil
+		}
+		if state == "" {
+			notes = append(notes, "Codex CLI: hooks are written without an explicit hooks setting. Treat them as inactive until `codex features list` confirms they are enabled. If disabled, run `codex --enable hooks`.")
+		}
+	}
+	return append(notes,
+		"Codex CLI: trust the project's .codex/ layer and approve the hooks in `/hooks` before using them.")
+}

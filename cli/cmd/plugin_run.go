@@ -192,6 +192,24 @@ func reportSelfCausedPluginConflict(w io.Writer, verb plugin.Verb, outcome plugi
 	return true
 }
 
+// reportCodexPluginHooks says when Codex stopped running the plugin hooks an
+// update replaced: Codex ties the approval to the plugin's content, and skips
+// the hooks without a word (report-effective-hook-state.rule §11).
+func reportCodexPluginHooks(ctx context.Context, w io.Writer, verb plugin.Verb, outcome pluginRunOutcome) {
+	if verb != plugin.VerbUpdate || !pluginActionSucceeded(outcome.Results, plugin.HostCodexCLI) {
+		return
+	}
+	// Plugin hooks are the same in every directory, so an unreadable working
+	// directory only costs the note (advisory).
+	dir, err := os.Getwd()
+	if err != nil {
+		return
+	}
+	if note := wiring.DescribeCodexPluginHooks(ctx, dir); note != "" {
+		fmt.Fprintln(w, display.WarnLine(note))
+	}
+}
+
 // pluginVerbLeavesAPluginInstalled separates the verbs that end with a plugin on
 // the machine from removal, which takes one away.
 func pluginVerbLeavesAPluginInstalled(verb plugin.Verb) bool {

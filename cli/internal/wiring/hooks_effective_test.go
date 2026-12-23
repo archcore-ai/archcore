@@ -14,6 +14,7 @@ func seedCodexConfig(t *testing.T, content string) {
 	t.Setenv("HOME", home)
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
 	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	t.Setenv("PATH", t.TempDir()) // no codex to ask unless the test adds one
 	if content == "" {
 		return
 	}
@@ -190,11 +191,11 @@ func TestCodexHookNotesDistinguishDefaultAndDisabled(t *testing.T) {
 		t.Skip("hooks unavailable on this platform")
 	}
 	seedCodexConfig(t, "")
-	if msg := strings.Join(codexHookNotes(), " "); strings.Contains(msg, "will not run") || !strings.Contains(msg, "codex features list") || !strings.Contains(msg, "/hooks") {
+	if msg := strings.Join(codexHookNotes(t.Context(), t.TempDir()), " "); strings.Contains(msg, "will not run") || !strings.Contains(msg, "codex features list") || !strings.Contains(msg, "/hooks") {
 		t.Errorf("default: %s", msg)
 	}
 	seedCodexConfig(t, "features.hooks = false\n")
-	if msg := strings.Join(codexHookNotes(), " "); !strings.Contains(msg, "disabled") {
+	if msg := strings.Join(codexHookNotes(t.Context(), t.TempDir()), " "); !strings.Contains(msg, "disabled") {
 		t.Errorf("disabled: %s", msg)
 	}
 }
@@ -205,7 +206,7 @@ func TestCodexUnreadableFeatureStateIsInert(t *testing.T) {
 	}
 	for _, input := range []string{"[features", "features.hooks = 'yes'", "features = 1"} {
 		seedCodexConfig(t, input)
-		msg := strings.Join(codexHookNotes(), " ")
+		msg := strings.Join(codexHookNotes(t.Context(), t.TempDir()), " ")
 		for _, want := range []string{"written", "inactive", "config.toml", "codex features list"} {
 			if !strings.Contains(msg, want) {
 				t.Errorf("config %q: missing %q in %q", input, want, msg)

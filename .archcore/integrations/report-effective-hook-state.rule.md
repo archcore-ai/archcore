@@ -16,8 +16,11 @@ Writing a config file and reporting success is honest only when the host will re
 2. IF a host cannot run the written hooks, THEN the CLI MUST state that the file was written, state
    why the hooks are inert, and name the action that enables them.
 3. WHEN `doctor` inspects a wired host, the CLI MUST apply requirements 1 and 2.
-4. WHEN the CLI wires Codex CLI, the CLI MUST report the state of the hooks feature flag, the Windows
-   limitation, and the `.codex/` trust requirement.
+4. WHEN the CLI reports on wired Codex CLI hooks, the CLI MUST take the hook state from the
+   `hooks/list` answer of `codex app-server`.
+4a. IF Codex gives no `hooks/list` answer, THEN the CLI MUST report the state of the hooks feature
+   flag, the Windows limitation, and the `.codex/` trust requirement.
+4b. The CLI MUST NOT approve a Codex hook on behalf of the user.
 5. WHEN the CLI wires Copilot, the CLI MUST report that pre-write context injection is unavailable on
    that host.
 6. WHEN the CLI wires Gemini CLI, the CLI MUST report that its tool events come from the published
@@ -27,6 +30,11 @@ Writing a config file and reporting success is honest only when the host will re
 8. The CLI MUST print nothing for a host whose wiring works as installed.
 9. A host counts as wired only when its config file holds a hook command archcore wrote. `doctor`
    MUST skip every other host, and MUST NOT claim the wired hosts are healthy when it examined none.
+   Requirement 10 is the one exception.
+10. IF Codex lists hooks of the Archcore plugin and runs none for an event archcore registers, THEN
+   `doctor` MUST report that in a project without archcore-written Codex hooks.
+11. WHEN `archcore update` or `archcore plugin update` updates the plugin on Codex, the CLI MUST
+   report each plugin hook event Codex no longer runs.
 
 ## Rationale
 
@@ -38,6 +46,13 @@ document rather than a probe.
 Reporting "installed" in any of these cases is a claim the user discovers is false weeks later, while
 wondering why nothing ever fires. The failure is silent by construction: no error appears anywhere,
 because nothing ran.
+
+Requirement 4 asks Codex because Codex skips an unapproved hook and prints nothing. The answer took
+0.1 to 0.3 seconds on Codex CLI 0.180.0; `codexQueryTimeout` bounds it at 3 seconds. Codex 0.180.0
+approves a plugin hook by a hash of the whole plugin, so each plugin update ends the approval, which
+is why requirement 11 exists. It approves a project hook by the hook's own declaration, so that
+approval survives an update. The report therefore names
+`archcore hooks install --agent codex-cli` as the durable route.
 
 Requirement 7 follows from what the question means. "Can this run?" answered from an unreadable
 config is not "yes" — it is "unknown", and the useful default for a diagnostic is the answer that
@@ -59,6 +74,8 @@ Good: `Codex CLI: hooks are written but will not run — the hooks feature is ex
 ## Enforcement
 
 - `@cli/internal/wiring/hooks_effective.go` — `DescribeEffectiveHooks` returns the notes for one agent; an empty result means the wiring works.
+- `@cli/internal/wiring/codex_hooks.go` — the `hooks/list` exchange and the Codex notes;
+  `@cli/internal/wiring/codex_hooks_test.go` pins each state, the fallback, and the timeout.
 - `@cli/internal/wiring/hooks_agents.go` — "is this host wired?" reads the same path map the installers write through, so the two cannot drift.
 - `@cli/cmd/hooks.go` and `@cli/cmd/doctor.go` — the callers; `doctor` applies requirement 9 before reporting.
 - A host added to `hooksInstallers` without a matching entry in `hookConfigPaths` is never reported

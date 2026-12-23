@@ -95,6 +95,7 @@ func runUpdateCheck(ctx context.Context, w io.Writer, version string, u *update.
 func runPluginUpdateStep(ctx context.Context, out io.Writer) {
 	outcome := runPluginActions(ctx, out, pluginRunOptions{Verb: plugin.VerbUpdate})
 	reportSelfCausedPluginConflict(out, plugin.VerbUpdate, outcome)
+	reportCodexPluginHooks(ctx, out, plugin.VerbUpdate, outcome)
 }
 
 // --- telemetry on the manual path --------------------------------------------

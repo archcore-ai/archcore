@@ -13,7 +13,7 @@ func TestRunHooksInstallForAgent_CopilotAlsoInstallsMCP(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 
-	if err := runHooksInstallForAgent(base, agents.Copilot); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.Copilot); err != nil {
 		t.Fatalf("runHooksInstallForAgent: %v", err)
 	}
 

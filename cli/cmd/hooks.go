@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -39,8 +40,8 @@ func newHooksCmd(version string) *cobra.Command {
 
 // printEffectiveHookNotes reports whether a host will actually read the config
 // just written for it. Silence means it will.
-func printEffectiveHookNotes(baseDir string, id agents.AgentID) {
-	for _, note := range wiring.DescribeEffectiveHooks(baseDir, id) {
+func printEffectiveHookNotes(ctx context.Context, baseDir string, id agents.AgentID) {
+	for _, note := range wiring.DescribeEffectiveHooks(ctx, baseDir, id) {
 		fmt.Println(display.WarnLine(note))
 	}
 }
@@ -105,9 +106,9 @@ func newHooksInstallCmd() *cobra.Command {
 			}
 
 			if agentFlag != "" {
-				return runHooksInstallForAgent(cwd, agents.AgentID(agentFlag))
+				return runHooksInstallForAgent(cmd.Context(), cwd, agents.AgentID(agentFlag))
 			}
-			return runHooksInstallAutoDetect(cwd)
+			return runHooksInstallAutoDetect(cmd.Context(), cwd)
 		},
 	}
 
@@ -117,7 +118,7 @@ func newHooksInstallCmd() *cobra.Command {
 	return cmd
 }
 
-func runHooksInstallForAgent(baseDir string, id agents.AgentID) error {
+func runHooksInstallForAgent(ctx context.Context, baseDir string, id agents.AgentID) error {
 	agent, err := agentByID(id)
 	if err != nil {
 		return err
@@ -131,7 +132,7 @@ func runHooksInstallForAgent(baseDir string, id agents.AgentID) error {
 		// auto-detect path (installAgents).
 		fmt.Println(display.WarnLine(noHookWiringNote(agent)))
 	} else {
-		printEffectiveHookNotes(baseDir, agent.ID)
+		printEffectiveHookNotes(ctx, baseDir, agent.ID)
 		printPluginConflictNote()
 	}
 	return installMCPForAgent(baseDir, agent)
@@ -139,7 +140,7 @@ func runHooksInstallForAgent(baseDir string, id agents.AgentID) error {
 
 // runHooksInstallAutoDetect detects agents and installs hooks + MCP config
 // for all that support them. If none detected, prompts the user.
-func runHooksInstallAutoDetect(baseDir string) error {
+func runHooksInstallAutoDetect(ctx context.Context, baseDir string) error {
 	sel, err := resolveAgents(baseDir)
 	if err != nil {
 		fmt.Println(display.WarnLine(fmt.Sprintf("agent picker failed: %v", err)))
@@ -152,7 +153,7 @@ func runHooksInstallAutoDetect(baseDir string) error {
 		return nil
 	}
 
-	installAgents(baseDir, sel.agents, true)
+	installAgents(ctx, baseDir, sel.agents, true)
 	return nil
 }
 
@@ -170,7 +171,7 @@ func runHooksInstallAutoDetect(baseDir string) error {
 //
 // The return value is whether any agent got hooks, which is the other half of
 // that decision — an agent set with no hook wiring has no overlap to report.
-func installAgents(baseDir string, list []*agents.Agent, reportOverlap bool) (anyHooks bool) {
+func installAgents(ctx context.Context, baseDir string, list []*agents.Agent, reportOverlap bool) (anyHooks bool) {
 	for _, agent := range list {
 		installed, err := wiring.InstallHooksForAgent(baseDir, agent)
 		if err != nil {
@@ -179,7 +180,7 @@ func installAgents(baseDir string, list []*agents.Agent, reportOverlap bool) (an
 			fmt.Println(display.Dim.Render("  " + noHookWiringNote(agent)))
 		} else {
 			anyHooks = true
-			printEffectiveHookNotes(baseDir, agent.ID)
+			printEffectiveHookNotes(ctx, baseDir, agent.ID)
 		}
 		if err := installMCPForAgent(baseDir, agent); err != nil {
 			fmt.Println(display.WarnLine(fmt.Sprintf("%s MCP: %v", agent.DisplayName, err)))

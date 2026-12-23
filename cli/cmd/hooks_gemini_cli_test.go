@@ -13,7 +13,7 @@ func TestRunHooksInstallForAgent_GeminiCLIAlsoInstallsMCP(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 
-	if err := runHooksInstallForAgent(base, agents.GeminiCLI); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.GeminiCLI); err != nil {
 		t.Fatalf("runHooksInstallForAgent: %v", err)
 	}
 

@@ -641,7 +641,7 @@ func TestInitPrintsOneOverlapNoticeAtMost(t *testing.T) {
 			// the notice under test is never reached at all.
 			project := setupArchcoreDir(t)
 			stdout := captureStdout(t, func() {
-				anyHooks := installAgents(project, list, false)
+				anyHooks := installAgents(bg(), project, list, false)
 				if !deliverPlugins(t.Context(), &out, "", list, tt.printOnly) && anyHooks {
 					printPluginConflictNote()
 				}

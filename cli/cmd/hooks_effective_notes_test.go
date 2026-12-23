@@ -35,7 +35,7 @@ func TestInstallAgents_PluginNoticePrintedOnce(t *testing.T) {
 		agents.ByID(agents.Cursor),
 		agents.ByID(agents.GeminiCLI),
 	}
-	out := captureStdout(t, func() { installAgents(base, list, true) })
+	out := captureStdout(t, func() { installAgents(bg(), base, list, true) })
 
 	if n := strings.Count(out, "An Archcore plugin is installed"); n != 1 {
 		t.Errorf("plugin notice printed %d times, want 1:\n%s", n, out)
@@ -51,7 +51,7 @@ func TestInstallAgents_NoPluginNoPluginNotice(t *testing.T) {
 	base := setupArchcoreDir(t)
 
 	out := captureStdout(t, func() {
-		installAgents(base, []*agents.Agent{agents.ByID(agents.ClaudeCode)}, true)
+		installAgents(bg(), base, []*agents.Agent{agents.ByID(agents.ClaudeCode)}, true)
 	})
 
 	if strings.Contains(out, "An Archcore plugin is installed") {
@@ -69,11 +69,11 @@ func TestReportEffectiveHooks_SaysSomethingEitherWay(t *testing.T) {
 	base := setupArchcoreDir(t)
 	// doctor reports on detected agents, so the host's marker has to be there.
 	seedConfig(t, base, ".github/copilot-instructions.md", "# instructions\n")
-	if err := runHooksInstallForAgent(base, agents.Copilot); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.Copilot); err != nil {
 		t.Fatal(err)
 	}
 
-	out := captureStdout(t, func() { reportEffectiveHooks(base) })
+	out := captureStdout(t, func() { reportEffectiveHooks(bg(), base) })
 
 	if strings.TrimSpace(out) == "" {
 		t.Error("doctor said nothing about whether the wired hosts can act on their hooks")
@@ -100,7 +100,7 @@ func TestReportEffectiveHooks_OnlyWiredHosts(t *testing.T) {
 		t.Setenv("USERPROFILE", home)
 		base := setupArchcoreDir(t)
 
-		out := captureStdout(t, func() { reportEffectiveHooks(base) })
+		out := captureStdout(t, func() { reportEffectiveHooks(bg(), base) })
 
 		if strings.Contains(out, reassurance) {
 			t.Errorf("claimed the wired hosts are healthy with no host wired:\n%s", out)
@@ -116,7 +116,7 @@ func TestReportEffectiveHooks_OnlyWiredHosts(t *testing.T) {
 		seedConfig(t, base, ".codex/config.toml", "# codex\n")
 		seedConfig(t, base, ".claude/settings.json", `{"permissions":{"allow":[]}}`)
 
-		out := captureStdout(t, func() { reportEffectiveHooks(base) })
+		out := captureStdout(t, func() { reportEffectiveHooks(bg(), base) })
 
 		if strings.TrimSpace(out) != "" {
 			t.Errorf("reported on hooks that were never installed:\n%s", out)
@@ -128,11 +128,11 @@ func TestReportEffectiveHooks_OnlyWiredHosts(t *testing.T) {
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home)
 		base := setupArchcoreDir(t)
-		if err := runHooksInstallForAgent(base, agents.ClaudeCode); err != nil {
+		if err := runHooksInstallForAgent(bg(), base, agents.ClaudeCode); err != nil {
 			t.Fatal(err)
 		}
 
-		out := captureStdout(t, func() { reportEffectiveHooks(base) })
+		out := captureStdout(t, func() { reportEffectiveHooks(bg(), base) })
 
 		if !strings.Contains(out, reassurance) {
 			t.Errorf("a wired, healthy host produced no report:\n%s", out)

@@ -26,7 +26,7 @@ func TestRunHooksInstallForAgent_AlsoInstallsMCP(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 
-	if err := runHooksInstallForAgent(base, agents.ClaudeCode); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.ClaudeCode); err != nil {
 		t.Fatalf("runHooksInstallForAgent: %v", err)
 	}
 
@@ -53,7 +53,7 @@ func TestRunHooksInstallAutoDetect_InstallsForPickedAgents(t *testing.T) {
 	base := setupArchcoreDir(t)
 	withPickAgents(t, agentSelection{outcome: outcomePicked, agents: []*agents.Agent{agents.ByID(agents.ClaudeCode)}})
 
-	if err := runHooksInstallAutoDetect(base); err != nil {
+	if err := runHooksInstallAutoDetect(bg(), base); err != nil {
 		t.Fatalf("runHooksInstallAutoDetect: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(base, ".claude", "settings.json")); err != nil {
@@ -72,7 +72,7 @@ func TestRunHooksInstallAutoDetect_PickerFailureIsSoft(t *testing.T) {
 		return agentSelection{}, errors.New("tty unavailable")
 	})
 
-	if err := runHooksInstallAutoDetect(base); err != nil {
+	if err := runHooksInstallAutoDetect(bg(), base); err != nil {
 		t.Fatalf("picker failure must be soft, got: %v", err)
 	}
 }
@@ -81,7 +81,7 @@ func TestRunHooksInstallAutoDetect_PickerFailureIsSoft(t *testing.T) {
 func TestRunHooksInstallForAgent_UnknownAgent(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
-	err := runHooksInstallForAgent(base, "no-such-agent")
+	err := runHooksInstallForAgent(bg(), base, "no-such-agent")
 	if err == nil || !strings.Contains(err.Error(), "unknown agent") {
 		t.Fatalf("error = %v, want unknown-agent error", err)
 	}
@@ -92,7 +92,7 @@ func TestRunHooksInstallForAgent_UnknownAgent(t *testing.T) {
 func TestRunHooksInstallForAgent_HooklessAgentGetsMCP(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
-	if err := runHooksInstallForAgent(base, agents.Cline); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.Cline); err != nil {
 		t.Fatalf("hookless agent install must succeed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(base, ".claude", "settings.json")); !os.IsNotExist(err) {

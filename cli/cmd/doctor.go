@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -90,7 +91,7 @@ func newDoctorCmd(version string) *cobra.Command {
 			// it. This belongs in the diagnosis, not in --fix: a config that a
 			// host silently ignores is exactly what doctor exists to surface,
 			// and reporting it here means a plain `doctor` says so too.
-			reportEffectiveHooks(cwd)
+			reportEffectiveHooks(ctx, cwd)
 
 			reportInstructionBlocks(os.Stdout, cwd)
 
@@ -142,14 +143,23 @@ func newDoctorCmd(version string) *cobra.Command {
 // about Codex configuration it does not have, and, with nothing wired at all,
 // still claimed its wired hosts were healthy. The rule scopes this to a wired
 // host (report-effective-hook-state.rule, requirement 3).
-func reportEffectiveHooks(baseDir string) {
-	printed, wired := false, 0
+func reportEffectiveHooks(ctx context.Context, baseDir string) {
+	printed, wired, codexWired := false, 0, false
 	for _, agent := range agents.Detect(baseDir) {
 		if !wiring.CarriesArchcoreHooks(baseDir, agent.ID) {
 			continue
 		}
 		wired++
-		for _, note := range wiring.DescribeEffectiveHooks(baseDir, agent.ID) {
+		codexWired = codexWired || agent.ID == agents.CodexCLI
+		for _, note := range wiring.DescribeEffectiveHooks(ctx, baseDir, agent.ID) {
+			fmt.Println(display.WarnLine(note))
+			printed = true
+		}
+	}
+	// The plugin wires Codex machine-wide, so a project without hooks of its own
+	// still depends on them (report-effective-hook-state.rule §10).
+	if !codexWired {
+		if note := wiring.DescribeCodexPluginHooks(ctx, baseDir); note != "" {
 			fmt.Println(display.WarnLine(note))
 			printed = true
 		}

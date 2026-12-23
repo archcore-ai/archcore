@@ -176,7 +176,7 @@ func TestRunInit_InstallsHooksAndMCP(t *testing.T) {
 	if _, err := runInit(context.Background(), base, settings); err != nil {
 		t.Fatalf("runInit: %v", err)
 	}
-	if err := runHooksInstallForAgent(base, agents.ClaudeCode); err != nil {
+	if err := runHooksInstallForAgent(bg(), base, agents.ClaudeCode); err != nil {
 		t.Fatalf("runHooksInstallForAgent: %v", err)
 	}
 
@@ -232,7 +232,7 @@ func TestRunInit_HooksIdempotent(t *testing.T) {
 
 	// Run hooks install twice.
 	for i := range 2 {
-		if err := runHooksInstallForAgent(base, agents.ClaudeCode); err != nil {
+		if err := runHooksInstallForAgent(bg(), base, agents.ClaudeCode); err != nil {
 			t.Fatalf("runHooksInstallForAgent call %d: %v", i+1, err)
 		}
 	}
@@ -543,7 +543,7 @@ func installFromPicker(t *testing.T, baseDir string) {
 		printAgentSelectionStatus(sel)
 		return
 	}
-	installAgents(baseDir, sel.agents, true)
+	installAgents(bg(), baseDir, sel.agents, true)
 }
 
 // TestSelectAgentsForInit_PreselectsDetected pins that interactive init opens the

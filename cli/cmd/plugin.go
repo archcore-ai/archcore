@@ -146,6 +146,7 @@ func newPluginVerbCmd(f *pluginFlags, use, short string, verb plugin.Verb) *cobr
 			// for the hosts an update skipped, and a removal that did not happen
 			// leaves the machine as the user already has it.
 			reportSelfCausedPluginConflict(out, verb, outcome)
+			reportCodexPluginHooks(cmd.Context(), out, verb, outcome)
 			return pluginExit(outcome)
 		},
 	}

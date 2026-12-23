@@ -216,7 +216,7 @@ func newInitCmd(version string) *cobra.Command {
 				// true depends on whether the delivery step below installs a
 				// plugin, and printing from both places emitted the two
 				// contradicting each other.
-				anyHooks := installAgents(cwd, sel.agents, false)
+				anyHooks := installAgents(ctx, cwd, sel.agents, false)
 				maybeInstallInstructions(cwd, sel.agents)
 				// Wiring is the same for both selections; delivery is not. A
 				// detected host reached this line without a screen and without a
@@ -305,7 +305,7 @@ func runInitForAgents(ctx context.Context, baseDir string, agentIDs []string, ve
 		fmt.Println(display.CheckLine("Existing .archcore/ kept (settings untouched)"))
 	}
 
-	anyHooks := installAgents(baseDir, list, false)
+	anyHooks := installAgents(ctx, baseDir, list, false)
 	installInstructionsForAgents(baseDir, list)
 	// The flag named the hosts, so it carries their plugins too, with or without
 	// a terminal — plugin-delivery.spec §6 and §11. A CI variable is the one

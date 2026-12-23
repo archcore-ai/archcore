@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,12 +25,12 @@ import (
 // Nothing here depends on the other agents, so a caller installing several
 // reports the plugin overlap separately (DescribePluginConflict) rather than
 // repeating it per agent.
-func DescribeEffectiveHooks(baseDir string, id agents.AgentID) []string {
+func DescribeEffectiveHooks(ctx context.Context, baseDir string, id agents.AgentID) []string {
 	// Only hosts with a documented limitation have a note; the rest return nil, which is the default arm.
 	//exhaustive:ignore
 	switch id {
 	case agents.CodexCLI:
-		return codexHookNotes()
+		return codexHookNotes(ctx, baseDir)
 	case agents.Copilot:
 		notes := []string{
 			"Copilot: pre-write context injection is unavailable — its preToolUse event carries only a permission decision, so the write guard runs but the code-alignment hint does not.",
@@ -82,30 +83,6 @@ func DescribeSelfCausedPluginConflict() string {
 	}
 	return fmt.Sprintf(
 		"The Archcore plugin is installed and current (%s). Its own hooks and these may both fire in the session that is already open, so expect duplicated context there. Restart the host session to clear it.", p)
-}
-
-// codexHookNotes reports the three conditions that can leave a written Codex
-// config inert.
-func codexHookNotes() []string {
-	var notes []string
-
-	if !codexRunsHooks {
-		notes = append(notes,
-			"Codex CLI: hooks are written but will not run — Codex does not support hooks on Windows.")
-		return notes
-	}
-
-	switch state, err := codexHooksSetting(); {
-	case err != nil:
-		notes = append(notes, "Codex CLI: hooks are written. Treat them as inactive because the hooks setting could not be read. Repair config.toml, then run `codex features list`. If hooks are disabled, run `codex --enable hooks`.")
-	case state == "false":
-		notes = append(notes, "Codex CLI: hooks are written but disabled in your user config. Set hooks = true under [features] or run `codex --enable hooks`.")
-	case state == "":
-		notes = append(notes, "Codex CLI: hooks are written without an explicit hooks setting. Treat them as inactive until `codex features list` confirms they are enabled. If disabled, run `codex --enable hooks`.")
-	}
-	notes = append(notes,
-		"Codex CLI: trust the project's .codex/ layer and approve the hooks in `/hooks` before using them.")
-	return notes
 }
 
 func codexHooksSetting() (string, error) {
