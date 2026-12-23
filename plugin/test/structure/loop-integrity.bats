@@ -165,6 +165,15 @@ gate_of() {
     || fail "describe does not sort facts into what the code says and what it cannot"
 }
 
+@test "every branch review offers the drafts that already match the changed code" {
+  local review
+  review=$(flat "$PLUGIN_ROOT/skills/review/SKILL.md")
+  [[ "$review" == *'Run the shipped-draft check (actualize check 6) over every `draft` step 2 read because it names changed code — on every branch review'* ]] \
+    || fail "a plain branch review leaves shipped drafts unchecked without a drift signal"
+  [[ "$review" == *'IF the corpus check of step 2 gave a draft a `spec-wrong` finding, THEN report that finding, sample no claim of the draft, and do not offer it.'* ]] \
+    || fail "a draft that cites missing code can be offered for acceptance"
+}
+
 @test "a draft that code cites ranks first in the promotion batch without replacing claim sampling" {
   local actualize
   actualize=$(flat "$TRACKS/actualize.md")
