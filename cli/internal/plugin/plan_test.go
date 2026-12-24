@@ -215,9 +215,9 @@ func checkHostPlan(t *testing.T, verb Verb, host Host, ev Evidence, want *wantAc
 
 // TestPlanUpdateTiers walks the full evidence matrix for the update verb —
 // requirements 5 to 10 of updating-the-plugin.spec. The rows that matter
-// most are the silent ones: a present host CLI whose listing failed or omits
-// the plugin runs nothing and prints nothing, which is how a machine that never
-// installed the plugin pays no mutating command.
+// most are the ones that run nothing: a present host CLI whose listing failed or
+// omits the plugin pays no mutating command, and a machine that never installed
+// the plugin sees no output either.
 func TestPlanUpdateTiers(t *testing.T) {
 	t.Parallel()
 	runTierMatrix(t, VerbUpdate, []tierCase{
@@ -266,8 +266,9 @@ func TestPlanUpdateTiers(t *testing.T) {
 		},
 
 		// The CLI is present. Requirement 6 authorizes the mutating command from
-		// the host's own listing alone, so requirement 7 skips every other shape
-		// in silence — a registry that disagrees included.
+		// the host's own listing alone. Requirement 7 skips a listing without the
+		// plugin in silence, whatever the registry says; a listing that did not
+		// answer is silent only while the registry names no plugin.
 		{
 			ev: Evidence{CLIPresent: true},
 		},
@@ -288,12 +289,20 @@ func TestPlanUpdateTiers(t *testing.T) {
 			copilot: wantRun(copilotUpdateLines...),
 		},
 		{
-			ev:     Evidence{CLIPresent: true, RegistryListed: true},
-			cursor: uiNote(),
+			// The host did not answer and its registry names the plugin: nothing
+			// runs, and the user learns that nothing did.
+			ev:      Evidence{CLIPresent: true, RegistryListed: true},
+			claude:  uiNote(),
+			cursor:  uiNote(),
+			codex:   uiNote(),
+			copilot: uiNote(),
 		},
 		{
-			ev:     Evidence{CLIPresent: true, Listed: true, RegistryListed: true},
-			cursor: uiNote(),
+			ev:      Evidence{CLIPresent: true, Listed: true, RegistryListed: true},
+			claude:  uiNote(),
+			cursor:  uiNote(),
+			codex:   uiNote(),
+			copilot: uiNote(),
 		},
 		{
 			ev:     Evidence{CLIPresent: true, ListingOK: true, RegistryListed: true},
@@ -1304,6 +1313,27 @@ func TestPlanUpdatesOpenCode2WithoutAProject(t *testing.T) {
 	}
 }
 
+// TestPlanUpdateNamesTheCommandsForAnUnansweredListing pins the line a user
+// gets instead of a silent skip — updating-the-plugin.spec, Failure Behavior 1.
+func TestPlanUpdateNamesTheCommandsForAnUnansweredListing(t *testing.T) {
+	t.Parallel()
+	const why = "The host did not answer about its plugins, so the Archcore plugin was not updated. Run: "
+	for _, tt := range []struct {
+		name string
+		ev   Evidence
+		want string
+	}{
+		{"one command", Evidence{Host: HostCodexCLI, CLIPresent: true, RegistryListed: true}, why + codexUpdateLines[0]},
+		{"two commands", Evidence{Host: HostClaudeCode, CLIPresent: true, RegistryListed: true}, why + strings.Join(claudeUpdateLines, ", then: ")},
+		{"the OpenCode 2.x service", Evidence{Host: HostOpenCode, CLIPresent: true, HostMajor: 2, ListingOK: true, Listed: true, RegistryListed: true}, why + "opencode plugin update @archcore/opencode-plugin"},
+	} {
+		actions := Plan(VerbUpdate, []Evidence{tt.ev})
+		if len(actions) != 1 || actions[0].Note != tt.want || len(actions[0].Commands) != 0 {
+			t.Errorf("%s: actions = %+v, want the note %q and no command", tt.name, actions, tt.want)
+		}
+	}
+}
+
 // TestPlanUpdatesOpenCode2OnTheServiceListing covers the 2026-11-02 incident:
 // `opencode plugin update` asks the running service, so the service listing,
 // not the config, decides — updating-the-plugin.spec §29 and §30.
@@ -1319,7 +1349,6 @@ func TestPlanUpdatesOpenCode2OnTheServiceListing(t *testing.T) {
 		{name: "both list it", configOK: true, configListed: true, serviceOK: true, serviceListed: true, want: ActionRun},
 		{name: "only the service lists it", configOK: true, serviceOK: true, serviceListed: true, want: ActionRun},
 		{name: "only the config lists it", configOK: true, configListed: true, serviceOK: true, want: ActionPrintUINote},
-		{name: "the service listing failed", configOK: true, configListed: true, wantNone: true},
 		{name: "neither lists it", configOK: true, serviceOK: true, wantNone: true},
 		{name: "an unreadable config", serviceOK: true, wantNone: true},
 	} {

@@ -1,6 +1,9 @@
 package plugin
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Plan is the whole decision layer: evidence in, actions out. It runs no
 // command, touches no file and reads no environment. That purity is what lets
@@ -61,8 +64,9 @@ func planHost(verb Verb, spec HostSpec, ev Evidence) (Action, bool) {
 // registry evidence; a present CLI whose own listing names the plugin runs the
 // update; on OpenCode 2.x the service listing decides instead, and a config
 // that names the plugin while the service does not prints the stop-then-update note
-// (updating-the-plugin.spec §30); a present CLI whose listing failed, did not
-// parse, or does not name the plugin is skipped in silence; an absent CLI over
+// (updating-the-plugin.spec §30); a present CLI whose listing failed or did not
+// parse runs nothing, and says so when the registry names the plugin; one whose
+// listing does not name the plugin is skipped in silence; an absent CLI over
 // a registry that names the plugin prints the exact command; anything else is
 // skipped in silence.
 //
@@ -82,16 +86,19 @@ func planUpdate(spec HostSpec, ev Evidence) (Action, bool) {
 		return Action{}, false
 	}
 	if ev.CLIPresent {
+		answered, listed := ev.ListingOK, ev.Listed
 		if usesServiceListing(spec, ev) {
 			// The config lists the plugin and the service the update asks does
 			// not: the command would fail, so say why instead — §30.
 			if ev.ServiceListingOK && !ev.ServiceListed && ev.ListingOK && ev.Listed {
 				return Action{Host: spec.Host, Kind: ActionPrintUINote, Note: openCodeServiceNote, Evidence: ev}, true
 			}
-			if !ev.ServiceListingOK || !ev.ServiceListed {
-				return Action{}, false
-			}
-		} else if !ev.ListingOK || !ev.Listed {
+			answered, listed = ev.ServiceListingOK, ev.ServiceListed
+		}
+		if !answered && ev.RegistryListed {
+			return unansweredListingAction(spec, ev), true
+		}
+		if !answered || !listed {
 			return Action{}, false
 		}
 		action := runAction(spec, VerbUpdate, ev)
@@ -228,6 +235,23 @@ func printCommandAction(spec HostSpec, verb Verb, ev Evidence) Action {
 		Host:     spec.Host,
 		Kind:     ActionPrintCommand,
 		Commands: cmds,
+		Evidence: ev,
+	}
+}
+
+// unansweredListingAction tells the user that a host with the plugin was not
+// updated, and how to do it: a silent skip reads as an update —
+// updating-the-plugin.spec, Failure Behavior 1.
+func unansweredListingAction(spec HostSpec, ev Evidence) Action {
+	cmds := plannedCommands(spec, VerbUpdate, ev)
+	lines := make([]string, len(cmds))
+	for i, c := range cmds {
+		lines[i] = c.String()
+	}
+	return Action{
+		Host:     spec.Host,
+		Kind:     ActionPrintUINote,
+		Note:     "The host did not answer about its plugins, so the Archcore plugin was not updated. Run: " + strings.Join(lines, ", then: "),
 		Evidence: ev,
 	}
 }

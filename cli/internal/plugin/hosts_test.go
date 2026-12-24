@@ -79,7 +79,7 @@ func TestSpecForPinsTheCommandTable(t *testing.T) {
 			host:            HostCodexCLI,
 			wantCLI:         "codex",
 			wantDisplay:     "Codex CLI",
-			wantListing:     "codex plugin list --json",
+			wantListing:     "codex plugin list --marketplace archcore-plugins --json",
 			wantListingJSON: true,
 			wantRegistry:    ".codex/plugins",
 			wantRegEntry:    "archcore",

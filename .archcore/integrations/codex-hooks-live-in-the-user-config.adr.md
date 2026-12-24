@@ -11,7 +11,7 @@ tags:
 
 ## Context
 
-Codex CLI 0.180.0 skips a hook the user has not approved and prints nothing. It approves a plugin hook by a hash of the whole plugin bundle (`codex-rs/hooks/src/engine/plugin_fingerprint.rs`), so every Archcore plugin update ends the approval, and 10 releases shipped between 2026-11-19 and 2026-12-13. It approves a hook in `~/.codex/hooks.json` by the hook's own declaration: event, matcher, command, and timeout. In a probe on Codex CLI 0.180.0 on 2026-12-23, a changed plugin bundle turned the plugin hooks to `modified`, and the same hooks in the user file stayed `trusted`.
+Codex CLI 0.180.0 skips a hook the user has not approved. `codex exec` prints nothing about the skip; the interactive Codex shows the screen "Hooks need review" at start, and its last choice continues without the hooks (read in the 0.180.0 source, not seen live). It approves a plugin hook by a hash of the whole plugin bundle (`codex-rs/hooks/src/engine/plugin_fingerprint.rs`), so every Archcore plugin update ends the approval, and 10 releases shipped between 2026-11-19 and 2026-12-13. Codex also upgrades its Git marketplaces by itself at start, so an approval can end without an `archcore` command. It approves a hook in `~/.codex/hooks.json` by the hook's own declaration: event, matcher, command, and timeout. In a probe on Codex CLI 0.180.0 on 2026-12-23, a changed plugin bundle turned the plugin hooks to `modified`, and the same hooks in the user file stayed `trusted`.
 
 ## Decision
 
@@ -27,6 +27,7 @@ Codex keys an approval by the position of the entry in its event. A new entry th
 - **Project hooks in the Codex config of each repository.** Rejected as the default because each repository needs its own install, a trusted `.codex/` layer, and its own approval. `archcore hooks install --agent codex-cli` keeps this route.
 - **`archcore update` approves the new plugin hooks through `config/batchWrite`.** Rejected because the CLI would then bypass the check Codex runs on behalf of the user.
 - **`archcore update` writes the user hooks.** Rejected because an update would add machine-wide hooks that the user did not ask for; the update prints the install command instead.
+- **User hooks alone, with the hooks removed from the Codex plugin.** Deferred because a user who installs the plugin through Codex itself, or who has not run `archcore plugin install` since the change, would lose every hook.
 - **User-level hooks on every host.** Rejected because, in the documentation and source read on 2026-12-23, no other supported host ends a hook approval on a plugin update, and Claude Code and Gemini CLI hold user-settings hooks in an untrusted folder.
 
 ## Consequences
@@ -40,6 +41,7 @@ Positive:
 Negative:
 
 - The approved command is `archcore hooks codex-cli <event>`, so the approval also covers every later CLI version behind that command.
+- After each plugin update, the interactive Codex asks again about the plugin's own copies of the hooks `[expected]`. The user hooks run whatever the user answers.
 - A release that changes the matcher or the timeout of a hook asks for one more approval.
 - If the user deletes the `archcore` binary without `archcore plugin remove`, the entries stay in the file and fail on each event `[expected]`.
 - An existing installation keeps the plugin-only hooks until the user runs the install command once.

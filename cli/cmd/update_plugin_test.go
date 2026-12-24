@@ -353,7 +353,7 @@ func TestBackgroundUpdateTaskNamesNothingOfThePluginSurface(t *testing.T) {
 // a CLI. Cursor has none, which is why three names cover four hosts.
 var hostListings = []string{
 	"claude plugin list --json",
-	"codex plugin list --json",
+	"codex plugin list --marketplace archcore-plugins --json",
 	"copilot plugin list",
 }
 

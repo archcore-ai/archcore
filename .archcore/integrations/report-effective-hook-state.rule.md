@@ -55,7 +55,8 @@ Reporting "installed" in any of these cases is a claim the user discovers is fal
 wondering why nothing ever fires. The failure is silent by construction: no error appears anywhere,
 because nothing ran.
 
-Requirement 4 asks Codex because Codex skips an unapproved hook and prints nothing. The answer took
+Requirement 4 asks Codex because Codex skips an unapproved hook, and `codex exec` prints nothing
+about it; only the interactive Codex asks for a review at start. The answer took
 0.1 to 0.3 seconds on Codex CLI 0.180.0; `codexQueryTimeout` bounds it at 3 seconds. Codex 0.180.0
 approves a plugin hook by a hash of the whole plugin, so each plugin update ends the approval, which
 is why requirement 11 exists. It approves a hook of the user's hooks file or of a project by the

@@ -53,7 +53,7 @@ irm https://archcore.ai/install.ps1 | iex
 
 The installer adds the CLI. It also adds the plugins for Claude Code, Codex CLI, GitHub Copilot CLI, and OpenCode when it finds them.
 
-On Codex CLI, open `/hooks` once after the install and approve the Archcore hooks. The approval stays valid after plugin updates.
+On Codex CLI, open `/hooks` once after the install and approve the Archcore hooks. The approval stays valid after plugin updates. After an update, Codex can ask about the plugin's own copies of these hooks. You can skip that question.
 
 **2. Connect your project.**
 

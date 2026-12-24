@@ -212,7 +212,10 @@ var hostTable = map[Host]HostSpec{
 		Host:        HostCodexCLI,
 		DisplayName: "Codex CLI",
 		CLI:         "codex",
-		Listing:     Command{Name: "codex", Args: []string{"plugin", "list", "--json"}},
+		// Without --marketplace a ChatGPT login makes Codex fetch its remote
+		// catalog first, a request without a timeout that can outlast ours
+		// (codex-rs/cli/src/plugin_cmd.rs, 0.180.0).
+		Listing:     Command{Name: "codex", Args: []string{"plugin", "list", "--marketplace", MarketplaceID, "--json"}},
 		ListingJSON: true,
 		// The update spec names "~/.codex marketplace snapshots" as the registry
 		// evidence. Verified live on 2026-08-16: Codex mirrors Claude Code at

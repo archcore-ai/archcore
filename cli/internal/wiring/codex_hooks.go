@@ -225,7 +225,7 @@ func codexGlobalNote(ctx context.Context, baseDir string, counts func(codexHook)
 	events := strings.Join(idle, ", ")
 	if user := slices.DeleteFunc(slices.Clone(hooks), func(h codexHook) bool { return !h.fromUser() }); len(user) > 0 {
 		return "Codex CLI: the Archcore hooks in your user hooks.json do not run (" + events + "). " +
-			codexRemedy(user, idle, codexUserInstall) + " One approval covers every project and survives plugin updates."
+			codexRemedy(user, idle, codexUserInstall) + " One approval covers every project and survives plugin updates. If Codex later asks about the plugin's own copies, you can skip that."
 	}
 	if !slices.ContainsFunc(hooks, codexHook.fromPlugin) {
 		if codexHooksDisabled() {

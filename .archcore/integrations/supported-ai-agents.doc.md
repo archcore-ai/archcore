@@ -96,7 +96,8 @@ host's read-only plugin listing; with the CLI absent, it reads the host's on-dis
 For OpenCode the CLI reads the `plugin` and `plugins` keys of the global OpenCode
 config and of the project configs up to the git root, and reads the major version from
 `opencode --version`. On 2.x, when the config lists the plugin, `archcore update` also asks
-`opencode plugin list`, which answers from the running OpenCode service. A
+`opencode plugin list`, which answers from the running OpenCode service. A host that does not answer
+is not updated; when its on-disk registry names the plugin, the CLI prints the commands to run. A
 host that reports no plugin produces no output at all, and no mutating command runs there.
 
 | Host | CLI | Install | Update |
@@ -124,7 +125,7 @@ Read from vendor documentation and source on 2026-12-23. Only the Codex CLI row 
 
 | Host | Hook approval | After a plugin update |
 |---|---|---|
-| Codex CLI 0.180.0 | Each hook, in `/hooks` | Plugin hooks lose the approval and stop without a message; user and project hooks keep it |
+| Codex CLI 0.180.0 | Each hook, in `/hooks` | Plugin hooks lose the approval and stop: `codex exec` prints nothing, the interactive Codex asks for a review at start. User and project hooks keep it |
 | Claude Code 2.1.357 | None per hook; folder trust holds settings hooks, the user file included | No new approval documented. A running session keeps the old plugin path until `/reload-plugins` or a restart; anthropics/claude-code#90135 (open) reports that its hooks then stop without a message |
 | GitHub Copilot CLI 1.0.129 | None per hook; folder trust holds repository hooks | No new approval documented |
 | Cursor | None documented | No new approval documented. The Cursor documentation now redirects to Grok Build, whose CLI skips project hooks until `/hooks-trust`; [assumption] the Archcore plugin is not checked there |

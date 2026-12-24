@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"archcore-cli/internal/testsupport"
@@ -1063,7 +1064,8 @@ func TestReadServiceListingsReadsTheOpenCode2ServiceListing(t *testing.T) {
 				return tt.list
 			})
 
-			got := ReadServiceListings(t.Context(), []Evidence{tt.ev})
+			var got []Evidence
+			synctest.Test(t, func(t *testing.T) { got = ReadServiceListings(t.Context(), []Evidence{tt.ev}) })
 			if len(got) != 1 || got[0].ServiceListingOK != tt.wantOK || got[0].ServiceListed != tt.wantListed {
 				t.Errorf("evidence = %+v, want ServiceListingOK %v ServiceListed %v", got, tt.wantOK, tt.wantListed)
 			}
@@ -1071,10 +1073,30 @@ func TestReadServiceListingsReadsTheOpenCode2ServiceListing(t *testing.T) {
 			if tt.wantList {
 				want = []string{"opencode plugin list"}
 			}
+			if tt.wantOK && !tt.wantListed {
+				want = slices.Repeat(want, serviceListingAttempts)
+			}
 			if !slices.Equal(ran, want) {
 				t.Errorf("ran %q, want %q", ran, want)
 			}
 		})
+	}
+}
+
+// TestReadServiceListingsAsksAServiceStillLoading: OpenCode answers the first
+// question about a directory before it has loaded the plugins (seen on 2.4.5).
+func TestReadServiceListingsAsksAServiceStillLoading(t *testing.T) {
+	asked := 0
+	stubRuns(t, func(Command) commandOutcome {
+		if asked++; asked == 1 {
+			return commandOutcome{Stdout: "No plugins found\n"}
+		}
+		return commandOutcome{Stdout: "ID VERSION SOURCE\nx 0.15.4 @archcore/opencode-plugin\n"}
+	})
+	ev := []Evidence{{Host: HostOpenCode, CLIPresent: true, ListingOK: true, Listed: true, HostMajor: 2}}
+	synctest.Test(t, func(t *testing.T) { ev = ReadServiceListings(t.Context(), ev) })
+	if !ev[0].ServiceListed || asked != 2 {
+		t.Errorf("ServiceListed = %v after %d questions, want the second answer", ev[0].ServiceListed, asked)
 	}
 }
 

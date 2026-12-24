@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"archcore-cli/internal/git"
 	"archcore-cli/internal/jsonfile"
@@ -216,13 +217,40 @@ func ReadServiceListings(ctx context.Context, evidence []Evidence) []Evidence {
 // reports no plugin (2.1.4).
 const openCodeEmptyListing = "No plugins found"
 
-// readServiceListing runs `opencode plugin list` and reports whether it answered
+// The service answers the first question about a directory before it has loaded
+// that directory's plugins, so an answer without ours is asked again: on 2.4.5
+// the second one, 0.3 s later, named the plugin. The bounds protect the update
+// step from a service that really does not see it.
+const (
+	serviceListingAttempts = 3
+	serviceListingDelay    = time.Second
+)
+
+// readServiceListing asks the service until it names the plugin, fails to
+// answer, or spends its attempts.
+func readServiceListing(ctx context.Context, listing Command) (ok, listed bool) {
+	for attempt := range serviceListingAttempts {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return false, false
+			case <-time.After(serviceListingDelay):
+			}
+		}
+		if ok, listed = askServiceListing(ctx, listing); !ok || listed {
+			break
+		}
+	}
+	return ok, listed
+}
+
+// askServiceListing runs `opencode plugin list` and reports whether it answered
 // and whether a row names the plugin package, bare or pinned. The 2.1.4 answer
 // is a table with an `ID VERSION SOURCE` header, or openCodeEmptyListing.
 //
 // Guard, not advisory: this answer authorizes `opencode plugin update`, so
 // output of any other shape is no answer — fail-open-or-fail-closed-reads.rule §6.
-func readServiceListing(ctx context.Context, listing Command) (ok, listed bool) {
+func askServiceListing(ctx context.Context, listing Command) (ok, listed bool) {
 	out := runCommand(ctx, listing)
 	if out.Failed || out.Truncated {
 		return false, false

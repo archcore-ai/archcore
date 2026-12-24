@@ -699,8 +699,9 @@ func TestPluginUpdateExplainsAnOpenCodeServiceThatMissesThePlugin(t *testing.T) 
 	if err != nil {
 		t.Fatalf("update exited nonzero: %v\n%s", err, out)
 	}
-	if want := []string{"plugin list"}; !slices.Equal(fixtureRuns(t, log), want) {
-		t.Errorf("opencode ran %q, want the listing alone", fixtureRuns(t, log))
+	// The service is asked again, because it answers before it has loaded a directory.
+	if runs := slices.Compact(fixtureRuns(t, log)); !slices.Equal(runs, []string{"plugin list"}) {
+		t.Errorf("opencode ran %q, want the listing alone", runs)
 	}
 	if !strings.Contains(out, "opencode service stop") || strings.Contains(out, "failed") {
 		t.Errorf("output = %q, want the service hint and no failure line", out)
