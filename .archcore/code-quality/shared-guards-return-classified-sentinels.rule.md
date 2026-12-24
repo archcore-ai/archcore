@@ -35,10 +35,10 @@ reachable through a symlink out of the store stayed writable while MCP refused i
 
 **Good** — the sentinel set with the constraint stated on it.
 
-> `ErrPathReadOnlyGlobal`, `ErrPathNotDocument`, `ErrPathEscapes` at @cli/internal/docs/guard.go, whose
+> `ErrPathOtherProject`, `ErrPathNotDocument`, `ErrPathEscapes` at @cli/internal/docs/guard.go, whose
 > comment says callers map them via `errors.Is` and that none of them embed filesystem paths.
 
-**Good** — clause 6. `GuardWritablePath` lists five numbered layers, and clause 2 is why: both the MCP
+**Good** — clause 6. `GuardWritablePath` lists its layers by number, and clause 2 is why: both the MCP
 write tools and the pre-write hook call it, so a direct editor write and an MCP mutation are judged by
 exactly the same rules.
 
@@ -57,7 +57,7 @@ result.
 > }
 > ```
 >
-> `GuardWritablePath` reports four classes of failure and only two carry a comparable sentinel.
+> `GuardWritablePath` also returns refusals without a comparable sentinel, such as a lexically invalid path.
 
 ## Enforcement
 

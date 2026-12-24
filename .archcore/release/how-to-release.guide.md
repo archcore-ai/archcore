@@ -66,7 +66,7 @@ Run the installer from the checkout, not from `archcore.ai`. The checkout copy c
 
 ## One version for both components
 
-The plugin's `cli-gte` constants in `skills/init/SKILL.md` and `bin/cli-gte` name the minimum CLI a feature needs. WHEN a plugin change needs a new CLI capability, set that constant to the release version that ships the capability; both halves ship in the same tag, so the constant and the tag never diverge.
+The version arguments that the launchers and the files under `skills/` pass to `bin/cli-gte` name the minimum CLI a feature needs. WHEN a plugin change needs a new CLI capability, set that argument to the release version that ships the capability; both halves ship in the same tag, so the argument and the tag never diverge.
 
 ## Sequencing a release that adds a settings.json field
 

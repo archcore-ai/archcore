@@ -224,7 +224,7 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 ### Gemini CLI
 
 - Config paths: `.gemini/settings.json` (hooks and MCP in one shared file)
-- Hook events: `SessionStart`; `BeforeTool` with matcher `write_file`; `AfterTool` with the MCP
+- Hook events: `SessionStart`; `BeforeTool` with matcher `^(write_file|replace)$`; `AfterTool` with the MCP
   document-tool matcher
 - Hook commands: `archcore hooks gemini-cli session-start|pre-tool-use|post-tool-use`
 - Hook format: matcher-wrapped entries with timeouts in **milliseconds**
@@ -350,7 +350,7 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
 
 1. Add a new `AgentID` constant in `@cli/internal/agents/agents.go`.
 2. Add `internal/agents/<name>.go` implementing the `Agent` struct with `DetectFn`, `MCPConfigPath`,
-   `WriteMCPConfig`, and, when the agent supports hooks, `WriteHooksConfig`.
+   and `WriteMCPConfig`. The struct carries no hook writer; step 7 adds one.
 3. Set `InstructionsPath`, `WriteInstructions`, and `RemoveInstructions` with the helpers in
    `@cli/internal/agents/instructions.go`: `agentsMDInstructions*` for `AGENTS.md`, `geminiInstructions*`
    for `GEMINI.md`, or `claudeInstructions*` for the `CLAUDE.md` and `AGENTS.md` dual write.
@@ -372,7 +372,7 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
    patch or path arrives under in `@cli/cmd/hook_payload.go`. A missing key fails silently: the guard
    finds no target, allows, and an unprotected session looks exactly like a clean one.
 10. IF the host can accept a written config and still not run it, THEN add its case to
-    `EffectiveHookNotes` in `@cli/internal/wiring/hooks_effective.go`.
+    `DescribeEffectiveHooks` in `@cli/internal/wiring/hooks_effective.go`.
 11. IF the host ships an Archcore plugin, THEN add its row to the host table in
     `@cli/internal/plugin/hosts.go` and map its agent id to a host in `@cli/internal/plugin/plugin.go`. The
     row carries the CLI name, the read-only listing command, the on-disk registry path, and the install,

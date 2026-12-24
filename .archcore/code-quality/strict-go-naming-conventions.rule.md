@@ -38,7 +38,7 @@ This rule is **absolute** for new code. Every clause is MUST or MUST NOT unless 
 ### G. Constants and string enums
 
 - **MUST**: Any string value drawn from a closed set is a typed alias with a `const` block. The constant name carries a type-derived prefix when bare names would collide: `TypeADR`, `RelRelated`, `StatusDraft`, `SyncTypeNone`.
-- **MAY**: A closed set that never crosses a process boundary stays untyped when a comment at the declaration says so and names why. Anything that reaches a wire, a file, or an MCP result is typed with no exception. Example: `refKindExplicit` and `refKindMention` in `@cli/internal/mcp/tools/search_documents.go`.
+- **MAY**: A closed set that never crosses a process boundary stays untyped when a comment at the declaration says so and names why. Anything that reaches a wire, a file, or an MCP result is typed with no exception. Example: `RefKindExplicit` and `RefKindMention` in `@cli/internal/docs/pathref.go`.
 - **MUST**: Validate enum values exhaustively, through a `map[<Type>]bool` lookup or a `switch` that lists every constant. A `switch` with only `default: false` is forbidden.
 - **MUST**: Fields referencing the enum use the typed alias. `Settings.Sync` is `SyncType`, not `string`.
 - **MUST**: Key a map on the typed enum with the constants, never with string literals. `map[DocumentType]int{"rul": 1}` compiles and silently yields the zero value.

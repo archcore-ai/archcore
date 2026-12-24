@@ -57,8 +57,8 @@ payload is read into a tool identity and its targets; the text of the session-st
 - Constraint: the pre-write deny decision runs no full document scan. It blocks the user while it
   runs.
 - Constraint: behavior 4 exists because the allow cases are enumerated and everything else denies.
-  `docs.GuardWritablePath` reports four classes of refusal and only two carry a comparable sentinel,
-  so a default-allow silently permits the rest.
+  `docs.GuardWritablePath` returns some refusals without a comparable sentinel, so a default-allow
+  silently permits them.
 - Constraint: behavior 8 holds because a patch applies as a unit. Allowing a call whose other targets
   are ordinary would write the guarded one anyway.
 - Constraint: behaviors 9 and 10 pull opposite ways and both bind. Read per target, `settings.json`

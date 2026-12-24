@@ -15,11 +15,11 @@ tags:
 
 **Correction (v0.7.0, `ca6dfb4`):** Layers 1 and 2 no longer ship as plugin scripts. `cli-owns-layers-4-5.adr` moved their policy into the `archcore` binary, and `ca6dfb4` deleted `bin/check-staleness` and `bin/check-cascade`. Layer 3's protocol moved from `skills/audit/lib/drift-detection.md` to the actualize track at `skills/_shared/tracks/actualize.md`.
 
-This spec defines documentation-freshness detection: the SessionStart staleness check (Layer 1), the PostToolUse cascade detection (Layer 2), and the staleness check of `/archcore:review` (Layer 3) — their triggers, detection logic, and output. Normative for `@plugin/plugins/archcore/bin/session-start`, `@plugin/plugins/archcore/bin/post-tool-use`, and the CLI hook leaves they delegate to. `actualize-system.adr` records the rationale; `hooks-validation-system.spec` owns the hook execution model, the per-host output envelope, and the launcher's script-resolution behavior; `host-adapter-contract.spec` owns the adapter's routing obligations. Out of scope: structural validation (`archcore doctor`), the dashboard and the full documentation audit of `/archcore:review`, and the `archcore-auditor` agent.
+This spec defines documentation-freshness detection: the SessionStart staleness check (Layer 1), the PostToolUse cascade detection (Layer 2), and the staleness check of `/archcore:review` (Layer 3) — their triggers, detection logic, and output. Normative for `@plugin/plugins/archcore/bin/session-start`, `@plugin/plugins/archcore/bin/post-tool-use`, and the CLI hook leaves they delegate to. `actualize-system.adr` records the rationale; `hooks-validation-system.spec` owns the hook execution model, the per-host output envelope, and the launcher's script-resolution behavior; `host-adapter-contract.spec` owns the adapter's routing obligations. Out of scope: structural validation (`archcore doctor`), the full documentation audit of `/archcore:review`, and the `archcore-auditor` agent.
 
 ## Surface
 
-Three kinds of staleness: **code→doc drift** (source changes that invalidate documentation), **doc→doc cascade** (an update that leaves related documents behind), and **temporal staleness** (a document left in one status longer than expected). Layer 3 adds three checks that read the document alone: **reference resolution** (a cited code path that no longer exists, independent of the diff), **line anchors** (a code reference that carries a line number), **shipped drafts** (a `draft` whose claims all verify against the code), and **hung plans** (a `plan` no branch matched whose work shipped, or whose paths stopped moving). Detection runs at three depths.
+Three kinds of staleness: **code→doc drift** (source changes that invalidate documentation), **doc→doc cascade** (an update that leaves related documents behind), and **temporal staleness** (a document left in one status longer than expected). Layer 3 adds four checks: **reference resolution** (a cited code path that no longer exists, independent of the diff), **line anchors** (a code reference that carries a line number), **shipped drafts** (a `draft` whose claims all verify against the code), and **hung plans** (a `plan` no branch matched whose work shipped, or whose paths stopped moving). Detection runs at three depths.
 
 | Layer | Trigger | Depth | Output | Runs in |
 |---|---|---|---|---|
@@ -27,13 +27,13 @@ Three kinds of staleness: **code→doc drift** (source changes that invalidate d
 | 2 — reactive | PostToolUse on a document mutation | relation-graph traversal | `[Archcore Cascade]` notice as `additionalContext` | CLI, via `bin/post-tool-use` |
 | 3 — deep | `/archcore:review` with a staleness request; the hung-plan and shipped-draft checks also on every branch review | code↔doc cross-reference plus relation graph | findings report and confirmed fixes | skill, via the actualize track |
 
-**Layer 1.** The CLI resolves the last `.archcore/` commit, diffs non-`.archcore/` paths from there to HEAD, and matches each document's directory references against the changed set. The launcher emits the recap verbatim and adds its own advisories — install nudge, Copilot wiring, CLI-update notice — each rate-limited to once per 24 hours through a per-repository stamp file under XDG state.
+**Layer 1.** The CLI resolves the last `.archcore/` commit, diffs non-`.archcore/` paths from there to HEAD, and matches each document's directory references against the changed set. The launcher emits the recap verbatim and adds its own advisories. The Copilot wiring notice (one stamp per project) and the CLI-update notice (one stamp per machine) appear at most once per 24 hours; the stamps live in the plugin data directory or under XDG data. The install nudge has no rate limit.
 
 **Layer 2.** `archcore hooks <host> post-tool-use` reports three finding classes: post-write validation, the cascade notice, and the precision lexicon. The cascade notice queries `.archcore/.sync-state.json` for relations whose target is the mutated document, then names the source documents of those relations.
 
 The direction is fixed: A is the mutated target, B holds the relation into it, and B is the document reported as potentially stale. `related` relations are excluded to reduce noise. The host matcher enumerates ten tool names — create, update, and remove document, plus add and remove relation, each under the bare `mcp__archcore__` and the plugin-scoped `mcp__plugin_archcore_archcore__` prefix — except on Copilot and Cursor, whose post-mutation events accept no matcher and where the CLI self-filters on the normalized tool name.
 
-**Layer 3.** A path of the `review` command, selected by context resolution from staleness phrasing such as "are any docs stale?"; a leading `drift` is topic text read as that phrasing. It loads `skills/_shared/tracks/actualize.md`, gathers (`list_documents`, `list_relations`, `git log`), analyses the three kinds and the three document checks, labels each finding `spec-wrong`, `code-wrong`, or `ok`, and offers a confirmed fix one document at a time.
+**Layer 3.** A path of the `review` command, selected by context resolution from staleness phrasing such as "are any docs stale?"; a leading `drift` is topic text read as that phrasing. It loads `skills/_shared/tracks/actualize.md`, gathers (`list_documents`, `list_relations`, `git log`), analyses the three kinds and the four added checks, labels each finding `spec-wrong`, `code-wrong`, or `ok`, and offers every fix in one list that the user can strike line by line.
 
 ## Normative Behavior
 
@@ -49,7 +49,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 10. IF a host's hook command cannot resolve `bin/post-tool-use`, THEN the command MUST exit 0 rather than fail.
 11. A post-mutation hook MUST NOT turn a resolution failure into a verdict, because it carries no verdict to deliver.
 12. WHEN Layer 3 starts, it MUST verify MCP availability before any analysis.
-13. Layer 3 MUST NOT modify a document without explicit user confirmation for that document.
+13. Layer 3 MUST NOT modify a document unless the user confirmed the line of the fix list that names it.
 14. Layer 3 MUST label each finding `spec-wrong`, `code-wrong`, or `ok`.
 15. WHEN git is unavailable, each layer MUST degrade to a skip.
 16. Each launcher MUST be POSIX shell compatible.
@@ -61,7 +61,8 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 
 - Constraint: Layer 1 MUST complete within 3 seconds, because it runs inside session start. [assumption] No host config sets a SessionStart timeout, so this is a design target rather than a host-enforced cutoff.
 - Constraint: Layer 2 MUST complete within 4 seconds, which is the PostToolUse timeout in every host config.
-- Constraint: neither launcher may make network access or modify a file on the hook path.
+- Constraint: `bin/post-tool-use` MUST NOT access the network or write a file.
+- Constraint: `bin/session-start` MUST limit its network access to the rate-limited `archcore update --check`, and its writes to its advisory stamps.
 - Constraint: Layer 3 keeps its report to findings and actions rather than narrated analysis, because the report is read inside a session turn.
 - Invariant: SessionStart loads context even when the staleness check fails or is skipped.
 - Invariant: validation, cascade detection, and the precision lexicon are independent finding classes of one CLI leaf; none depends on another.

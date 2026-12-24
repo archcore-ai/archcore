@@ -1,6 +1,6 @@
 ---
 title: "Codex Hooks Live in the User's Hooks File, So One Approval Survives Plugin Updates"
-status: draft
+status: accepted
 tags:
   - "component:cli"
   - "hooks"

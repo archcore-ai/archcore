@@ -55,7 +55,7 @@ This spec is normative for the Codex adapter: the manifest `@plugin/plugins/arch
 ## Failure Behavior
 
 1. IF the buffered advisories cannot be spliced because the CLI payload does not match the expected shape, THEN `bin/session-start` MUST print the payload unchanged and write the advisories to stderr.
-2. IF `.archcore/` is absent, THEN `bin/session-start` MUST emit the init guidance as one `SessionStart` document.
+2. IF `.archcore/` is absent, THEN `bin/session-start` MUST emit the project-choice guidance of `hooks-validation-system.spec`, without `init_project` advice, as one `SessionStart` document.
 3. IF the archcore CLI is absent from PATH, THEN `bin/session-start` MUST emit the install advisory as one `SessionStart` document.
 4. IF the archcore CLI is older than v0.7.0, THEN `bin/pre-tool-use` and `bin/post-tool-use` MUST exit 0 without writing stdout.
 5. IF the hook's working directory resolves inside a plugin cache, THEN the script MUST exit 0 and write nothing.

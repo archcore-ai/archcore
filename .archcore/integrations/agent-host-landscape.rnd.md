@@ -35,7 +35,7 @@ Decide where Archcore ships next as a host plugin or adapter after the four ship
 
 The CLI side and the shell side are done. `archcore hooks opencode <event>` exists with the `opencode` row in `@cli/cmd/hook_dialect.go` (commit `ea474ad`); `@cli/cmd/hook_payload.go` folds `archcore_<tool>`; `@plugin/plugins/archcore/bin/lib/normalize-stdin.sh` accepts `ARCHCORE_HOST=opencode`; synthetic payloads sit in `@plugin/test/fixtures/stdin/opencode/`, and two of them use spellings OpenCode does not send (`mcp__archcore__*`, `file_path`).
 
-The package side shipped. `@archcore/opencode-plugin` has been on npm since v0.14.0 (2026-10-26): The bridge package in `@plugin/plugins/opencode/`, its `bun test` suites, the npm publish job, and the `HostOpenCode` row of `@cli/internal/plugin/hosts.go` shipped (@.archcore/plugin/opencode-adapter.spec.md). OpenCode 2.x support and the install into the global OpenCode config followed in v0.14.2. A live load check on OpenCode 2.1.4 on 2026-10-26 showed the package loaded with both agents, four `/archcore-*` commands, and four skills registered. The live probes P0, A, B, and C have not run and stay open.
+The package side shipped. `@archcore/opencode-plugin` has been on npm since v0.14.0 (2026-10-26): The bridge package in `@plugin/plugins/opencode/`, its `bun test` suites, the npm publish job, and the `HostOpenCode` row of `@cli/internal/plugin/hosts.go` shipped (@.archcore/plugin/opencode-adapter.spec.md). OpenCode 2.x support and the install into the global OpenCode config followed in v0.14.2. A live load check on OpenCode 2.1.4 on 2026-10-26 showed the package loaded with both agents, four `/archcore-*` commands, and four skills registered. The live probes P0, A, B, and C passed on OpenCode 2.1.4 on 2026-11-02 (@.archcore/plugin/host-probe-protocol.spec.md).
 
 One machine preparation step remains open (local check, 2026-10-18). Bun 1.4.3 is installed, so the `bun test` phase runs locally.
 
@@ -97,8 +97,8 @@ Proceed, in this order:
 
 The order follows three supporting findings: a host with a blocking pre-tool event supports the full guard (Finding 2), every checked wrapper already loads the inner agent's plugin (Finding 3), and shared formats reach several hosts per artifact (Finding 4).
 
-Resulting host list: 4 shipped (Claude Code, Codex CLI, GitHub Copilot, Cursor); 2 CLI-wired without a plugin (Gemini CLI, Cline); 1 shipped without live probes (OpenCode); 10 adapter candidates (Kilo Code, Factory Droid, Auggie, Qwen Code, Antigravity, Gemini CLI with Goose, Kiro, Pi, Hermes, Amp); 8 wrapper entries needing verification or a thin plugin (bb, Conductor, Superset, Warp, Zed, JetBrains, Devin Desktop, Nimbalyst with Sculptor and Claude Squad); 2 documentation-only (Trae, Crush); retire or skip Roo Code, Continue, Vibe Kanban, Terragon, Omnara; Mosaic and Cube are not hosts.
+Resulting host list: 4 shipped (Claude Code, Codex CLI, GitHub Copilot, Cursor); 2 CLI-wired without a plugin (Gemini CLI, Cline); 1 shipped with live probes (OpenCode); 10 adapter candidates (Kilo Code, Factory Droid, Auggie, Qwen Code, Antigravity, Gemini CLI with Goose, Kiro, Pi, Hermes, Amp); 8 wrapper entries needing verification or a thin plugin (bb, Conductor, Superset, Warp, Zed, JetBrains, Devin Desktop, Nimbalyst with Sculptor and Claude Squad); 2 documentation-only (Trae, Crush); retire or skip Roo Code, Continue, Vibe Kanban, Terragon, Omnara; Mosaic and Cube are not hosts.
 
 ## Next Action
 
-Run the OpenCode live probes; before probe C, remove the user-level `mcp.archcore` entry on the probe machine. After the Roo Code and Continue checks, update the host roster in the `archcore` global source and `supported-ai-agents.doc` in one change.
+After the Roo Code and Continue checks, update the host roster in the `archcore` global source and `supported-ai-agents.doc` in one change.

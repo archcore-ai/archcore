@@ -25,7 +25,7 @@ Out of scope: the rows of the pre-edit hint and of `for_path`; the recap budget 
 
 1. The address MUST NOT exceed 500 characters.
 2. The address MUST name the `search_documents` call with `for_path`, and the file form for a session without the Archcore MCP tools.
-3. Each channel MUST emit the address before any other Archcore text it emits.
+3. Each channel MUST emit the address in its opening passage, before any working rule or project data.
 4. The MCP server instructions MUST NOT exceed 2 048 characters, the language and global-source notices included.
 5. WHEN the writer adds a managed block to a file without one, the writer MUST insert the block before the existing content.
 6. WHEN the file already holds a managed block, the writer MUST replace that block in place.

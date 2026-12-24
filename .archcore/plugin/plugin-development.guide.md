@@ -24,7 +24,7 @@ The plugin bundles no launcher; it assumes the CLI is on PATH. MCP registers aut
 
 Two hosts get no plugin-shipped MCP, deliberately, because each launches a plugin's MCP child outside the user's project, where a plugin-shipped server would read and write the wrong tree:
 
-- **Cursor.** Copy `docs/cursor.mcp.example.json` into `~/.cursor/mcp.json` for user scope or `.cursor/mcp.json` for project scope. `cursor-mcp-architecture.adr` holds the three-layer rationale: Cursor 2.5 and later spawn plugin MCPs from the plugin install directory rather than the workspace, and its MCP stdio schema has no `cwd` field. The template passes `--project ${workspaceFolder}` in `args`, so the server resolves the workspace however Cursor invokes it.
+- **Cursor.** Copy `@plugin/docs/cursor.mcp.example.json` into `~/.cursor/mcp.json` for user scope or `.cursor/mcp.json` for project scope. `cursor-mcp-architecture.adr` holds the three-layer rationale: Cursor 2.5 and later spawn plugin MCPs from the plugin install directory rather than the workspace, and its MCP stdio schema has no `cwd` field. The template passes `--project ${workspaceFolder}` in `args`, so the server resolves the workspace however Cursor invokes it.
 - **GitHub Copilot CLI.** Run `archcore init --agent copilot --project "$PWD"` in the test project, with CLI v0.6.4 or later. That writes the workspace-root `.mcp.json` Copilot CLI actually reads. Per `copilot-mcp-architecture.adr`, Copilot launches a plugin's MCP child in the plugin install directory and passes it no project path (github/copilot-cli#4234), so documents would land in `~/.copilot/installed-plugins/` while every tool reported success.
 
 For Codex, `codex plugin marketplace add /path/to/plugin` registers the marketplace, and the CLI loads enabled plugins from its installed plugin cache. Initialize a test project with `mcp__archcore__init_project` from a host session rather than an out-of-band CLI command; the plugin routes initialization through MCP.
@@ -120,7 +120,7 @@ Run `make verify`. It is the canonical integrity check, and the `Makefile` lists
 - Hooks: trigger a Write or Edit on `.archcore/` and confirm the pre-mutation guard blocks it. Requires CLI v0.7.0 or later — the launchers fail open on anything older.
 - MCP availability: confirm `archcore --version` works.
 - Codex: from a directory outside the plugin source repo, such as `cd $(mktemp -d)`, call any `mcp__archcore__*` tool and confirm the MCP starts.
-- Cursor: after copying `docs/cursor.mcp.example.json` into `.cursor/mcp.json`, open an empty project. Expected result: `list_documents` returns empty rather than the plugin's own dev documents. If it returns dev documents, the plugin-install-dir guards regressed; file an issue against this repository, naming both the plugin and the CLI side.
+- Cursor: after copying `@plugin/docs/cursor.mcp.example.json` into `.cursor/mcp.json`, open an empty project. Expected result: `list_documents` returns empty rather than the plugin's own dev documents. If it returns dev documents, the plugin-install-dir guards regressed; file an issue against this repository, naming both the plugin and the CLI side.
 - Copilot: run `make test-copilot-smoke`. Confirm that installation contributes no MCP server and preserves the project-wired `archcore` command. The plugin ships `.claude.mcp.json`, not the `.mcp.json` filename that Copilot auto-discovers.
 - Copilot: session start must not print `archcore: plugin root unresolved`. If it does, no candidate variable was injected and every guard is silently disabled for that session — capture which load path produced it, because that is the open question in `copilot-adapter-design.adr`.
 - Integrity: `make verify`.
@@ -190,7 +190,7 @@ If tools appear but documents land somewhere unexpected, check where: github/cop
 
 ### MCP server not connecting on Cursor
 
-Cursor uses a user-installed MCP rather than a plugin-shipped one, deliberately — see `cursor-mcp-architecture.adr`. Copy `docs/cursor.mcp.example.json` into `~/.cursor/mcp.json` for user scope, or `.cursor/mcp.json` for project scope.
+Cursor uses a user-installed MCP rather than a plugin-shipped one, deliberately — see `cursor-mcp-architecture.adr`. Copy `@plugin/docs/cursor.mcp.example.json` into `~/.cursor/mcp.json` for user scope, or `.cursor/mcp.json` for project scope.
 
 - `--project ${workspaceFolder}` is mandatory. Cursor's MCP stdio schema has no `cwd` field, and without `--project` the server falls back to `os.Getwd()`, which is unreliable for a plugin-launched process.
 - Do not add a `cwd` field. Cursor ignores it silently.

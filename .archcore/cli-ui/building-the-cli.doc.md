@@ -145,7 +145,7 @@ a `ServerOption` instead of unconditionally: the handler takes an executor funct
 `install_host_config` is the pattern's example — `@cli/cmd/mcp.go` passes
 `mcpserver.WithHostWiring(hostWiringExecutor())`. The executor takes no `baseDir`: the root arrives
 per call from the server's root provider, so the wiring lands under the project root the session is on
-now (project-root-resolution.spec §3). It adapts `internal/wiring.Apply` for the MCP boundary —
+now (project-root-resolution.spec §3). It adapts `wiring.Apply` in `@cli/internal/wiring/wiring.go` for the MCP boundary —
 project-relative paths, sanitized errors. This avoids a cmd→internal/mcp import cycle and guarantees
 headless/test servers built without the option do not expose the tool. See
 [install_host_config Tool Contract](../mcp/install-host-config-tool-contract.adr.md).
@@ -204,7 +204,6 @@ apply uniformly to every host.
    - `MCPConfigPath` — return the path to the MCP config file
    - `WriteMCPConfig` — write the archcore MCP entry (use `WriteStandardMCPJSON` if the agent uses the
      standard `mcpServers` format)
-   - `WriteHooksConfig` — set to `nil` if hooks are not supported
    - `ManualMCPInstallHint` — set if MCP must be installed manually (e.g., Cline)
    - `InstructionsPath`, `WriteInstructions`, `RemoveInstructions` — the usage-nudge target. Point them
      at a shared helper in `@cli/internal/agents/instructions.go`. `TestAllAgents_RequiredFields` fails if
@@ -229,7 +228,7 @@ apply uniformly to every host.
    - If the host names a file-mutation tool that carries no path argument, add the key its patch or
      path arrives under in the same file. A missing key fails silently: no target, allow, and an
      unprotected session that looks clean.
-   - If the host can accept the config and still not run it, add its case to `EffectiveHookNotes` in
+   - If the host can accept the config and still not run it, add its case to `DescribeEffectiveHooks` in
      `@cli/internal/wiring/hooks_effective.go`
 
 6. **If the host ships an Archcore plugin:** add its row to the host table in `@cli/internal/plugin/hosts.go`

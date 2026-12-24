@@ -9,11 +9,11 @@ tags:
 
 ## Overview
 
-The Archcore plugin ships to four hosts: Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI. The tree itself is the component list. This document keeps only what the tree cannot say: why two hosts get no plugin-shipped MCP server, and how the shared pieces are wired.
+This plugin tree ships to four hosts: Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI. The fifth host, OpenCode, gets the npm package under `@plugin/plugins/opencode/` (`opencode-adapter.spec`). The tree itself is the component list. This document keeps only what the tree cannot say: why two hosts get no plugin-shipped MCP server, and how the shared pieces are wired.
 
 Per `four-command-palette.adr`, the visible `/` palette is four commands (`init`, `plan`, `document`, `review`) over a non-palette gated track layer (`track-layer.spec`). The skill at `skills/<name>/SKILL.md` is the single behavioral source of truth on all four hosts. Codex discovers slash commands only from `commands/*.md` wrappers, and Copilot loads the same wrappers behind its skills. No workflow logic lives in `commands/`.
 
-The plugin root is `plugins/archcore/`. The three marketplace catalogs and `docs/cursor.mcp.example.json` live at the repo root and point at `./plugins/archcore`. A catalog `source.path` of `./` is never scanned by Codex marketplace discovery (`subdirectory-plugin-layout.adr`, issue #2). Copilot CLI has no marketplace and installs by subdirectory spec.
+The plugin root is `@plugin/plugins/archcore/`. The three marketplace catalogs live in `@plugin/` and point at `./plugins/archcore`; the Cursor MCP template is `@plugin/docs/cursor.mcp.example.json`. A catalog `source.path` of `./` is never scanned by Codex marketplace discovery (`subdirectory-plugin-layout.adr`, issue #2). Copilot CLI has no marketplace and installs by subdirectory spec.
 
 ## Content
 
@@ -29,7 +29,7 @@ Copilot loads plugin agents only from the `*.agent.md` extension. That extension
 
 The hook policy runs inside the archcore CLI (`cli-owns-layers-4-5.adr`, `hooks-validation-system.spec`). The plugin registers one launcher per event. The launchers fail open: an absent CLI, a CLI older than 0.7.0, or a plugin-cache cwd yields a silent exit 0, so a deny can originate only in the CLI's own verdict. A prior `PostToolUse` entry with matcher `Write|Edit` was removed. PreToolUse already blocks every Write and Edit to `.archcore/` markdown, so the entry only forked a shell on every write in the repository.
 
-Every PostToolUse matcher lists each MCP tool under both namings. A project-level `.claude.mcp.json` entry yields `mcp__archcore__*`, a plugin-bundled server yields `mcp__plugin_archcore_archcore__*`, and a Claude Code matcher without regex metacharacters is an exact match (`host-wiring-parity.adr`).
+Every PostToolUse matcher lists each MCP tool under both namings. A project-level `.mcp.json` entry yields `mcp__archcore__*`, a plugin-bundled server yields `mcp__plugin_archcore_archcore__*`, and a Claude Code matcher without regex metacharacters is an exact match (`host-wiring-parity.adr`).
 
 The Codex host id `ARCHCORE_HOST=codex` is pinned in the command, because a Codex `SessionStart` payload carries no `turn_id`. Before v0.7.3 every Codex session start was processed as Claude Code (`codex-adapter-conformance.adr`). Copilot commands probe three plugin-root variables in turn, because GitHub documents only `${PLUGIN_ROOT}` and every non-zero exit denies on that host (`copilot-adapter-design.adr`).
 
@@ -37,11 +37,11 @@ The Codex host id `ARCHCORE_HOST=codex` is pinned in the command, because a Code
 
 ### MCP server
 
-The plugin ships MCP registration for Claude Code only, through `.claude.mcp.json` at the plugin root. It registers one server named `archcore` with `command: "archcore"` and `args: ["mcp"]`, resolved through PATH. Codex points at the plugin-root `.codex.mcp.json` from `.codex-plugin/plugin.json`. The plugin bundles no CLI and no launcher (`remove-bundled-launcher-global-cli.idea`), so the CLI lifecycle is decoupled from plugin releases.
+The plugin ships MCP registration for Claude Code and Codex. `.claude-plugin/plugin.json` points at `.claude.mcp.json` in the plugin root. That file registers one server named `archcore` with `command: "archcore"` and `args: ["mcp"]`, resolved through PATH. Codex points at the plugin-root `.codex.mcp.json` from `.codex-plugin/plugin.json`. The plugin bundles no CLI and no launcher (`remove-bundled-launcher-global-cli.idea`), so the CLI lifecycle is decoupled from plugin releases.
 
 Cursor and GitHub Copilot CLI are the two exceptions, for the same reason. Each launches a plugin's MCP child outside the user's project.
 
-Cursor spawns plugin MCPs from the plugin install directory, and its stdio schema has no `cwd` field. The plugin therefore ships no MCP file at the plugin root. Cursor users get `.cursor/mcp.json` written by `/archcore:init` or `archcore init --agent cursor`, carrying `--project ${workspaceFolder}`. Copying `docs/cursor.mcp.example.json` by hand remains the fallback before wiring has run (`cursor-mcp-architecture.adr`).
+Cursor spawns plugin MCPs from the plugin install directory, and its stdio schema has no `cwd` field. The plugin therefore ships no MCP file at the plugin root. Cursor users get `.cursor/mcp.json` written by `/archcore:init` or `archcore init --agent cursor`, carrying `--project ${workspaceFolder}`. Copying the template by hand remains the fallback before wiring has run (`cursor-mcp-architecture.adr`).
 
 Copilot launches a plugin's MCP child with the working directory set to the plugin install root and passes it no project path at all, not even the `COPILOT_PROJECT_DIR` its hooks receive (github/copilot-cli#4234). Documents would be written into `~/.copilot/installed-plugins/` while every tool reported success. `.plugin/plugin.json` therefore declares no `mcpServers`, and Copilot users get a workspace-root `.mcp.json` from `archcore init --agent copilot` on CLI v0.6.4 or later. The plugin's own MCP file is named `.claude.mcp.json`, not `.mcp.json`, so Copilot's auto-discovery never picks it up (`copilot-mcp-architecture.adr`).
 

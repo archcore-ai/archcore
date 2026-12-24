@@ -18,9 +18,9 @@ Two shared rules in the mounted `archcore` global source own the writing policy.
 
 ## Rationale
 
-Requirement 5 is the point of this file. This repository and the plugin repository each held a full copy of the profile under the same filename, and the copies had already diverged on the precedence order, on the covered document types, and on whether a repository may claim conformance to an external writing standard. One policy with several owners produces several policies.
+Requirement 5 is the point of this file. Before the two repositories merged on 2026-09-22, the CLI and the plugin each held a full copy of the profile under the same filename, and the copies had already diverged on the precedence order, on the covered document types, and on whether a repository may claim conformance to an external writing standard. One policy with several owners produces several policies.
 
-Requirement 4 exists because the engine is the delivery mechanism. The global source is mounted by the two tool repositories only; a consumer project receives the canon through the document templates and the post-write checks this repository ships.
+Requirement 4 exists because the engine is the delivery mechanism. Only Archcore's own repositories mount the global source; a consumer project receives the canon through the document templates and the post-write checks this repository ships.
 
 Requirement 2 exists because the templates and the section contract define structure that the general profile does not describe, so the general profile MUST NOT displace them.
 

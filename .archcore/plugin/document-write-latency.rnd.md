@@ -37,7 +37,7 @@ The transcript analysis used ad-hoc scripts that are not committed. Generation t
 | Option | Keeps MCP-only writes | Status |
 |---|---|---|
 | O1 — native `Write`/`Edit` on `.archcore/` plus post-write validation | No | not built |
-| O2 — `edits` on `update_document`: exact-match replacements instead of a full body | Yes | implemented in @cli/internal/mcp/tools/update_document.go; not released |
+| O2 — `edits` on `update_document`: exact-match replacements instead of a full body | Yes | implemented in @cli/internal/mcp/tools/update_document.go; released in v0.10.8 |
 | O3 — a skill or subagent `model` switch: a cheaper model writes the documents | Yes | tested by fan-out variant B |
 | O4 — writer fan-out: the lead model writes briefs, parallel writers create one document each | Yes | tested by fan-out variants C and D |
 

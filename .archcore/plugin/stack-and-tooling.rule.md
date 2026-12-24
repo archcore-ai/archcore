@@ -24,7 +24,7 @@ tags:
 11. The plugin tree under `plugin/` MUST NOT contain a bundled CLI binary.
 12. The plugin tree under `plugin/` MUST NOT contain a launcher wrapper for the CLI.
 13. The plugin tree under `plugin/` MUST NOT contain code that downloads or caches the CLI on first use.
-14. The author MUST express declarative plugin state only in these shapes: host manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`), MCP configs (`.mcp.json`, `.codex.mcp.json`, `docs/cursor.mcp.example.json`), hook configs (`hooks/*.json`), marketplace entries (`.agents/plugins/marketplace.json`), skills (`skills/*/SKILL.md`), and agent definitions (`agents/*.md`, `agents/*.toml`).
+14. The author MUST express declarative plugin state only in these shapes: host manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.plugin/plugin.json`), MCP configs (`.claude.mcp.json`, `.codex.mcp.json`, `@plugin/docs/cursor.mcp.example.json`), hook configs (`hooks/*.json`), marketplace entries (`marketplace.json` under `.agents/plugins/`, `.claude-plugin/`, and `.cursor-plugin/`), skills (`skills/*/SKILL.md`), command wrappers (`commands/*.md`), Cursor rules (`rules/*.mdc`), and agent definitions (`agents/*.md`, `agents/*.toml`, `copilot-agents/*.agent.md`).
 15. The author MUST NOT add a runtime YAML config file.
 16. The author MUST NOT add a programmatic config generator.
 17. Exception to items 14–16 (same ADR): the OpenCode adapter MAY register its configuration programmatically inside `plugins/opencode/`, because the OpenCode runtime exposes no declarative hook config.

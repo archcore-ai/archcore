@@ -22,7 +22,7 @@ update trigger (`mcp-background-update.spec`), and the manifest schema (`sync-en
 
 | Shape | Entry | Lifetime | Concurrency | stdout |
 |---|---|---|---|---|
-| CLI command | `archcore <command>` | one operation | single goroutine | user output |
+| CLI command | `archcore <command>` | one operation | single goroutine; `archcore check` adds bounded, joined workers | user output |
 | Hook leaf | `archcore hooks <host> <event>` | sub-second | single goroutine | host protocol |
 | MCP server | `archcore mcp` | the session | mcp-go worker pool plus one update goroutine | JSON-RPC stream |
 

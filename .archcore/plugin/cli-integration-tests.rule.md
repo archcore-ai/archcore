@@ -15,7 +15,7 @@ tags:
 1. WHEN a change modifies code that invokes the `archcore` CLI, the author MUST pin the invoked subcommand in a test.
 2. WHEN a change modifies code that invokes the `archcore` CLI, the author MUST pin the passed arguments in a test.
 3. The author MUST cover every `bin/*` shell-out to `archcore` with a unit test asserting the subcommand and its arguments.
-4. The author MUST restrict every `args` array in `.mcp.json`, `.codex.mcp.json`, and `docs/cursor.mcp.example.json` to canonical subcommands.
+4. The author MUST restrict every `args` array in `.claude.mcp.json`, `.codex.mcp.json`, and `@plugin/docs/cursor.mcp.example.json` to canonical subcommands.
 5. The author MUST restrict every subcommand named by a script referenced from `hooks/*.json` to canonical subcommands.
 6. The author MUST guard every prescriptive `` `archcore <subcmd>` `` reference in `README.md` with `@plugin/test/structure/readme-cli-references.bats`.
 7. WHEN the author adds a test under items 1–3, that test MUST fail against a subcommand outside the canonical surface.
@@ -27,7 +27,7 @@ tags:
 
 ### Notes (non-normative)
 
-- The canonical surface as of plugin v0.7.4 is `config | doctor | help | hooks | init | mcp | status | update`, hardcoded as `ARCHCORE_SUBCOMMANDS` in `@plugin/test/structure/readme-cli-references.bats`.
+- The canonical surface is hardcoded as `ARCHCORE_SUBCOMMANDS` in `@plugin/test/structure/readme-cli-references.bats`.
 - Item 7 is the fault-injection obligation: a test that has never been observed failing has an unknown failure mode, and the Copilot release recorded in `copilot-adapter-design.adr` shipped exactly because its assertions matched the defect instead of catching it.
 - Two assertion mechanisms satisfy item 3. A launcher that hands its payload to a CLI hook leaf is pinned by capturing the mock CLI's `"$@"` and diffing its stdin — see `@plugin/test/unit/hook-launchers.bats`. A script that shells out for its own purposes is pinned through `MOCK_ARCHCORE_LOG`, provided by `mock_archcore_logging` in `@plugin/test/helpers/common.bash` — see `@plugin/test/unit/session-start.bats`.
 - `docs/cursor.mcp.example.json` may carry `--project <path>` after `mcp`. `--project` is a flag, not a subcommand, and `@plugin/test/structure/cursor-plugin.bats` locks its position.
@@ -49,7 +49,7 @@ Plugin v0.7.0 (`ca6dfb4`) removed the second layer of scaffolding this rule was 
 
 ```bash
 # Unit test (test/unit/hook-launchers.bats): pin the exact CLI leaf and args.
-@plugin/test "post-tool-use: claude-code payload → 'hooks claude-code post-tool-use'" {
+@test "post-tool-use: claude-code payload → 'hooks claude-code post-tool-use'" {
   make_cli "0.7.0"
   run "$PLUGIN_ROOT/bin/post-tool-use" <<< "$CLAUDE_PAYLOAD"
   assert_success
@@ -60,7 +60,7 @@ Plugin v0.7.0 (`ca6dfb4`) removed the second layer of scaffolding this rule was 
 
 ```bash
 # Unit test (test/unit/session-start.bats): pin an own-purpose shell-out.
-@plugin/test "update advisory: probe is exactly 'update --check', never a bare update" {
+@test "update advisory: probe is exactly 'update --check', never a bare update" {
   export MOCK_ARCHCORE_LOG="$BATS_TEST_TMPDIR/archcore.log"
   mock_archcore_logging ""
   run "$PLUGIN_ROOT/bin/session-start" <<< "$CLAUDE_PAYLOAD"
@@ -72,9 +72,9 @@ Plugin v0.7.0 (`ca6dfb4`) removed the second layer of scaffolding this rule was 
 
 ```bash
 # Structure test (test/structure/readme-cli-references.bats):
-ARCHCORE_SUBCOMMANDS="config doctor help hooks init mcp status update"
+ARCHCORE_SUBCOMMANDS="check config doctor help hooks init instructions mcp plugin status sync update"
 
-@plugin/test "every \`archcore <subcmd>\` reference in README.md names a real subcommand" {
+@test "every \`archcore <subcmd>\` reference in README.md names a real subcommand" {
   local refs
   refs=$(grep -oE '`archcore[[:space:]]+[a-z][a-z0-9-]*' "$PLUGIN_ROOT/README.md" \
     | sed -E 's/^`archcore[[:space:]]+//' \

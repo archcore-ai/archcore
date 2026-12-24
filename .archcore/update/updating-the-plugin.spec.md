@@ -82,7 +82,7 @@ Roo Code, Cline, and Gemini CLI have no plugin. The step does not address them.
 - Constraint: IF a listing query or a registry read fails, THEN the CLI MUST NOT change any behavior outside this step. Inside the step, a failed listing never authorizes a command.
 - Constraint: WHEN this step itself updated the plugin, the duplicate-hook notice (clause 4) MUST carry wording adjusted for a self-caused update.
 - Constraint: the dedup stamp (clause 6) MUST cover the overlap window that follows a self-caused plugin update.
-- Constraint: the CLI MUST NOT change the three frozen identifiers except in step with the plugin repository.
+- Constraint: the CLI MUST NOT change the three frozen identifiers except in step with the plugin tree under `@plugin/`.
 - Constraint: the step MUST NOT attempt privilege elevation.
 - Constraint: with `autoUpdate: true` delivered at install, Claude Code refreshes the plugin on its own after a session starts; the docs do not state that it covers `project` and `local` scope. This step stays as the deterministic path. The redundancy on Claude Code is deliberate — do not remove either side.
 - Invariant: `archcore update` emits at most one telemetry event per invocation. This step preserves the invariant by emitting none.

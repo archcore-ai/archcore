@@ -118,7 +118,7 @@ A pure-metadata `snippets` query does not retain bodies; any `path_ref`, `conten
 
 ### §7 Ranking
 
-1. `sort=relevance` MUST order by: score DESC; type priority ASC (`rule=1, adr=2, spec=3, cpat=4, guide=5, plan=6, idea=7, other=100`); effective mtime DESC; `path` ASC. A global document's effective mtime is the zero time, because a vendored clone date is not a relevance signal, so on a full tie a local document ranks first (@.archcore/globals/local-overrides-source.rule.md).
+1. `sort=relevance` MUST order by: score DESC; type priority ASC (`rule, adr, rfc, spec, cpat, guide, plan, idea, rnd, prd, brs, syrs, srs, strs, mrd, brd, urd, doc, task-type`, then every other type; `typePriority` in @cli/internal/mcp/tools/search_documents.go); effective mtime DESC; `path` ASC. A global document's effective mtime is the zero time, because a vendored clone date is not a relevance signal, so on a full tie a local document ranks first (@.archcore/globals/local-overrides-source.rule.md).
 2. `sort=mtime` MUST order purely by `mtime` DESC.
 3. The sort MUST be stable and deterministic across runs.
 

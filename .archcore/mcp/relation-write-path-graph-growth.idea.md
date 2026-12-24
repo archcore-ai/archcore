@@ -91,16 +91,15 @@ the quadratic case is the common case, not the corner case.
 Each `add_relation` also does 2× `ReadDocumentContent` (endpoint existence) +
 `loadGlobalsFailClosed` per call.
 
-**`list_relations` is unbounded.** The token wall `list_documents` already
-closed (default cap 100 / max 500 + `truncated`) is still open for
-`list_relations`: with no `path` it serialises the whole graph into agent
-context.
+**`list_relations` is capped since `76c8947b`.** With no `path` it returns at
+most 300 relations with `total` and `truncated`. It has no `offset`, so a caller
+reaches the rest only through `path`.
 
 ## Possible Implementation (priority order)
 
-1. **Cap + paginate `list_relations`** — mirror the `list_documents` envelope
-   (`{relations, total, offset, returned, truncated}`). Cheap; closes the token
-   wall symmetrically. Touches @.archcore/mcp/search-documents.spec.md siblings.
+1. **Paginate `list_relations`** — the cap shipped; add `offset` and `returned`
+   to mirror the `list_documents` envelope
+   (`{relations, total, offset, returned, truncated}`). Touches @.archcore/mcp/search-documents.spec.md siblings.
 2. **O(1) dedup in `AddRelation`** — a key set instead of the O(R) scan in
    @cli/internal/sync/manifest.go. Removes one quadratic factor of bulk builds.
 3. **Batch `add_relations` (plural)** — one clone + one `SaveManifest` per

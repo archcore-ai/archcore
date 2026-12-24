@@ -10,13 +10,15 @@ tags:
 
 ## Rule
 
-The Archcore plugin lives in the separate `archcore-ai/archcore` repository and ships on its own schedule.
-Any CLI release therefore meets an unknown plugin version, and any plugin release meets an unknown
-CLI version. These obligations bind the CLI side of that pair.
+The CLI and the Archcore plugin ship from `archcore-ai/archcore` under one version, but each host
+installs and updates the plugin on its own schedule. An installed CLI therefore meets an unknown plugin
+version, and an installed plugin meets an unknown CLI version. These obligations bind the CLI side of
+that pair.
 
 1. The CLI MUST keep the verbs the plugin invokes: `mcp`, `hooks`, `doctor`, `check`, and `--version`.
 2. WHEN the CLI adds a field to an MCP tool response, the field MUST be an addition. The CLI MUST NOT
-   remove or repurpose `source_id`, `source_kind`, or `read_only`.
+   remove or repurpose `source_id` or `source_kind`. CLI 0.15.0 removed `read_only` by
+   `global-sources-are-a-read-policy.adr`.
 3. Outside the plugin surface, the CLI MUST NOT change what it does based on whether a plugin is
    installed. The plugin surface — the `archcore plugin` command and the plugin steps of
    `archcore update` and `archcore init` — exists to act on the plugin: it MAY read the host's own
@@ -38,7 +40,7 @@ CLI version. These obligations bind the CLI side of that pair.
     the narrowing. Requirement 9 covers a leaf that answers differently; this covers one that answers
     less, which an existence gate cannot see either.
 11. The CLI MUST NOT change `archcore-ai/archcore`, `archcore-plugins`, or `archcore@archcore-plugins`
-    except in step with the plugin repository. These are the plugin's public identifiers, in the same
+    except in step with the plugin tree under `@plugin/`. These are the plugin's public identifiers, in the same
     spirit as requirement 9: a released CLI carrying a renamed identifier addresses a plugin that no
     longer answers to it.
 
@@ -88,15 +90,15 @@ are fixed. The plugin closes that cell with its own minimum-version gate.
 ## Expectations on the plugin
 
 Descriptive, not normative for this repository. Recorded here so the CLI side knows what it may rely
-on. The plugin repository guards these with a property-based check.
+on. `@plugin/test/structure/cli-compat-invariant.bats` guards the first three.
 
 - The plugin never writes `globals` into `settings.json`.
 - Executable code under `bin/` does not branch on `source_id`, `source_kind`, or `read_only`, because
   an older CLI does not send them.
 - A skill may read those fields, and every clause is data-gated: when the fields are absent, behavior
   matches the path without global sources.
-- The plugin raises its minimum-CLI gate and turns its `bin/check-*` scripts into delegators once the
-  CLI ships the equivalent guardrails.
+- Since plugin v0.7.0 the guardrails run in the CLI, and the plugin's `bin/pre-tool-use` and
+  `bin/post-tool-use` only launch `archcore hooks <host> <event>` behind a minimum-CLI gate.
 - The OpenCode bridge gates above v0.7.0. Its two protocol fixes — the plain-text session envelope
   and the `archcore_*` fold — landed after that tag, and v0.7.0 already answers the leaves, so the
   existence gate cannot tell the two apart.

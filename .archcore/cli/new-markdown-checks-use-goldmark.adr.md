@@ -17,4 +17,4 @@ The first implementation used independent line patterns. A later implementation 
 
 ## Consequences
 
-The corpus and precision checks share the parser's interpretation of code blocks. Existing specs without `surface` retain the findings defined by the prior release. Commit `842a4277` contains both uses in @cli/internal/advisory/corpus_check.go and @cli/internal/advisory/precision.go.
+The checks that call `CodeMask` in @cli/internal/docs/code_mask.go share the parser's interpretation of code blocks; the plan progress parser in @cli/internal/docs/plan_progress.go is one of them. The `machine_path` check and the precision checks of v0.15.13 keep line-based fence scans. Existing specs without `surface` retain the findings defined by the prior release. Commit `842a4277` contains both uses in @cli/internal/advisory/corpus_check.go and @cli/internal/advisory/precision.go.

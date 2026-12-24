@@ -24,11 +24,11 @@ Use when:
 Do NOT use when:
 
 - The change alters a template of an existing type only: edit the generator and its test directly
-- The change adds a relation value: follow the research-vocabulary plan's phase 2 instead
+- The change adds a relation value: follow phase 2 of the research-vocabulary plan of step 1 instead
 
 ## Steps
 
-1. Read the two prior plans under `document-types/`.
+1. Read the two prior plans, `research-and-evidence-vocabulary.plan.md` and `scenario-and-journey-vocabulary.plan.md`, from git history: `git show 6872822c^:.archcore/document-types/<name>`.
 2. Load every document tagged `code-quality` before the first Go edit.
 3. Add the `TypeXxx` constant, the `categoryMap` row, and the `ValidTypes` entry in @cli/templates/templates.go.
 4. Write `generateXxxTemplate` with visible placeholders and wire it into `GenerateTemplate`.
@@ -36,8 +36,8 @@ Do NOT use when:
 6. Add a body cap row in `MaxBodyLines` when the type carries one.
 7. Add a per-type finding function in @cli/internal/advisory/precision.go only for checks the shared tables cannot express.
 8. Decide the injection rank in @cli/internal/advisory/code_alignment.go; leave vision types out.
-9. Extend the type lines in @cli/internal/mcp/tools/create_document.go and @cli/internal/mcp/tools/list_documents.go.
-10. Extend the type list, WHEN TO CREATE, TYPE SELECTION RULES, relations, and status text in @cli/internal/mcp/server.go.
+9. Extend the type lines in @cli/internal/mcp/tools/create_document.go.
+10. If the type needs a selection or relation hint, extend the server instructions in @cli/internal/mcp/server.go within the 2,048-character cap.
 11. Add the type to `corpusTypes` in @cli/internal/testsupport/corpus.go on the correct side of the allowlist.
 12. Add template, precision, alignment, search-ranking, cascade, and restatement tests beside each change.
 13. Add a lifecycle test in @cli/internal/mcp/integration/ on the pattern of @cli/internal/mcp/integration/research_spec_test.go.
@@ -59,5 +59,5 @@ The actor-subject run: @cli/templates/templates.go (`TypeScenario`, `TypeJourney
 - A type absent from `alignmentTypePriority` is never injected; the corpus helper and the advisory doc both state the allowlist and go stale silently.
 - The type count appears in the README three times, in the free-form rule, in the categories doc, and in older ideas; a content search for the old number finds them.
 - An older binary skips files of an unknown type in the scan and reports them in `status`; state that in the spec's Failure Behavior and in the release notes.
-- The plugin gates the new names on a CLI version probe; record the shipped version for the plugin repository.
+- The plugin gates the new names on a CLI version probe; record the version that ships the type in that probe.
 - `git checkout <file>` discards uncommitted edits to that file; restore an injected fault by editing.

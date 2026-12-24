@@ -15,7 +15,7 @@ Repoint the accepted documents that name artifacts a refactor deleted. A commit 
 ## When
 
 - A commit deletes plugin artifacts because their policy moved elsewhere. `ca6dfb4` moved hook policy into the `archcore` CLI and deleted six policy scripts from `bin/` with their tests; `2f99997` removed the bundled launcher and three more tests.
-- `/archcore:review --deep` reports documents citing paths absent from the tree.
+- `/archcore:review` reports documents citing paths absent from the tree.
 - A `[Archcore Cascade]` notice names a source document whose target moved in a refactor commit.
 
 Scale observed on 2026-08-14: 21 accepted documents cited artifacts deleted in `ca6dfb4` alone, across four specs, three rules, one guide, and thirteen claim-recording documents.
@@ -29,7 +29,7 @@ Scale observed on 2026-08-14: 21 accepted documents cited artifacts deleted in `
 5. Classify each hit as a present-tense claim or a past-tense record.
 6. Rewrite each present-tense claim in a `spec`, `rule`, or `guide` to name the successor.
 7. Add one sentence recording the removal with its commit hash.
-8. Apply each document through `update_document`, one user confirmation per document.
+8. Apply each document through `update_document` after one confirmation of the whole list.
 9. Run the repository's test suite and verification gate.
 
 ## Example
@@ -45,5 +45,5 @@ The rewrite keeps the obligation and swaps the artifact: "An adapter MUST route 
 - A `rejected` document, and a `prd`, `idea`, or `rnd` recording intent at the time, are history. Leaving them unchanged is the correct outcome, not an omission.
 - An anti-pattern code example naming the artifact is not a claim. Read the surrounding block before rewriting.
 - A deleted test sometimes guarded a budget that nothing replaces. State the gap; deleting the sentence hides it.
-- `update_document` replaces the whole body, so a one-line correction still resends the full text.
+- Pass `edits` to `update_document` for a one-line correction; `content` replaces the whole body.
 - The precision hook reads the whole document, so an edit surfaces that document's pre-existing findings alongside any the edit introduced. Separate the two before acting.

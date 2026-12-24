@@ -59,6 +59,7 @@ boundary: absolute paths become project-relative and per-agent errors are saniti
 
 - The Go compiler holds clauses 6 and 7 indirectly through the import tiers in
   `architecture/package-dependency-direction.rule`.
-- No `internal/display` or MCP library import exists outside `cmd/`, `internal/mcp/`, and
-  `internal/display` itself. `go list -deps ./internal/<pkg>` reports the actual edges.
+- No MCP library import exists outside `cmd/` and `internal/mcp/`. Two files still break clause 6:
+  @cli/internal/agents/mcp_helpers.go and @cli/internal/wiring/hooks_install.go print through
+  `internal/display` (seen 2026-12-24). `go list -deps ./internal/<pkg>` reports the actual edges.
 - Clauses 1 to 5 and 8 carry no automated check. Review holds them.

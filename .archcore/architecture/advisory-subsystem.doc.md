@@ -34,7 +34,7 @@ One more session-start advisory lives outside this package: the managed-block ad
 An agent about to edit a file has no reason to know a document constrains it. `ResolveFileContext` in
 @cli/internal/advisory/code_alignment.go gives each matching document a reason — `file` (the body names
 the file), `kind` (an accepted `rule` or `cpat` names the compound extension, such as `.test.tsx`),
-`directory` (the body names a directory of the file), or `general` (an accepted `rule` or `cpat` whose
+`directory` (the body names a directory of the file), or `general` (an accepted `rule`, `cpat`, or `adr` whose
 references name no existing path). The hook renders the result before the edit; `search_documents`
 returns the same result under `for_path`. The shared path-reference extractor lives in
 @cli/internal/docs/pathref.go.

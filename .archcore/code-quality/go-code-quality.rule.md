@@ -64,12 +64,13 @@ The developer is the obligated actor for every convention below. Each item state
 
 ### Data structures
 
-- Declare closed-set wire vocabularies as named constants, such as `sourceKindLocal` and `matchKindContent`, never as scattered string literals. Key a map on the typed enum with the constants, not with string literals — a typo in a literal key compiles and silently takes the default.
+- Declare closed-set wire vocabularies as named constants, such as `SourceKindLocal` and `matchKindContent`, never as scattered string literals. Key a map on the typed enum with the constants, not with string literals — a typo in a literal key compiles and silently takes the default.
 - Bound and order anything leaving the process: `bounded-and-deterministic-output.rule`.
 
 ### Concurrency
 
-- Use no goroutines in business logic. The CLI has a synchronous, single-threaded architecture.
+- Use no goroutines in business logic, except a bounded worker pool that the caller joins and a spec
+  permits, such as the code scan of `corpus-check.spec`. The rest of the CLI is synchronous.
 - Shared mutable state reachable from an MCP tool call MUST be mutex-protected. mcp-go serves
   `tools/call` on a worker pool, so a handler is concurrent by default. Manifest mutations go through
   `manifestStore.mutate` (clone-and-swap); the guarded state is not confined to `internal/mcp/tools`.

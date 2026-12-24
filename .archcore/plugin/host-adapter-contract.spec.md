@@ -11,7 +11,7 @@ tags:
 
 ## Purpose & Scope
 
-This spec defines the boundary between the **portable core** of the Archcore plugin and the **per-host adapters**, so that host expansion reuses the core unchanged instead of refactoring it. Normative for everything under `plugins/archcore/` and for adapter code that lives outside `plugins/archcore/`, such as the OpenCode npm package under `plugins/opencode/`. Depended on by the four implemented hosts (Claude Code, Cursor, Codex CLI, GitHub Copilot CLI), by the planned OpenCode adapter, and by contributor pull requests, which are reviewed against it. An external adapter is bound by the MUST NOT items below even where the shell-only requirement of `stack-and-tooling.rule` — scoped to this repository — does not reach it. Out of scope: the language and tooling policy itself, and the per-host support documents.
+This spec defines the boundary between the **portable core** of the Archcore plugin and the **per-host adapters**, so that host expansion reuses the core unchanged instead of refactoring it. Normative for everything under `plugins/archcore/` and for adapter code that lives outside `plugins/archcore/`, such as the OpenCode npm package under `plugins/opencode/`. Depended on by the five implemented hosts (Claude Code, Cursor, Codex CLI, GitHub Copilot CLI, OpenCode) and by contributor pull requests, which are reviewed against it. An external adapter is bound by the MUST NOT items below even where the shell-only requirement of `stack-and-tooling.rule` — scoped to this repository — does not reach it. Out of scope: the language and tooling policy itself, and the per-host support documents.
 
 Ownership: the maintainer owns the portable core and this contract, and records a boundary change, a new adapter target, or a hook-semantics mapping before implementation. Contributor work is limited to adapter implementation against an accepted decision.
 
@@ -55,7 +55,7 @@ Ownership: the maintainer owns the portable core and this contract, and records 
 
 | Host | Pre-mutation deny mechanism | Notes |
 |---|---|---|
-| Claude Code / Codex CLI | exit 2 + stderr | native convention; on Claude Code a PreToolUse timeout fails **open** and prints nothing — the write lands as if no hook existed (probe D, 2026-08-14) |
+| Claude Code / Codex CLI | exit 2 + stderr | native convention; on both hosts a PreToolUse timeout fails **open** — the write lands as if no hook existed (probe D of `host-probe-protocol.spec`, 2026-11-02) |
 | Cursor | camelCase events per `cursor.hooks.json` | `Write`-only matcher gap documented |
 | GitHub Copilot | stdout JSON `{"permissionDecision":"deny","permissionDecisionReason":…}` with exit 0 | every non-zero exit denies here — exit 2 explicitly, others as `hook errored` — so the JSON arm exists to carry the *reason*, not to make the deny land; timeout fails **open** (hooks-reference, 2026-07-27) |
 | OpenCode | bridge throws `Error(reason)` from `tool.execute.before` | model receives a failed tool result carrying the message |

@@ -30,7 +30,7 @@ Adopted, for CLI 0.15.0, the model in which a declared global source is a read p
 Positive:
 
 - One write address per document: the row's `source_root` plus its path under `.archcore/`; a write through a row path that starts with `../` is refused and names the source, measured by the integration suite. [verified 2026-11-02]
-- The write guards in @cli/internal/docs/guard.go lose the reserved-directory and declared-global layers; `IsReservedGlobalDir`, `IsExternalGlobalDocument`, and the five `read-only global source` messages are deleted. [expected]
+- The write guards in @cli/internal/docs/guard.go lose the reserved-directory and declared-global layers; `IsReservedGlobalDir` and the five `read-only global source` messages are deleted. `IsExternalGlobalDocument` stays for the pre-write hook in @cli/cmd/hook_write_guard.go, which still denies a direct edit of a declared global. [verified 2026-12-24]
 - A consumer's `archcore sync` push needs no global exclusion, because no source can sit under the consumer's `.archcore/`. [expected]
 - The 27 Go tests and 4 plugin tests that encode the read-only mount fail for the recorded reason and no other test changes, per the plan's acceptance criteria. [expected]
 
