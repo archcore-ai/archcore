@@ -772,7 +772,7 @@ func surfaceFindings(surface string, lines []string) []string {
 	// One CommonMark pass blanks every code line, so the section readers below
 	// (which keep v0.15.13's fence scan) never see a fenced heading or item.
 	lines = slices.Clone(lines)
-	for i, fenced := range fenceMask(lines) {
+	for i, fenced := range docs.CodeMask(lines) {
 		if fenced {
 			lines[i] = ""
 		}
@@ -905,7 +905,7 @@ var (
 // that is a bare date, a struck-through item, or a number repeated in one list.
 func journalHits(lines []string) []string {
 	var hits []string
-	fenced := fenceMask(lines)
+	fenced := docs.CodeMask(lines)
 	listNumbers := map[string]bool{}
 	var repeats []string
 	// A list numbered 1. 1. 1. is CommonMark's lazy numbering, not history: its

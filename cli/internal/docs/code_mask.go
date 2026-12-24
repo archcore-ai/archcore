@@ -1,4 +1,4 @@
-package advisory
+package docs
 
 import (
 	"sort"
@@ -9,16 +9,16 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// fenceMask marks each line that sits inside a code block or is the marker line
+// CodeMask marks each line that sits inside a code block or is the marker line
 // of a fenced one. A CommonMark parser decides, so a block nested in a list item
 // or a block quote, an indented block, a longer closing run, and an unclosed
-// fence all read as the spec says. Only checks introduced on the spec-surface
-// branch use it; the checks of v0.15.13 keep isFence and fencedLines, so their
-// findings stay byte-identical.
+// fence all read as the spec says. The corpus and precision checks of v0.15.13 do
+// not use it: they keep isFence and fencedLines, so their findings stay
+// byte-identical.
 //
 // shortcut: an empty fenced block has no content line to anchor its markers, so
 // they stay unmarked; no caller reads a marker line as anything else.
-func fenceMask(lines []string) []bool {
+func CodeMask(lines []string) []bool {
 	source := []byte(strings.Join(lines, "\n"))
 	starts := make([]int, len(lines))
 	for i, off := 0, 0; i < len(lines); i++ {

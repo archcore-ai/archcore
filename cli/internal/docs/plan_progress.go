@@ -49,14 +49,10 @@ func ParsePlanProgress(content string) (PlanProgress, bool) {
 	var phases []planPhase
 	var progress PlanProgress
 	section := ""
-	inFence := false
-	for line := range strings.SplitSeq(content, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if fence := strings.TrimSpace(line); strings.HasPrefix(fence, "```") || strings.HasPrefix(fence, "~~~") {
-			inFence = !inFence
-			continue
-		}
-		if inFence {
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	code := CodeMask(lines)
+	for i, line := range lines {
+		if code[i] {
 			continue
 		}
 		if m := planSectionRe.FindStringSubmatch(line); m != nil {

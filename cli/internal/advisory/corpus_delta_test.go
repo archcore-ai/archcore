@@ -198,7 +198,7 @@ func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	if allTasksChecked("## Tasks\n\n1. Write the plan.\n\n   ```\n   - [x] example\n   ```\n") {
 		t.Error("a fenced example nested in a list item counted as a task")
 	}
-	mask := fenceMask(strings.Split("> ```\n> - [x] example\n> ```\nafter", "\n"))
+	mask := docs.CodeMask(strings.Split("> ```\n> - [x] example\n> ```\nafter", "\n"))
 	if !mask[1] || mask[3] {
 		t.Errorf("block quote fence mask = %v, want the example line inside and the line after outside", mask)
 	}

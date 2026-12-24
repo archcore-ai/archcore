@@ -196,19 +196,19 @@ func writeProjectAboveLine(b *strings.Builder, project, cwd string) {
 func writeProjectInventory(b *strings.Builder, baseDir string) {
 	b.WriteString("\nNO PROJECT HERE: this folder holds no .archcore/.\n")
 	below, complete := projectroot.Below(baseDir, inventoryDepth, inventoryDirs)
-	if len(below) > 0 {
+	bound := ""
+	if !complete {
+		bound = " (the search stopped at its bound)"
+	}
+	if len(below) == 0 {
+		fmt.Fprintf(b, "No Archcore project was found near this folder%s.\n", bound)
+	} else {
 		shown := below[:min(len(below), inventoryShown)]
 		fmt.Fprintf(b, "PROJECTS BELOW: %s", strings.Join(shown, ", "))
 		if rest := len(below) - len(shown); rest > 0 {
 			fmt.Fprintf(b, " … and %d more", rest)
 		}
-		if !complete {
-			b.WriteString(" (the search stopped at its bound)")
-		}
-		b.WriteString("\n")
-	}
-	if len(below) == 0 {
-		b.WriteString("No Archcore project was found near this folder.\n")
+		b.WriteString(bound + "\n")
 	}
 	b.WriteString("To read or write a project, pass project=<its absolute root> to the Archcore tools, or call search_documents with an absolute for_path. Ask the user which project to use before you write.\n")
 }

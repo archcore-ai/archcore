@@ -91,6 +91,13 @@ func TestParsePlanProgress(t *testing.T) {
 			content: "## Tasks\n\n```markdown\n1. [ ] T1 Example\n```\n\n1. Add the model.\n",
 			tracked: false,
 		},
+		{
+			name: "a shorter fence inside a longer one does not end the example",
+			content: "## Tasks\n\n````markdown\n```bash\nmake\n```\n1. [ ] T8 Example\n```\n1. [x] T9 Example\n````\n\n" +
+				"1. [x] T1 Add the cache\n\n   - proof: cache test @ e67a927\n",
+			tracked: true,
+			want:    PlanProgress{},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

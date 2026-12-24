@@ -530,7 +530,7 @@ var (
 // entry, outside code blocks.
 func datedEntries(lines []string) []string {
 	var hits []string
-	fenced := fenceMask(lines)
+	fenced := docs.CodeMask(lines)
 	for i, line := range lines {
 		if fenced[i] {
 			continue
@@ -585,7 +585,7 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 func allTasksChecked(content string) bool {
 	section, checked := "", 0
 	lines := strings.Split(content, "\n")
-	fenced := fenceMask(lines)
+	fenced := docs.CodeMask(lines)
 	for i, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
 		if fenced[i] {
@@ -613,7 +613,7 @@ func allTasksChecked(content string) bool {
 func deltaTargetsExist(plan docs.Document, all map[string]docs.Document) bool {
 	section, targets := "", 0
 	lines := strings.Split(plan.Content, "\n")
-	fenced := fenceMask(lines)
+	fenced := docs.CodeMask(lines)
 	self := plan.Slug + "." + string(plan.Type)
 	for i, line := range lines {
 		if fenced[i] {
@@ -797,7 +797,7 @@ func collectIdentifiers(live []docs.Document, prose map[string][]string) map[str
 // example shows code, it claims nothing exists (corpus-check.spec#39).
 func proseLines(content string) []string {
 	lines := strings.Split(content, "\n")
-	fenced := fenceMask(lines)
+	fenced := docs.CodeMask(lines)
 	prose := make([]string, 0, len(lines))
 	for i, line := range lines {
 		if !fenced[i] {

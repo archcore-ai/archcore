@@ -730,6 +730,19 @@ func TestWriteProjectInventory_DepthBound(t *testing.T) {
 	}
 }
 
+func TestWriteProjectInventory_CutSearchWithoutHits(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "x", "y", "z", "fourth", ".archcore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	writeProjectInventory(&b, dir)
+	if got := b.String(); !strings.Contains(got, "No Archcore project was found near this folder (the search stopped at its bound).\n") {
+		t.Errorf("an empty cut search does not state its bound:\n%s", got)
+	}
+}
+
 func TestWriteProjectInventory_DirectoryBound(t *testing.T) {
 	t.Parallel()
 	// The walk reads the session folder, then one directory per empty child, so
