@@ -53,6 +53,10 @@ const unattendedCeiling = 120 * time.Second
 // their first run — see package stamp.
 const claimScope = "update-stamps"
 
+// optOutVar turns the unattended update off. It does not touch the typed
+// `archcore update` or telemetry — unattended-update.spec §5a.
+const optOutVar = "ARCHCORE_NO_AUTO_UPDATE"
+
 // devVersion is what a binary built without release ldflags reports. NeedsUpdate
 // treats it as always behind, so without the refusal at §4 every locally built
 // binary would replace itself with a release.
@@ -117,6 +121,12 @@ func RunUnattended(ctx context.Context, opts UnattendedOptions) UnattendedResult
 
 	// 3. CI refuses third — §5.
 	if runningInCI() {
+		return none
+	}
+
+	// The user's opt-out, silent and before the claim like the refusals above —
+	// §5a. Same value rule as the telemetry opt-outs: empty and "0" mean unset.
+	if v := os.Getenv(optOutVar); v != "" && v != "0" {
 		return none
 	}
 
@@ -193,7 +203,7 @@ func RunUnattended(ctx context.Context, opts UnattendedOptions) UnattendedResult
 	}
 
 	// 8. Write access before the download — §13. A machine whose install
-	// directory is root-owned is the supported way to opt a machine out of
+	// directory is root-owned is the supported way to opt a whole machine out of
 	// self-update, so this is a routine outcome and not a failure: it must cost
 	// no bandwidth and report as a skip.
 	if !targetDirWritable(target) {
