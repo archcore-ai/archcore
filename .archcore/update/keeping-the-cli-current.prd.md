@@ -27,8 +27,8 @@ The install side is split the same way. `install.sh` delivers the CLI and report
 2. Version adoption is readable within two releases of shipping. [assumption] the release that first carries the code emits nothing; the first data point is an upgrade away from it.
 3. Every outcome of an unattended attempt is attributable: it replaced, it failed at one of five named stages, or it declined for one of two named reasons. A silent series then means the mechanism never ran, and that is itself the finding.
 4. No agent session is slowed by the update path, and no JSON-RPC stream is corrupted by it.
-5. Unattended update has no opt-out: no variable, flag, or setting turns it off. `DO_NOT_TRACK` and `ARCHCORE_TELEMETRY_OPTOUT` govern telemetry only, and neither one disables an update.
-6. The published privacy policy states what the binary sends — and that unattended update cannot be switched off — before any binary that behaves that way is downloadable.
+5. A user can turn unattended update off with one environment variable, `ARCHCORE_NO_AUTO_UPDATE`, and still run `archcore update`. `DO_NOT_TRACK` and `ARCHCORE_TELEMETRY_OPTOUT` govern telemetry only, and neither one disables an update.
+6. The published privacy policy states what the binary sends — and how to switch unattended update off — before any binary that behaves that way is downloadable.
 7. One `archcore update` leaves the plugin as current as the binary on every host where it is installed, so the plugin population ages no faster than the binary population.
 8. A user who selects a plugin-capable host in `archcore init` ends up with the plugin installed without knowing it was a separate artifact — the install story is one selection, not one install per surface.
 
@@ -38,7 +38,7 @@ Out of scope: package-manager channels (Homebrew, Scoop, winget) and the install
 
 The normative behavior lives in the specs: `unattended-update.spec` and `mcp-background-update.spec` for the update path, `cli-update-telemetry.spec` for reporting, `updating-the-plugin.spec` for the plugin step, and `plugin-delivery.spec` for delivery. This section keeps the product decisions behind them.
 
-1. Unattended update has no opt-out surface: no environment variable, flag, or setting disables it. A per-project `settings.json` has no say over a machine-global action. A root-owned install directory is the supported operator answer for machines that must not self-update.
+1. Unattended update has one opt-out: the environment variable `ARCHCORE_NO_AUTO_UPDATE`. Catalog maintainers rejected listings because the CLI updated itself without a normal opt-out. A per-project `settings.json` has no say over a machine-global action. A root-owned install directory is the operator answer for a whole machine that must not self-update.
 2. A replacement lands only after the downloaded binary passed a health probe; a fleet cannot be bricked by a release that cannot start.
 3. Each declined attempt is attributable to `current` or `not_writable`, so an empty series means the mechanism never ran rather than "every machine was already current".
 4. Update events join to install events with no second identifier, so retention is answerable in one query.

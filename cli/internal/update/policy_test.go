@@ -100,6 +100,7 @@ func unattendedEnv(t *testing.T) {
 	clearCIEnv(t)
 	t.Setenv("DO_NOT_TRACK", "")
 	t.Setenv("ARCHCORE_TELEMETRY_OPTOUT", "")
+	t.Setenv(optOutVar, "")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 }
@@ -1249,11 +1250,60 @@ func TestRunUnattended_SuccessReplacesAndReports(t *testing.T) {
 	}
 }
 
+// TestRunUnattended_OptOut pins unattended-update.spec §5a: a truthy opt-out
+// refuses with no network, no event and no claim, and "0" leaves updates on.
+func TestRunUnattended_OptOut(t *testing.T) {
+	for _, value := range []string{"1", "true"} {
+		t.Run(value+" refuses", func(t *testing.T) {
+			unattendedEnv(t)
+			t.Setenv(optOutVar, value)
+			rec := newTelemetryRecorder(t)
+			_, binary := fakeInstall(t)
+			claimDir := t.TempDir()
+
+			result := RunUnattended(context.Background(), UnattendedOptions{
+				Updater:   policyUpdater("v1.0.0", binary, noNetwork(t)),
+				Version:   "v1.0.0",
+				Telemetry: rec.client,
+				CachePath: filepath.Join(t.TempDir(), "last-update-check"),
+				ClaimDir:  claimDir,
+			})
+
+			if result.Updated {
+				t.Errorf("%s=%s did not stop the update", optOutVar, value)
+			}
+			if got := readFile(t, binary); got != originalBinary {
+				t.Errorf("binary content = %q, want it untouched", got)
+			}
+			rec.assertSilent(t)
+			assertNoClaim(t, claimDir)
+		})
+	}
+	t.Run("0 updates", func(t *testing.T) {
+		requiresExec(t)
+		unattendedEnv(t)
+		withInstantProbe(t)
+		t.Setenv(optOutVar, "0")
+		host := newReleaseHost(t, "v2.0.0", []byte(healthyPayload))
+		_, binary := fakeInstall(t)
+
+		result := RunUnattended(context.Background(), UnattendedOptions{
+			Updater:   policyUpdater("v1.0.0", binary, host.client()),
+			Version:   "v1.0.0",
+			CachePath: filepath.Join(t.TempDir(), "last-update-check"),
+			ClaimDir:  t.TempDir(),
+		})
+
+		if !result.Updated {
+			t.Errorf("%s=0 blocked the update", optOutVar)
+		}
+	})
+}
+
 // TestRunUnattended_TelemetryOptOutLeavesTheUpdateWorking pins the release's
 // most easily-broken promise: the two telemetry opt-outs stop events and do not
-// stop updates. There is deliberately no variable that disables unattended
-// update, and the honest way to say so on the privacy page depends on this
-// staying true.
+// stop updates. ARCHCORE_NO_AUTO_UPDATE is the only variable that does, and the
+// privacy page depends on the two staying separate.
 //
 // It is the pair of assertions that makes the test worth having. Replacement
 // alone would pass on a build where the opt-out never worked; silence alone
