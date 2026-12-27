@@ -3,10 +3,15 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"archcore-cli/internal/docs"
+	"archcore-cli/internal/testsupport"
 )
 
 // writeRecapDoc writes a document with an explicit status and modification time.
@@ -142,6 +147,69 @@ func TestBuildSessionContext_TruncationIsNamed(t *testing.T) {
 	}
 }
 
+// TestBuildSessionContext_OrdersByCommitTime: a checkout gives every document
+// one mtime, so the recap orders and dates by the last commit and trusts an
+// mtime only for an uncommitted change.
+func TestBuildSessionContext_OrdersByCommitTime(t *testing.T) {
+	t.Parallel()
+	base := testsupport.NewGitRepo(t, setupArchcoreDir(t))
+	testsupport.WriteFile(t, base, ".gitignore", ".archcore/private/\n")
+	writeRecapDoc(t, base, "private/once-tracked.adr.md", "Once Tracked", "accepted", 2*time.Hour)
+	testsupport.RunGit(t, base, "add", "-f", ".archcore/private/once-tracked.adr.md")
+	writeRecapDoc(t, base, "z-old.spec.md", "Old", "draft", 0)
+	writeRecapDoc(t, base, "z-old-accepted.adr.md", "Old Accepted", "accepted", 0)
+	writeRecapDoc(t, base, "z-edited.adr.md", "Edited", "accepted", 0)
+	testsupport.GitCommit(t, base, "first")
+	writeRecapDoc(t, base, "a-new.plan.md", "New", "draft", time.Hour)
+	testsupport.RunGit(t, base, "rm", "-q", "--cached", ".archcore/private/once-tracked.adr.md")
+	testsupport.GitCommit(t, base, "second")
+	writeRecapDoc(t, base, "m-uncommitted.rule.md", "Uncommitted", "draft", 2*time.Hour)
+	writeRecapDoc(t, base, "z-edited.adr.md", "Edited Now", "accepted", 0)
+	writeRecapDoc(t, base, "private/ignored.adr.md", "Ignored", "accepted", time.Hour)
+
+	ctx, _ := buildSessionContext(bg(), base)
+
+	want := `
+IN PROGRESS (draft, newest first):
+  - .archcore/m-uncommitted.rule.md — "Uncommitted"
+  - .archcore/a-new.plan.md — "New"
+  - .archcore/z-old.spec.md — "Old"
+
+RECENTLY ACCEPTED (last 30 days):
+  - .archcore/z-edited.adr.md — "Edited Now"
+  - .archcore/private/ignored.adr.md — "Ignored"
+  - .archcore/private/once-tracked.adr.md — "Once Tracked"
+`
+	if !strings.Contains(ctx, want) {
+		t.Errorf("recap order differs, want %s\nctx=%s", want, ctx)
+	}
+}
+
+// TestBuildSessionContext_CountsIdeasAndResearch: they take no budget line and
+// stay in the count of the rest.
+func TestBuildSessionContext_CountsIdeasAndResearch(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	writeRecapDoc(t, base, "a.idea.md", "Idea", "draft", 0)
+	writeRecapDoc(t, base, "b.research.md", "Research", "draft", 0)
+	writeRecapDoc(t, base, "c.adr.md", "Decision", "draft", time.Hour)
+	writeRecapDoc(t, base, "d.research.md", "Closed Research", "accepted", 0)
+
+	ctx, _ := buildSessionContext(bg(), base)
+
+	want := `
+IN PROGRESS (draft, newest first):
+  - .archcore/c.adr.md — "Decision"
+  … and 2 more — list_documents(status="draft")
+
+RECENTLY ACCEPTED (last 30 days):
+  … and 1 more — list_documents(status="accepted")
+`
+	if !strings.Contains(ctx, want) {
+		t.Errorf("want %s\nctx=%s", want, ctx)
+	}
+}
+
 // countRecapLines counts rendered document lines across both recap blocks.
 func countRecapLines(ctx string) int {
 	n := 0
@@ -151,4 +219,34 @@ func countRecapLines(ctx string) int {
 		}
 	}
 	return n
+}
+
+// TestDatedByGit_SharesOneBudget: each git call stays under its own limit, and
+// their sum passes datingBudget.
+func TestDatedByGit_SharesOneBudget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the slow git is a POSIX script")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not on PATH")
+	}
+	base := testsupport.NewGitRepo(t, setupArchcoreDir(t))
+	writeRecapDoc(t, base, "old.adr.md", "Old", "accepted", 48*time.Hour)
+	testsupport.GitCommit(t, base, "first")
+	bin := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\nsleep 0.2\nexec '%s' \"$@\"\n", real)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// macOS scans a new script on its first run, which alone outlasts a call.
+	testsupport.RunGit(t, base, "status")
+	mtime := time.Now().Add(-48 * time.Hour)
+
+	got := datedByGit(bg(), base, []docs.Document{{Path: "old.adr.md", ModTime: mtime}})
+
+	if !got[0].ModTime.Equal(mtime) {
+		t.Errorf("ModTime = %v, want the mtime %v once the calls outlast the budget", got[0].ModTime, mtime)
+	}
 }

@@ -10,7 +10,7 @@ tags:
 
 ## Overview
 
-Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`) and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
+Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`), `record-bench.py` (`make test-record-bench`), and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
 
 The original 42 task traces were the model's predicted routes, not executed runs [assumption]. A route-name score saturated at 44 of 44 and could not separate the old package table from a claim-level selection. That saturation is why the matrix bench scores the created types, the questions, the entry, the updated count, and the plan disposition instead.
 
@@ -50,6 +50,38 @@ Case F09 (`document journey guest checkout`) created nothing on Haiku in 3 of 3 
 ### Delivery bench
 
 The file-context change recorded in `file-context-resolution.spec` (local pathless rules before global ones, bare-name collisions) cut files at the cap of 5 matched rows from 100 to 76 over 406 files, cut average candidates per file from 6.01 to 3.73, and cut shown rows on shared base names from 140 to 0. Until 2026-10-16 the bench counted bare-name rows of local documents only. It counts global rows too, per source kind.
+
+### Record bench
+
+`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:document`, and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with `8dc9ed65`, the revision before it, at three repetitions per case. The commands are `record-bench.py run --entry <entry>` and the same command with `--ref 8dc9ed65`.
+
+| Entry | Case | Before | After |
+| --- | --- | --- | --- |
+| plain | standing constraint (2 cases) | 1 of 6 | 6 of 6 |
+| plain | choice over named alternatives | 1 of 3 | 3 of 3 |
+| plain | choice with no alternative named | 0 of 3 | 3 of 3 |
+| plain | adr asked for by type, no alternative named | 0 of 3 | 3 of 3 |
+| plain | plan in the tracked form | 0 of 3 | 3 of 3 |
+| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 12 of 12 |
+| command | standing constraint (2 cases) | 0 of 6 | 6 of 6 |
+| command | choice, with and without a named alternative | 0 of 6 | 6 of 6 |
+| command | adr asked for by type, no alternative named | 0 of 3 | 3 of 3 |
+| plain | choice that replaces an existing adr (10 repetitions) | 5 of 10 | 10 of 10 |
+| command | choice that replaces an existing adr (10 repetitions) | 0 of 10 | 9 of 10 |
+| command | standard over an existing adr (8 repetitions) | 0 of 8 | 8 of 8 |
+| command | adr asked for by type over an existing rule (8 repetitions) | 0 of 8 | 8 of 8 |
+| command | trial, doubt, inference, spec ahead of code | 12 of 12 | 12 of 12 |
+
+- An earlier command run missed the spec ahead of code once in 3: the agent sent the request to `/archcore:plan` and wrote nothing. Ten more repetitions of that case passed 10 of 10 on both revisions.
+- The line of the `adr` type in `create_document` decides the case with no alternative named. The wording "otherwise a rule" passed 1 of 3. The wording "none named: write a rule" passed 8 of 8.
+- At 16 repetitions of the plain entry, a trial ("let's try") passed 9 of 16 before and 14 of 16 after. Every miss stored the trial as `accepted`.
+- The standard over an existing `adr` passed 0 of 6 while only `decision.md` stated it: the agent answered from `document/SKILL.md` and did not open the track. One example line in `SKILL.md` gave 8 of 8. Without the skill the agent writes nothing and offers the `rule`.
+- An `adr` asked for over an existing `rule` carried an alternative nobody named in 7 of 7 documents until `SKILL.md` said to invent none, and in 0 of 8 after. The bench does not score the body, so this count is a reading of the documents.
+- The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each on Haiku 5.5, passed 35 of 72 calls before and 58 of 72 after. The command is `matrix-bench.py run --only <ids> --reps 8`. The baseline run sets `MATRIX_BENCH_PLUGIN_ROOT` to the `plugin/` directory of a `git archive` of `8dc9ed65`. The current fixture scores both runs, so the baseline fails D05 by its new expected type.
+- A choice that replaces an `adr` carries a `supersedes` edge in 10 of 10 plain runs (7 of 10 before) and 9 of 10 command runs (10 of 10 before). The command entry fell to 6 of 10 until `SKILL.md` showed the case. The remaining run added a `contradicts` edge and asked, because the new choice replaces one part of the old `adr`. Those runs named the replaced option ("not a comma"). The case `replace-adr` now names no alternative and scores the edge to the old `adr`: 9 of 10 plain runs and 10 of 10 command runs pass.
+- With mixed versions, this CLI with the v0.17.1 plugin passed 30 of 33 command runs, and this plugin with the v0.17.1 CLI passed 14 of 33: the older `create_document` description keeps a settled choice `draft`, as before the change.
+- The review bench case `choice-no-alternative` (a choice with its reason and no other option, stated in the MR description) passed 0 of 12 with the earlier text of `durable-context-selection.md` and 11 of 12 after.
+- A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. In the review bench, such a reply (about 35 output tokens) adds a `cpat` nobody needs. Compare output tokens before reading a drop as a regression.
 
 ## Examples
 

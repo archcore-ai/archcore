@@ -33,9 +33,9 @@ One more session-start advisory lives outside this package: the managed-block ad
 
 An agent about to edit a file has no reason to know a document constrains it. `ResolveFileContext` in
 @cli/internal/advisory/code_alignment.go gives each matching document a reason — `file` (the body names
-the file), `kind` (an accepted `rule` or `cpat` names the compound extension, such as `.test.tsx`),
-`directory` (the body names a directory of the file), or `general` (an accepted `rule`, `cpat`, or `adr` whose
-references name no existing path). The hook renders the result before the edit; `search_documents`
+the file), `kind` (a `rule` or `cpat` names the compound extension, such as `.test.tsx`),
+`directory` (the body names a directory of the file), or `general` (a `rule`, a `cpat`, or an accepted `adr` whose
+references name no existing path). A draft row follows the accepted ones and carries `[draft]`. The hook renders the result before the edit; `search_documents`
 returns the same result under `for_path`. The shared path-reference extractor lives in
 @cli/internal/docs/pathref.go.
 
@@ -57,7 +57,7 @@ the ranking, so the allowlist has one definition.
 
 The filter is a cost control, not a preference. `docs.ScanTypes` opens only the ranked types, so
 the walk rejects roughly three quarters of the corpus before reading anything, on a path that blocks
-the user's edit under a one-second host budget. Output is bounded by named ceilings in the advisory package (matched rows, general rows, hook message length, `for_path` response bytes). A `general` row is title only, and at equal type priority a local row precedes a global one, so a mounted global
+the user's edit under a one-second host budget. Output is bounded by named ceilings in the advisory package (matched rows, general rows, hook message length, `for_path` response bytes). A `general` row is title only, and at equal status and type priority a local row precedes a global one, so a mounted global
 source cannot fill every shown row.
 
 ### Precision and restatement

@@ -7,6 +7,9 @@
 //     the relation policy.
 //  4. The part of the search_documents description that the host passes on
 //     carries the empty-result, truncation, write-safety, and precedence rules.
+//  5. The part of the create_document description that the host passes on
+//     separates a rule from an adr, names the plan task form, and marks the
+//     types an agent must not pick on its own.
 package mcp
 
 import (
@@ -100,5 +103,28 @@ func TestSearchDocumentsDescription_CarriesTheReadingRules(t *testing.T) {
 		if !strings.Contains(visible, phrase) {
 			t.Errorf("the host-visible search_documents description lacks %q: a rule past the cap never reaches the model", phrase)
 		}
+	}
+}
+
+func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
+	t.Parallel()
+	visible := hostVisible(registeredTools(t)["create_document"])
+	last := -1
+	for _, phrase := range []string{
+		"rule — Settled constraint or choice, its reason inside, no adr beside it",
+		"adr — Settled choice over a named rejected alternative; none named: write a rule, unless told \"adr\"",
+		"plan — Two or more dependent tasks",
+		`"1. [ ] T1 <action>"`,
+		`"- proof: <check> @ <commit sha>"`,
+		"Types to create only when the user or a skill asks:",
+		"prd —",
+		"idea —",
+		"research —",
+	} {
+		at := strings.Index(visible, phrase)
+		if at <= last {
+			t.Errorf("%q is missing from the host-visible create_document description or out of order", phrase)
+		}
+		last = at
 	}
 }

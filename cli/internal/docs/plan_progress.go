@@ -22,11 +22,13 @@ type PlanProgress struct {
 }
 
 var (
-	planTaskRe    = regexp.MustCompile(`^\s*[0-9]+\.\s+\[([ xX])\]\s+(T[0-9]+\b.*)$`)
-	planProofRe   = regexp.MustCompile(`^\s*-\s*proof:\s*(.*)$`)
-	planPhaseRe   = regexp.MustCompile(`^###\s+(.+?)\s*$`)
-	planSectionRe = regexp.MustCompile(`^##\s+(.+?)\s*$`)
-	planBulletRe  = regexp.MustCompile(`^\s*[-*]\s+\S`)
+	planTaskRe        = regexp.MustCompile(`^\s*[0-9]+\.\s+\[([ xX])\]\s+(T[0-9]+[a-z]?\b.*)$`)
+	planLetteredRe    = regexp.MustCompile(`(?m)^(\s*[0-9]+)[a-z](\.\s+\[)`)
+	planProofRe       = regexp.MustCompile(`^\s*-\s*proof:\s*(.*)$`)
+	planInlineProofRe = regexp.MustCompile(`^(.*)\s+proof:\s*(.*)$`)
+	planPhaseRe       = regexp.MustCompile(`^###\s+(.+?)\s*$`)
+	planSectionRe     = regexp.MustCompile(`^##\s+(.+?)\s*$`)
+	planBulletRe      = regexp.MustCompile(`^\s*[-*]\s+\S`)
 	// planProvenRe is the pinned proof form, `<check> @ <commit sha>`, with nothing after the sha.
 	planProvenRe = regexp.MustCompile(`^[^\s—-].*\s@\s*[0-9a-fA-F]{7,40}$`)
 )
@@ -44,12 +46,14 @@ type planPhase struct {
 
 // ParsePlanProgress reads the Tasks and Waiting on sections of a plan body. It
 // reports false for a legacy plan — one with no `[ ] T<n>` task in Tasks — so a
-// caller shows nothing for it (session-start-context.spec#21-22).
+// caller shows no progress for it (session-start-context.spec#21-22).
 func ParsePlanProgress(content string) (PlanProgress, bool) {
 	var phases []planPhase
 	var progress PlanProgress
 	section := ""
-	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	// Markdown reads no `11a.` list item, so the proof bullet under one would be an indented code block.
+	lines := strings.Split(planLetteredRe.ReplaceAllString(content, "$1$2"), "\n")
 	code := CodeMask(lines)
 	for i, line := range lines {
 		if code[i] {
@@ -107,15 +111,23 @@ func readTaskLine(phases []planPhase, line string) []planPhase {
 		if len(phases) == 0 {
 			phases = append(phases, planPhase{name: "Tasks"})
 		}
+		task := planTask{checked: m[1] != " ", text: m[2]}
+		if m := planInlineProofRe.FindStringSubmatch(task.text); m != nil && (m[2] == "—" || isProof(m[2])) {
+			task.text, task.proven = m[1], m[2] != "—"
+		}
 		last := &phases[len(phases)-1]
-		last.tasks = append(last.tasks, planTask{checked: m[1] != " ", text: m[2]})
+		last.tasks = append(last.tasks, task)
 		return phases
 	}
 	if m := planProofRe.FindStringSubmatch(line); m != nil && len(phases) > 0 {
 		last := &phases[len(phases)-1]
 		if n := len(last.tasks); n > 0 {
-			last.tasks[n-1].proven = planProvenRe.MatchString(strings.TrimSpace(m[1]))
+			last.tasks[n-1].proven = last.tasks[n-1].proven || isProof(m[1])
 		}
 	}
 	return phases
+}
+
+func isProof(s string) bool {
+	return planProvenRe.MatchString(strings.TrimSpace(s))
 }

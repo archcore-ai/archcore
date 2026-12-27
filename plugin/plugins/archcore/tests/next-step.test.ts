@@ -359,6 +359,12 @@ test('0: another skill and a mid-sentence mention do not silence the turn', asyn
   await expectHint($, seen, '/archcore:review', '1 draft document(s) created; they are not accepted yet.')
 })
 
+test('a document created accepted is no draft to review', async ($, on) => {
+  const seen = engine(on)
+  await run($, 'record this', [mcpOn(PLUGIN, 'create_document', { type: 'rule', filename: 'x', status: 'accepted' })])
+  await expectNoHint($, seen)
+})
+
 test('0: a skill that only ends in archcore: does not silence the turn', async ($, on) => {
   const seen = engine(on)
   await $.turn.start({ text: 'record this', turnId: 't1' })

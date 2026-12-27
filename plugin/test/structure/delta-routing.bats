@@ -92,7 +92,7 @@ setup() {
   done <<'ROWS'
 | Product outcome, beneficiary, or measurable goal beyond one contract | `prd` |
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
-| Settled choice with alternatives and reasons named in the request or evidence | `adr` |
+| Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
 | A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
 | A repeatable human operation the work introduces | `guide` |
@@ -196,6 +196,8 @@ ROWS
 @test "durable-context selection keeps the actor boundary rule and the transfer test" {
   grep -F -q 'the actor decides the type' "$SHARED/durable-context-selection.md" \
     || fail "actor boundary rule missing from durable-context-selection.md"
+  grep -F -q -- '- `rule`, `adr` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
+    || fail "a selected rule has no write route"
   grep -F -q '## Transfer test' "$SHARED/durable-context-selection.md" \
     || fail "transfer test missing from durable-context-selection.md"
   grep -F -q 'A pattern missing one part is omitted' "$SHARED/durable-context-selection.md" \

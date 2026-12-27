@@ -98,14 +98,20 @@ gate_of() {
 @test "decision.classify routes an existing adr or open rfc instead of failing its entry condition" {
   local classify
   classify=$(gate_of "$TRACKS/decision.md" decision.classify)
-  [[ "$classify" == *'a local `adr` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced decision'* ]] \
+  [[ "$classify" == *'a local `adr` or `rule` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced document'* ]] \
     || fail "\"should we switch to Y\" over an existing adr has no route"
   [[ "$classify" == *'a local `adr` that already records the same choice → report it and exit without a write'* ]] \
     || fail "a duplicate decision has no defined outcome"
+  [[ "$classify" == *'skip_when: never.'*'the check below still runs'* ]] \
+    || fail "a named type skips the check for an existing document"
+  ! grep -F -q 'skip_when' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || fail "the document skill lets a request skip a gate the track runs"
   [[ "$classify" == *'an open `rfc` draft → `decision.resolve` when a verdict is stated'* ]] \
     || fail "an open rfc on the topic blocks classification"
-  [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local `adr` that `decision.classify` recorded as replaced'* ]] \
+  [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
     || fail "a replacing adr does not link the replaced one"
+  [[ "$(gate_of "$TRACKS/decision.md" decision.rule)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
+    || fail "a replacing rule does not link the replaced one"
   [[ "$(gate_of "$TRACKS/decision.md" decision.cascade)" == *'the spec passes the user-owned choice check of `sdd.design`'* ]] \
     || fail "the architecture cascade creates a spec past an open user-owned choice"
 }
@@ -123,7 +129,8 @@ gate_of() {
   capture=$(gate_of "$TRACKS/closeout.md" closeout.capture)
   [[ "$sel" == *'Ask one question for the whole preview'* ]] || fail "the selection asks per document"
   [[ "$sel" == *'Count that question against the per-invocation ceiling.'* ]] || fail "the preview escapes the question ceiling"
-  [[ "$sel" == *'do not propose an `adr`; report the rationale as an open gap'* ]] || fail "the selection can invent a rationale"
+  [[ "$sel" == *'no rejected alternative, THEN propose a `rule`, not an `adr`'* ]] || fail "the selection sends a choice with no alternative to an adr"
+  [[ "$sel" == *'does not record the reason of a choice, THEN propose no document; report the rationale as an open gap'* ]] || fail "the selection can invent a rationale"
   [[ "$sel" == *'Never select a `journey`.'* ]] || fail "the selection can produce a journey"
   [[ "$capture" == *'blocking: every write was authorized at the preview before the call.'* ]] || fail "capture writes without authorization"
   [[ "$capture" == *'blocking: no document created at this gate was offered for acceptance in this invocation.'* ]] \

@@ -97,7 +97,7 @@ const contentFreqCap = 20
 
 const searchDocumentsDescriptionTemplate = `Search .archcore/ documents of the local project and every mounted global source.
 
-Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents naming the file or its directories, then accepted rules naming no path. for_path combines with types, status, and source only.
+Before you change, test, or explain a file, call it with for_path set to that file: it returns the documents naming the file or its directories, then rules naming no path. for_path combines with types, status, and source only.
 
 Otherwise give at least one filter (path_ref, content, types, status), combined as AND.
 
@@ -273,7 +273,7 @@ func NewSearchDocumentsTool() mcp.Tool {
 	return mcp.NewTool("search_documents",
 		mcp.WithDescription(searchDocumentsDescription),
 		mcp.WithString("for_path",
-			mcp.Description("One repository file, relative or absolute: the documents that constrain an edit to it, then accepted rules and decisions that name no path. Not with path_ref or content."),
+			mcp.Description("One repository file, relative or absolute: the documents that constrain an edit to it, then rules and accepted decisions that name no path. Not with path_ref or content."),
 		),
 		mcp.WithString("path_ref",
 			mcp.Description("Documents whose body references this path, as @path or a qualified bare path."),

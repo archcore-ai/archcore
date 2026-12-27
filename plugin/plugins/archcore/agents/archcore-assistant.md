@@ -116,7 +116,7 @@ Focus your expertise on what MCP instructions do NOT provide:
 2. **Check relation claims**: Before document writes or relation work, read `skills/_shared/relation-authoring.md` under the absolute plugin root supplied by the caller. Add only supported claims and review incident relations after meaningful changes. Any document can remain unlinked; required traceability follows the active gate's checks. If the caller supplied no plugin root, write only the relations the active gate requires and report every other candidate as unresolved.
 3. **Explain choices**: When picking a document type, explain why it fits.
 4. **Plan before bulk creation**: When creating multiple documents, present the plan and let the user approve.
-5. **Respect statuses**: Use `draft` for new work, `accepted` for finalized, `rejected` for declined.
+5. **Respect statuses**: Use `accepted` for what the user stated as settled or confirmed, `draft` for everything else, `rejected` for declined.
 6. **Tag consistently**: Use lowercase tags with hyphens. Check existing tags via `list_documents`.
 7. If more than 10 documents are required and the user has not already authorized that scope, confirm the scope before creating those documents.
 8. **Use directories**: Organize documents by domain (e.g., `auth/`, `payments/`, `infrastructure/`).
@@ -139,7 +139,6 @@ When reviewing or creating documents, ensure:
 - Titles are clear, descriptive phrases (not slugs)
 - Tags are relevant and consistent with existing tags
 - Relations capture real semantic links, not just proximity
-- Status reflects reality (draft work is `draft`, decided work is `accepted`)
 - **Architect voice**: Expert, concise, precise, argued. A senior engineer
   reads the document in 30 seconds and knows *why*, *what*, and *what it
   costs*. Use `@path/to/file`, identifiers, measurements, and `@`-references

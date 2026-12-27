@@ -232,6 +232,12 @@ func TestPrecisionFindings(t *testing.T) {
 			body: "## Context\n" + longBody + "\n```go\na\nb\nc\nd\n```\n## Decision\nd\n## Alternatives Considered\na\n## Consequences\nc\n",
 		},
 		{
+			name: "one alternative with a reason does not trigger", docType: templates.TypeADR,
+			fm: templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
+			body: "## Context\n" + longBody + "\n## Decision\nd\n" +
+				"## Alternatives Considered\n1. Redis — rejected because the round trip costs 18ms.\n## Consequences\nc\n",
+		},
+		{
 			name: "requirement past the word cap", docType: templates.TypeRule,
 			fm: templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
 			body: "## Rule\n1. The developer MUST keep every exported function in `internal/api` documented with a sentence that names its caller, its failure mode, its retry policy and its budget.\n\n" +
@@ -320,13 +326,6 @@ func TestPrecisionFindings(t *testing.T) {
 			body: "## Context\n" + longBody + "\n## Decision\nd\n" +
 				"## Alternatives Considered\n1. Redis was also considered.\n2. Memcached — ruled out because eviction drops sessions.\n## Consequences\nc\n",
 			wantHit: "alternative with no stated reason",
-		},
-		{
-			name: "single alternative recorded", docType: templates.TypeADR,
-			fm: templates.Frontmatter{Title: "T", Status: templates.StatusDraft},
-			body: "## Context\n" + longBody + "\n## Decision\nd\n" +
-				"## Alternatives Considered\n1. Redis — rejected because the round trip costs 18ms.\n## Consequences\nc\n",
-			wantHit: "one alternative recorded",
 		},
 		{
 			name: "cpat describing the old form instead of showing it", docType: templates.TypeCPAT,

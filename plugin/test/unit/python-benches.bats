@@ -153,3 +153,63 @@ m.load_cases('$BATS_TEST_TMPDIR/bad.tsv')"
   assert_failure
   assert_output --partial "malformed expectations ['updated>0']"
 }
+
+@test "the record bench scores the type, the status, the plan form, and the number of documents" {
+  py "r = load('record-bench')
+rule = {'types': 'rule|cpat', 'status': 'accepted', 'form': '-'}
+plan = {'types': 'plan', 'status': 'draft', 'form': 'tracked'}
+doc = lambda status, body='': '---\ntitle: T\nstatus: ' + status + '\n---\n' + body
+print(r.score(rule, {'a.rule.md': doc('accepted')})[1])
+print(r.score(rule, {'a.adr.md': doc('draft')})[1])
+print(r.score(rule, {'a.rule.md': doc('accepted'), 'b.adr.md': doc('accepted')})[1], r.score(rule, {})[1])
+print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n### Phase 1\n\n1. [ ] T1 build\n')})[1])
+print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n- build\n\n## Acceptance Criteria\n\n1. [ ] T1 build\n')})[1])
+print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n1. [ ] T1not build\n')})[1])
+print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
+  assert_success
+  assert_output "[]
+['type:adr', 'status:draft']
+['count:2'] ['count:0']
+[]
+['form:untracked']
+['form:untracked']
+13 ['plan']"
+}
+
+@test "the record bench requires the edge from the new document to the one it replaces" {
+  mkdir -p "$BATS_TEST_TMPDIR/.archcore"
+  py "import json
+r = load('record-bench')
+case = {'types': 'adr', 'status': 'accepted', 'form': 'supersedes:b/old.adr.md'}
+new = {'.archcore/b/new.adr.md': '---\nstatus: accepted\n---\n'}
+def fails(source, target, type):
+    json.dump({'relations': [dict(source=source, target=target, type=type)]}, open('$BATS_TEST_TMPDIR/.archcore/.sync-state.json', 'w'))
+    return r.score(case, new, r.superseded('$BATS_TEST_TMPDIR'))[1]
+print(r.score(case, new, r.superseded('$BATS_TEST_TMPDIR'))[1])
+print(fails('b/new.adr.md', 'b/old.adr.md', 'supersedes'))
+print(fails('b/new.adr.md', 'b/old.adr.md', 'contradicts'))
+print(fails('b/other.adr.md', 'b/old.adr.md', 'supersedes'))
+print(fails('b/new.adr.md', 'b/other.adr.md', 'supersedes'))
+print([c['form'] for c in r.load_cases('replace-adr')])"
+  assert_success
+  assert_output "['form:no-supersedes']
+[]
+['form:no-supersedes']
+['form:no-supersedes']
+['form:no-supersedes']
+['supersedes:billing/currency-formatting.adr.md']"
+}
+
+@test "the context bench commits accepted documents outside the recap window and drafts inside it" {
+  py "import subprocess, time
+c = load('context-bench')
+c.b.agent = lambda *a: None
+c.score = lambda task, rep, proj: proj
+proj = c.one(next(iter(c.TASKS)), 1, '$BATS_TEST_TMPDIR', 'm', {}, [])
+def days(status):
+    docs = subprocess.run(['git', 'grep', '-l', 'status: ' + status, '--', '.archcore'], cwd=proj, capture_output=True, text=True).stdout.split()
+    return {round((time.time() - int(subprocess.run(['git', 'log', '-1', '--format=%ct', '--', d], cwd=proj, capture_output=True, text=True).stdout)) / 86400) for d in docs}
+print(days('accepted'), days('draft'))"
+  assert_success
+  assert_output "{90} {0}"
+}

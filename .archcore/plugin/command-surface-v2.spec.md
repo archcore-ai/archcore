@@ -27,7 +27,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 
 1. Before asking a question, the plan skill MUST ground the request in `.archcore/` search, git state, and code.
 2. WHEN `plan` produces documents, the plan skill MUST produce vision types as the primary output.
-3. WHEN a plan gate surfaces a decision, the plan skill MUST record the `adr` through the decision track.
+3. WHEN a plan gate surfaces a decision, the plan skill MUST record it through the decision track.
 4. WHEN the user invokes `document`, the document skill MUST classify the target as decision, code-doc, research material, or unclear before composing.
 5. WHEN the classification is unclear, the document skill MUST inspect git state and the working tree before asking one classifying question.
 6. WHEN the user invokes `review` without arguments on a feature branch, the review skill MUST resolve the merge base with the default branch and review the changes since divergence.

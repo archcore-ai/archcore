@@ -41,7 +41,7 @@ const instructionsRules = `
 
 READ: search_documents first; get_document takes a path an Archcore tool or hook returned. If a search is empty, read near_misses and retry with fewer words.
 
-WRITE: only through the Archcore tools. Search for a duplicate first. Create as draft; set accepted only after the user confirms. Ask before remove_document. Call init_project only when the user asks for it. For another project, pass project=<its absolute root>.
+WRITE: only through the Archcore tools. Search for a duplicate first. Set accepted only what the user settled or confirmed. Ask before remove_document. Call init_project only when the user asks for it. For another project, pass project=<its absolute root>.
 
 TYPES: create_document lists them. rnd closes on a recommendation; research on scope coverage. evidence records one external material. A spec line obligates a component with a modal; a scenario step takes the actor as subject and illustrates an existing spec; a journey is a user path no spec covers yet.
 

@@ -127,12 +127,37 @@ $hits"
     || { fail "closeout no longer confirms plan removal"; return 1; }
 }
 
-@test "decision.classify sends a standard over one existing adr to the cascade, and a standard with no adr to decision.adr" {
+@test "a settled statement becomes one rule, and an adr only with a rejected alternative" {
   local track="$PLUGIN_ROOT/skills/_shared/tracks/decision.md"
-  grep -F -q '`decision.cascade` with the standard cascade selected when the request carries standard signals and one local `adr` on the topic exists' "$track" \
-    || { fail "standard over an existing adr does not reach decision.cascade"; return 1; }
-  grep -F -q 'or when standard signals appear and no local `adr` exists; `decision.rfc`' "$track" \
-    || { fail "standard with no adr does not go to decision.adr first"; return 1; }
+  grep -F -q '`decision.rule` when the request binds future work and only an `adr` records the same choice, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named;' "$track" \
+    || { fail "decision.classify does not split rule and adr by the rejected alternative"; return 1; }
+  grep -F -q 'once the user names the chosen option, a settled statement' "$track" \
+    || { fail "an answered open choice skips the rule and adr split"; return 1; }
+  grep -F -q 'binds future work ("make it our standard") goes to `decision.rule` when only the `adr` exists, and a request that names a type goes to its gate when no document of that type exists' "$track" \
+    || { fail "a standard or a named type over an existing document exits without its own"; return 1; }
+  grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not show the rule over an existing adr"; return 1; }
+  grep -F -q 'even beside a `rule` with the same choice; with no alternative named, it says so and invents none' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not show the requested adr with no alternative"; return 1; }
+  grep -F -q 'one `adr` that `supersedes` it; a replaced `rule` gets the same edge' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not link a new choice to the one it replaces"; return 1; }
+  grep -F -q 'and no `adr` was created beside it' "$track" \
+    || { fail "decision.rule may leave an adr beside the rule"; return 1; }
+  grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \
+    || { fail "the adr contract lets an author invent an alternative"; return 1; }
+  ! grep -nE '(rationale|why).*`adr`|JWT because.*`adr`' "$PLUGIN_ROOT/skills/_shared/spec-contract.md" | grep -v '`rule`' \
+    || { fail "the spec contract sends every reason to an adr"; return 1; }
+}
+
+@test "a stated decision is created accepted, a trial and an inference stay draft" {
+  local rule
+  rule=$(grep '^3a\. ' "$PLUGIN_ROOT/skills/_shared/gate-contract.md")
+  [[ "$rule" == *'stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled'*'`status: accepted`'* ]] \
+    || { fail "a stated decision does not start accepted"; return 1; }
+  grep -F -q 'a document created `accepted` carries no state block' "$PLUGIN_ROOT/skills/_shared/gate-contract.md" \
+    || { fail "an accepted document can keep a track state block"; return 1; }
+  [[ "$rule" == *"\"let's try\", \"maybe\""*'own inference are not settled'* ]] \
+    || { fail "a trial or an inference can start accepted"; return 1; }
 }
 
 @test "no command or skill description lists a mode" {
