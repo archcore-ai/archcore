@@ -229,11 +229,16 @@ const maxTouchCommits = 2000
 func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
 	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
 	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
-		"--format=%x01%ct", "--name-status", "-c", "--no-renames", "--relative", "-z", "--", ".")
+		"--format=%x01%ct", "--name-status", "-c", "--no-renames", "-z", "--", ".")
 	out, err := runBatchEnv(ctx, dir, call, args...)
 	if errors.Is(err, ErrOutputCut) {
 		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
 	} else if err != nil {
+		return nil, err
+	}
+	// `--relative` leaves the paths of a merge whole, so the prefix is cut here.
+	prefix, _, err := run(ctx, dir, "rev-parse", "--show-prefix")
+	if err != nil {
 		return nil, err
 	}
 	touched := map[string]time.Time{}
@@ -253,13 +258,14 @@ func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) 
 		if i == len(entries) {
 			break
 		}
-		if _, seen := touched[entries[i]]; seen {
+		name, under := strings.CutPrefix(entries[i], prefix)
+		if _, seen := touched[name]; seen || !under {
 			continue
 		}
 		if strings.Trim(entry, "D") == "" { // a merge has one letter per parent
-			touched[entries[i]] = time.Time{}
+			touched[name] = time.Time{}
 		} else {
-			touched[entries[i]] = when
+			touched[name] = when
 		}
 	}
 	return touched, nil

@@ -21,7 +21,7 @@ import benchlib as b
 FIXTURE = os.path.join(b.HERE, "fixtures", "context-bench")
 CASES = os.path.join(b.HERE, "fixtures", "record-bench.tsv")
 OUT = b.out_dir("RECORD_BENCH_OUTPUT_DIR", "record-bench")
-TRACKED_TASK = re.compile(r"^\s*\d+[a-z]?\.\s+\[[ xX]\]\s+T\d+", re.M)
+TRACKED_TASK = re.compile(r"^## Tasks\s*\n(?:(?!## ).*\n)*?\s*\d+[a-z]?\.\s+\[[ xX]\]\s+T\d+", re.M)
 
 
 def load_cases(only=""):

@@ -196,6 +196,8 @@ ROWS
 @test "durable-context selection keeps the actor boundary rule and the transfer test" {
   grep -F -q 'the actor decides the type' "$SHARED/durable-context-selection.md" \
     || fail "actor boundary rule missing from durable-context-selection.md"
+  grep -F -q -- '- `rule`, `adr` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
+    || fail "a selected rule has no write route"
   grep -F -q '## Transfer test' "$SHARED/durable-context-selection.md" \
     || fail "transfer test missing from durable-context-selection.md"
   grep -F -q 'A pattern missing one part is omitted' "$SHARED/durable-context-selection.md" \

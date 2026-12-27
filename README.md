@@ -137,7 +137,7 @@ Use the three commands together on one change, or use one alone. The slash comma
 | The change | What plan prepares |
 | --- | --- |
 | A small fix | No documents |
-| A settled choice | A decision record |
+| A settled choice | A rule, or a decision record when you rejected an alternative |
 | A change to existing behavior | A check of the covering spec: update the spec, or fix the code |
 | A sequenced migration | A plan |
 | One new capability | A spec and a plan |

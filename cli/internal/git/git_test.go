@@ -239,21 +239,21 @@ func TestLastTouched(t *testing.T) {
 func TestLastTouched_MergeResolution(t *testing.T) {
 	t.Parallel()
 	repo := testsupport.NewGitRepo(t, t.TempDir())
-	testsupport.WriteFile(t, repo, "resolved.md", "a")
-	testsupport.WriteFile(t, repo, "dropped.md", "a")
+	testsupport.WriteFile(t, repo, "docs/resolved.md", "a")
+	testsupport.WriteFile(t, repo, "docs/dropped.md", "a")
 	testsupport.GitCommit(t, repo, "base")
 	testsupport.RunGit(t, repo, "checkout", "-q", "-b", "side")
-	testsupport.WriteFile(t, repo, "side.md", "a")
+	testsupport.WriteFile(t, repo, "docs/side.md", "a")
 	testsupport.GitCommit(t, repo, "side")
 	testsupport.RunGit(t, repo, "checkout", "-q", "main")
-	testsupport.WriteFile(t, repo, "main.md", "a")
+	testsupport.WriteFile(t, repo, "docs/main.md", "a")
 	testsupport.GitCommit(t, repo, "main")
 	testsupport.RunGit(t, repo, "merge", "-q", "--no-ff", "--no-commit", "side")
-	testsupport.WriteFile(t, repo, "resolved.md", "b")
-	testsupport.RunGit(t, repo, "rm", "-q", "dropped.md")
+	testsupport.WriteFile(t, repo, "docs/resolved.md", "b")
+	testsupport.RunGit(t, repo, "rm", "-q", "docs/dropped.md")
 	testsupport.GitCommit(t, repo, "merge")
 
-	got, err := LastTouched(t.Context(), repo)
+	got, err := LastTouched(t.Context(), filepath.Join(repo, "docs"))
 	if err != nil {
 		t.Fatal(err)
 	}

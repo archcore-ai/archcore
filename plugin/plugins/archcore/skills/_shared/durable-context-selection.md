@@ -128,7 +128,7 @@ Each authorized unit runs through the instrument that owns its type, in callable
 mode with the unit's scope and type pre-filled:
 
 - `spec`, `doc`, `guide` for a module, `scenario` → `skills/_shared/tracks/describe.md`; the pre-filled type settles `describe.draft` without its type question.
-- `adr` → `skills/_shared/tracks/decision.md` with the subject naming `adr` and the evidenced alternatives.
+- `rule`, `adr` → `skills/_shared/tracks/decision.md` with the subject naming the type and, for an `adr`, the evidenced alternatives.
 - `cpat`, `task-type`, a procedural `guide` → `create_document` with the type pre-filled; the preview authorization is the offer for that unit. The body follows the type's `create_document` template; a `guide` follows `skills/_shared/guide-contract.md`. Each names at least one governed path or file kind with `@path` notation or a compound extension.
 - An update of an existing owner → `update_document` on that document; the preview authorization is its confirmation.
 
