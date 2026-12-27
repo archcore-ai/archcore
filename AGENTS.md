@@ -35,7 +35,7 @@ Applies when both plugins are loaded. An instruction naming only Archcore tools 
 11. When prior work in the task answers a question the active skill asks, do not ask it again.
 12. If supplied material leaves a required input unanswered, ask for that input before writing the artifact.
 13. Before recording a decision in `.archcore/`, call `search_documents` for an existing record.
-14. Create every `.archcore/**/*.md` record with status `draft`.
+14. Create an `.archcore/**/*.md` record with status `draft`, unless the user stated its decision or constraint as settled in the task.
 15. Set status `accepted` on an `.archcore/**/*.md` record only after the user's explicit acceptance in the task.
 16. If a task conflicts with an `accepted` `.archcore/**/*.adr.md`, report the conflict and stop for the user's decision.
 17. If a document carries `read_only: true`, name its owning project instead of writing to it.

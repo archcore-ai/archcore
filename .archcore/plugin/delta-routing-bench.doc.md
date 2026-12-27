@@ -10,7 +10,7 @@ tags:
 
 ## Overview
 
-Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`) and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
+Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`), `record-bench.py` (`make test-record-bench`), and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
 
 The original 42 task traces were the model's predicted routes, not executed runs [assumption]. A route-name score saturated at 44 of 44 and could not separate the old package table from a claim-level selection. That saturation is why the matrix bench scores the created types, the questions, the entry, the updated count, and the plan disposition instead.
 
@@ -50,6 +50,23 @@ Case F09 (`document journey guest checkout`) created nothing on Haiku in 3 of 3 
 ### Delivery bench
 
 The file-context change recorded in `file-context-resolution.spec` (local pathless rules before global ones, bare-name collisions) cut files at the cap of 5 matched rows from 100 to 76 over 406 files, cut average candidates per file from 6.01 to 3.73, and cut shown rows on shared base names from 140 to 0. Until 2026-10-16 the bench counted bare-name rows of local documents only. It counts global rows too, per source kind.
+
+### Record bench
+
+`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:document`, and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with the revision before it.
+
+| Entry | Case | Before | After |
+| --- | --- | --- | --- |
+| plain | standing constraint (2 cases) | 1 of 6 | 6 of 6 |
+| plain | stated choice with alternatives | 1 of 3 | 3 of 3 |
+| plain | plan in the tracked form | 0 of 3 | 3 of 3 |
+| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 11 of 12 |
+| command | standing constraint and stated choice (3 cases) | 0 of 6 | 6 of 6 |
+| command | trial and doubt | 4 of 4 | 4 of 4 |
+
+- The one failure after the change recorded "let's try" as an `accepted` `adr`. The baseline made the same error once.
+- A stated choice with no alternative ("we decided to use X") through the command gave an `adr` in 2 of 4 runs and a `rule` in 2 of 4. Neither invented an alternative. The set does not hold this case.
+- The matrix bench over D05, D06, D16, and D28, ten repetitions each, passed 13 of 40 before and 28 of 40 after. Every D05 and D06 failure after the change was a reply without reasoning (about 60 output tokens), and such replies failed both cases on both revisions. Compare output tokens before reading a drop as a regression.
 
 ## Examples
 

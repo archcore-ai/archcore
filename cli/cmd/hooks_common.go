@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -64,6 +65,7 @@ func buildSessionContext(ctx context.Context, folder string) (string, sessionDoc
 	// correlation below needs it, which is what keeps this to one scan per
 	// session start.
 	corpus, _ := docs.ScanLocal(baseDir, true)
+	corpus = datedByGit(ctx, baseDir, corpus)
 
 	// Global health and counts come from InspectGlobals rather than from a scan
 	// error: it classifies every failure mode the scan reports plus two the scan
@@ -322,12 +324,35 @@ func writeBranchLine(ctx context.Context, b *strings.Builder, baseDir string) {
 	fmt.Fprintf(b, "BRANCH: %s\n", branch)
 }
 
+// datedByGit returns corpus with each ModTime set to the time of the last commit
+// that touched the document: a clone or a new worktree gives every file one
+// fresh mtime. An uncommitted change keeps its mtime. Advisory read: without git
+// history every mtime stays (session-start-context.spec §5a).
+func datedByGit(ctx context.Context, baseDir string, corpus []docs.Document) []docs.Document {
+	dir := filepath.Join(baseDir, ".archcore")
+	touched, err := git.LastTouched(ctx, dir)
+	if err != nil || len(touched) == 0 {
+		return corpus
+	}
+	dirty, err := git.DirtyFiles(ctx, dir)
+	if err != nil {
+		return corpus
+	}
+	dated := slices.Clone(corpus)
+	for i := range dated {
+		if rel := docs.NormalizeRelPath(dated[i].Path); !slices.Contains(dirty, rel) {
+			dated[i].ModTime = touched[rel]
+		}
+	}
+	return dated
+}
+
 // writeRecap emits the two blocks that carry the moving parts of the project:
 // what is open, and what was decided recently. Rejected documents appear in
 // neither — pushing a refused decision reads as guidance and invites the agent
 // to re-walk a dead end. The read tools still return them on request.
 func writeRecap(b *strings.Builder, corpus []docs.Document) {
-	var drafts, accepted []docs.Document
+	var drafts, accepted recapBlock
 	cutoff := time.Now().Add(-recentWindow)
 	for _, d := range corpus {
 		if !d.InAgentContext() {
@@ -337,34 +362,48 @@ func writeRecap(b *strings.Builder, corpus []docs.Document) {
 		//exhaustive:ignore
 		switch effectiveStatus(d) {
 		case templates.StatusDraft:
-			drafts = append(drafts, d)
+			drafts.add(d)
 		case templates.StatusAccepted:
 			if d.ModTime.After(cutoff) {
-				accepted = append(accepted, d)
+				accepted.add(d)
 			}
 		}
 	}
-	byNewest := func(a, c docs.Document) int { return c.ModTime.Compare(a.ModTime) }
-	slices.SortStableFunc(drafts, byNewest)
-	slices.SortStableFunc(accepted, byNewest)
 
 	// Drafts claim the budget first — open work is what a session resumes — but
 	// recent decisions keep a floor so a busy repository still shows them.
-	nDraft := min(len(drafts), maxRecapDocs-min(len(accepted), acceptedFloor))
-	nAccepted := min(len(accepted), maxRecapDocs-nDraft)
+	nDraft := min(len(drafts.named), maxRecapDocs-min(len(accepted.named), acceptedFloor))
+	nAccepted := min(len(accepted.named), maxRecapDocs-nDraft)
 
-	writeRecapBlock(b, "IN PROGRESS (draft, newest first)", drafts, nDraft, "status=\"draft\"")
-	writeRecapBlock(b, "RECENTLY ACCEPTED (last 30 days)", accepted, nAccepted, "status=\"accepted\"")
+	drafts.write(b, "IN PROGRESS (draft, newest first)", nDraft, "status=\"draft\"")
+	accepted.write(b, "RECENTLY ACCEPTED (last 30 days)", nAccepted, "status=\"accepted\"")
 }
 
-// writeRecapBlock renders one block, truncating from the end and naming what was
-// dropped so a truncated list never reads as a complete one.
-func writeRecapBlock(b *strings.Builder, heading string, corpus []docs.Document, limit int, filterHint string) {
-	if len(corpus) == 0 {
+// recapBlock holds the documents one recap block may name and the number it only counts.
+type recapBlock struct {
+	named   []docs.Document
+	counted int
+}
+
+// add counts an idea or a research instead of naming it: material to look up,
+// not work a session resumes.
+func (r *recapBlock) add(d docs.Document) {
+	if d.Type == templates.TypeIdea || d.Type == templates.TypeResearch {
+		r.counted++
 		return
 	}
+	r.named = append(r.named, d)
+}
+
+// write renders the newest documents up to limit and counts the rest, so a
+// truncated list never reads as a complete one.
+func (r *recapBlock) write(b *strings.Builder, heading string, limit int, filterHint string) {
+	if len(r.named)+r.counted == 0 {
+		return
+	}
+	slices.SortStableFunc(r.named, func(a, c docs.Document) int { return c.ModTime.Compare(a.ModTime) })
 	fmt.Fprintf(b, "\n%s:\n", heading)
-	for _, d := range corpus[:limit] {
+	for _, d := range r.named[:limit] {
 		// The full path, not the filename: it is what get_document takes.
 		if d.Title != "" {
 			fmt.Fprintf(b, "  - %s — %q\n", d.Path, d.Title)
@@ -372,7 +411,7 @@ func writeRecapBlock(b *strings.Builder, heading string, corpus []docs.Document,
 		}
 		fmt.Fprintf(b, "  - %s\n", d.Path)
 	}
-	if rest := len(corpus) - limit; rest > 0 {
+	if rest := len(r.named) - limit + r.counted; rest > 0 {
 		fmt.Fprintf(b, "  … and %d more — list_documents(%s)\n", rest, filterHint)
 	}
 }
@@ -403,6 +442,8 @@ const (
 	// maxPlanProgressLines bounds each half of the PLAN PROGRESS block, finished
 	// and open plans, so a backlog of finished plans never hides the active one.
 	maxPlanProgressLines = 3
+	// listDraftPlans closes a line that leaves draft plans unnamed.
+	listDraftPlans = `— list_documents(types=["plan"], status="draft")`
 	// maxPlanTextRunes bounds the phase name and the task text one progress line quotes.
 	maxPlanTextRunes = 120
 )
@@ -415,9 +456,11 @@ type planRow struct {
 
 // writePlanProgress names the finished plans first, then, for each open draft
 // plan, the frontier and its next task, so a resumed session starts where the
-// plan stopped. A legacy plan renders nothing (session-start-context.spec#21-22).
+// plan stopped, and counts the draft plans it cannot read
+// (session-start-context.spec#21-22).
 func writePlanProgress(b *strings.Builder, corpus []docs.Document) {
 	var finished, open []planRow
+	untracked := 0
 	for _, d := range corpus {
 		if d.Type != templates.TypePlan || !d.InAgentContext() || effectiveStatus(d) == templates.StatusRejected {
 			continue
@@ -425,18 +468,24 @@ func writePlanProgress(b *strings.Builder, corpus []docs.Document) {
 		p, tracked := docs.ParsePlanProgress(d.Content)
 		switch {
 		case !tracked:
+			if effectiveStatus(d) == templates.StatusDraft {
+				untracked++
+			}
 		case p.Phase == "":
 			finished = append(finished, planRow{d, p})
 		case effectiveStatus(d) == templates.StatusDraft:
 			open = append(open, planRow{d, p})
 		}
 	}
-	if len(finished)+len(open) == 0 {
+	if len(finished)+len(open)+untracked == 0 {
 		return
 	}
 	b.WriteString("\nPLAN PROGRESS (finished plans, then open ones, newest first; a checked task counts only with `proof: <check> @ <sha>`, where <sha> is the first commit that passes the check and ends the line; when a phase is proven, expand the next one):\n")
 	writePlanRows(b, finished, "finished — archcore check")
-	writePlanRows(b, open, `— list_documents(types=["plan"], status="draft")`)
+	writePlanRows(b, open, listDraftPlans)
+	if untracked > 0 {
+		fmt.Fprintf(b, "  - not tracked: %d draft plan(s) with no \"[ ] T<n>\" task %s\n", untracked, listDraftPlans)
+	}
 }
 
 // writePlanRows writes the newest rows and names the call that lists the rest.

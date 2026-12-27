@@ -79,7 +79,7 @@ Changes:
 Records:
 
 26. Record architecture and product decisions in Archcore, not in Serena memory.
-27. Create every new `.archcore/**/*.md` record with status `draft`.
+27. Create a new `.archcore/**/*.md` record with status `draft`, unless the user stated its decision or constraint as settled.
 28. Set status `accepted` only after the user accepts the record.
 29. If a document carries `read_only: true`, name its owning project instead of writing to it.
 30. If more than one writable `.archcore/` is present, confirm the target project before writing a record.

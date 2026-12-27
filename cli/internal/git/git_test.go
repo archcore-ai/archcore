@@ -211,6 +211,35 @@ func TestChangedSince(t *testing.T) {
 	}
 }
 
+func TestLastTouched(t *testing.T) {
+	t.Parallel()
+	repo := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, repo, "app/docs/старый файл.md", "a")
+	testsupport.WriteFile(t, repo, "app/docs/sub/edited.md", "a")
+	testsupport.WriteFile(t, repo, "outside.md", "a")
+	testsupport.GitCommit(t, repo, "first")
+	testsupport.WriteFile(t, repo, "app/docs/sub/edited.md", "b")
+	testsupport.GitCommit(t, repo, "second")
+	testsupport.WriteFile(t, repo, "app/docs/new.md", "a")
+
+	got, err := LastTouched(t.Context(), filepath.Join(repo, "app", "docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, second := got["старый файл.md"], got["sub/edited.md"]
+	if len(got) != 2 || first.IsZero() || !second.After(first) {
+		t.Errorf("LastTouched = %v, want the two committed files under dir, sub/edited.md the newer", got)
+	}
+}
+
+func TestLastTouched_WithoutHistory(t *testing.T) {
+	t.Parallel()
+	if _, err := LastTouched(t.Context(), t.TempDir()); err == nil {
+		t.Error("a folder outside a repository must return an error, not an empty history")
+	}
+}
+
 func TestBaseNameShared(t *testing.T) {
 	dir := initRepo(t, map[string]string{
 		"a/settings.json": "{}", "b/settings.json": "{}", "c/unique.go": "package c",

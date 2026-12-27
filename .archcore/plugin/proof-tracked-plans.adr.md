@@ -36,7 +36,7 @@ Adopted the proof-tracked plan form of `@plugin/plugins/archcore/skills/_shared/
 - A CLI older than this change renders no progress line; every rule still holds through the skills, so the plugin needs no version gate.
 - A plan created through `create_document` with empty content still receives the legacy template and stays a legacy plan.
 - The revert probe stays an opt-in step in a temporary copy of the repository, a clone or a worktree, after the user confirms it.
-- The proof form is pinned: `proof: <check> @ <commit sha>`, with nothing after the sha. The session-start `PLAN PROGRESS` header names the form, and the CLI counts a proof in another form as a claim. In trial runs without the skill, the implementing agent wrote `<sha>; <note>`.
+- The proof form is pinned: `proof: <check> @ <commit sha>`, with nothing after the sha. The session-start `PLAN PROGRESS` header names the form, and the CLI counts a proof in another form as a claim. The CLI also reads that form at the end of the task line, because agents without the skill wrote it there: 38 checked tasks of a field corpus did not count for that reason on 2026-12-26. In trial runs without the skill, the implementing agent wrote `<sha>; <note>`.
 - Leaving this form costs a plugin revert and a CLI release that drops `PLAN PROGRESS`. No corpus migration is needed: a proof-tracked plan reads as a numbered task list to a legacy skill, and a released CLI keeps the header only for plans with a `[ ] T<n>` task.
 
 ## Superseded when

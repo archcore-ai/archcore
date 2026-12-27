@@ -127,12 +127,23 @@ $hits"
     || { fail "closeout no longer confirms plan removal"; return 1; }
 }
 
-@test "decision.classify sends a standard over one existing adr to the cascade, and a standard with no adr to decision.adr" {
+@test "a standing constraint becomes one rule, and an adr only with a rejected alternative" {
   local track="$PLUGIN_ROOT/skills/_shared/tracks/decision.md"
-  grep -F -q '`decision.cascade` with the standard cascade selected when the request carries standard signals and one local `adr` on the topic exists' "$track" \
-    || { fail "standard over an existing adr does not reach decision.cascade"; return 1; }
-  grep -F -q 'or when standard signals appear and no local `adr` exists; `decision.rfc`' "$track" \
-    || { fail "standard with no adr does not go to decision.adr first"; return 1; }
+  grep -F -q '`decision.rule` when the request sets a standing constraint and names no rejected alternative' "$track" \
+    || { fail "decision.classify does not send a standing constraint to decision.rule"; return 1; }
+  grep -F -q 'and no `adr` was created beside it' "$track" \
+    || { fail "decision.rule may leave an adr beside the rule"; return 1; }
+  grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \
+    || { fail "the adr contract lets an author invent an alternative"; return 1; }
+}
+
+@test "a stated decision is created accepted, a trial and an inference stay draft" {
+  local rule
+  rule=$(grep '^3a\. ' "$PLUGIN_ROOT/skills/_shared/gate-contract.md")
+  [[ "$rule" == *'stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled'*'`status: accepted`'* ]] \
+    || { fail "a stated decision does not start accepted"; return 1; }
+  [[ "$rule" == *"\"let's try\", \"maybe\""*'own inference are not settled'* ]] \
+    || { fail "a trial or an inference can start accepted"; return 1; }
 }
 
 @test "no command or skill description lists a mode" {

@@ -11,6 +11,7 @@ import (
 	"archcore-cli/internal/agents"
 	"archcore-cli/internal/docs"
 	"archcore-cli/internal/sync"
+	"archcore-cli/internal/testsupport"
 )
 
 func TestBuildSessionContext_Empty(t *testing.T) {
@@ -342,17 +343,22 @@ func TestPlanProgressText(t *testing.T) {
 	}
 }
 
-func TestBuildSessionContext_NoPlanProgressForLegacyPlans(t *testing.T) {
+func TestBuildSessionContext_CountsUntrackedDraftPlans(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 	legacy := "---\ntitle: Old\nstatus: draft\n---\n## Tasks\n\n1. Add the model.\n\n## Acceptance Criteria\n\n- [x] Criterion 1\n"
-	if err := os.WriteFile(filepath.Join(base, ".archcore", "old.plan.md"), []byte(legacy), 0o644); err != nil {
-		t.Fatalf("WriteFile: %v", err)
+	for name, body := range map[string]string{
+		"old.plan.md": legacy, "older.plan.md": legacy, "kept.plan.md": strings.Replace(legacy, "draft", "accepted", 1),
+	} {
+		testsupport.WriteFile(t, base, ".archcore/"+name, body)
 	}
 
 	ctx, _ := buildSessionContext(bg(), base)
 
-	if strings.Contains(ctx, "PLAN PROGRESS") {
-		t.Errorf("a corpus of legacy plans must render no PLAN PROGRESS block; ctx=%q", ctx)
+	_, block, _ := strings.Cut(ctx, "PLAN PROGRESS")
+	_, line, _ := strings.Cut(block, "\n")
+	want := `  - not tracked: 2 draft plan(s) with no "[ ] T<n>" task — list_documents(types=["plan"], status="draft")` + "\n"
+	if line != want {
+		t.Errorf("PLAN PROGRESS = %q, want %q", line, want)
 	}
 }

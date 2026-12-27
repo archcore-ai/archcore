@@ -163,7 +163,7 @@ func ResolveFileContext(baseDir, filePath string) (FileContext, error) {
 			nameHits = countStandalone(doc.Content, base)
 		}
 		kindHits := 0
-		if kind != "" && isAcceptedRule(doc) {
+		if kind != "" && isRule(doc) {
 			kindHits = countStandalone(doc.Content, kind)
 		}
 		switch pathHits := countPathMentions(doc.Content, rel); {
@@ -171,7 +171,7 @@ func ResolveFileContext(baseDir, filePath string) (FileContext, error) {
 			fc.Matched = append(fc.Matched, ContextRow{Doc: doc, Reason: ReasonFile, depth: 2, hits: pathHits})
 		case !shared && nameHits > 0:
 			fc.Matched = append(fc.Matched, ContextRow{Doc: doc, Reason: ReasonFile, depth: 1, hits: nameHits})
-		case shared && isAcceptedRule(doc) && nameHits > 0:
+		case shared && doc.Status == templates.StatusAccepted && isRule(doc) && nameHits > 0:
 			fc.Matched = append(fc.Matched, ContextRow{Doc: doc, Reason: ReasonKind, depth: 1, hits: nameHits})
 		case kindHits > 0:
 			fc.Matched = append(fc.Matched, ContextRow{Doc: doc, Reason: ReasonKind, depth: 1, hits: kindHits})
@@ -191,6 +191,9 @@ func ResolveFileContext(baseDir, filePath string) (FileContext, error) {
 		// A rule whose scope covers the file leads the pathless ones, the narrowest
 		// scope first — file-context-resolution.spec §21.
 		if c := cmp.Compare(b.depth, a.depth); c != 0 {
+			return c
+		}
+		if c := compareStatus(a.Doc, b.Doc); c != 0 {
 			return c
 		}
 		if c := cmp.Compare(alignmentTypePriority[b.Doc.Type], alignmentTypePriority[a.Doc.Type]); c != 0 {
@@ -231,11 +234,8 @@ func compareMatched(a, b ContextRow) int {
 	if c := cmp.Compare(b.depth, a.depth); c != 0 {
 		return c
 	}
-	if aAcc, bAcc := a.Doc.Status == templates.StatusAccepted, b.Doc.Status == templates.StatusAccepted; aAcc != bAcc {
-		if aAcc {
-			return -1
-		}
-		return 1
+	if c := compareStatus(a.Doc, b.Doc); c != 0 {
+		return c
 	}
 	if c := cmp.Compare(alignmentTypePriority[b.Doc.Type], alignmentTypePriority[a.Doc.Type]); c != 0 {
 		return c
@@ -244,6 +244,19 @@ func compareMatched(a, b ContextRow) int {
 		return c
 	}
 	return strings.Compare(a.Doc.Path, b.Doc.Path)
+}
+
+// compareStatus orders an accepted document before one that is not.
+func compareStatus(a, b docs.Document) int {
+	aAcc, bAcc := a.Status == templates.StatusAccepted, b.Status == templates.StatusAccepted
+	switch {
+	case aAcc == bAcc:
+		return 0
+	case aAcc:
+		return -1
+	default:
+		return 1
+	}
 }
 
 // scanAlignmentCorpus reads the ranked types. A broken global must not blank
@@ -277,13 +290,13 @@ func firstMatchingToken(content string, tokens []string) (string, int) {
 // globRefRe finds glob-shaped path references such as `Apps/Notes/**/*.swift`.
 var globRefRe = regexp.MustCompile(`[\w./-]*\*[\w./*-]*`)
 
-// ruleScope reports how an accepted rule or cpat declares a scope that covers
+// ruleScope reports how a rule or cpat declares a scope that covers
 // rel: a glob that matches it (reason kind), or one of its directories named as
 // itself (reason directory). depth is the length of the covering pattern, 0 when
 // none covers rel. Source roots do not gate it: the rule's own scope is the
 // claim — file-context-resolution.spec §21.
 func ruleScope(doc docs.Document, rel string) (ContextReason, int) {
-	if !isAcceptedRule(doc) {
+	if !isRule(doc) {
 		return "", 0
 	}
 	reason, depth := ContextReason(""), 0
@@ -357,13 +370,13 @@ func countDirectoryMentions(content, dir string) int {
 	return n
 }
 
-// isGeneralDocument reports whether doc is an accepted rule, cpat, or adr that
-// names no path of this project (pathless-rules-are-general.adr). The type
-// priority sorts a pathless adr after every rule and cpat, so the general-row
-// cap drops an adr before a rule. A reference such as `@testing-library/react`
-// is a package, not a path here, so it does not scope the document.
+// isGeneralDocument reports whether doc is a rule, a cpat, or an accepted adr
+// that names no path of this project (pathless-rules-are-general.adr). The
+// general-row cap drops a draft first, then an adr before a rule. A reference
+// such as `@testing-library/react` is a package, not a path here, so it does not
+// scope the document.
 func isGeneralDocument(baseDir string, doc docs.Document) bool {
-	if !isAcceptedRule(doc) && (doc.Status != templates.StatusAccepted || doc.Type != templates.TypeADR) {
+	if !isRule(doc) && (doc.Status != templates.StatusAccepted || doc.Type != templates.TypeADR) {
 		return false
 	}
 	for _, ref := range docs.FilterBareMentions(docs.ExtractPathRefs(doc.Content)) {
@@ -379,8 +392,8 @@ func isGeneralDocument(baseDir string, doc docs.Document) bool {
 	return true
 }
 
-func isAcceptedRule(doc docs.Document) bool {
-	return doc.Status == templates.StatusAccepted && (doc.Type == templates.TypeRule || doc.Type == templates.TypeCPAT)
+func isRule(doc docs.Document) bool {
+	return doc.Type == templates.TypeRule || doc.Type == templates.TypeCPAT
 }
 
 // compoundExtension returns everything from the first dot of a base name with at
@@ -513,19 +526,24 @@ func writeFileContext(fc FileContext, lead string, matched, general int) string 
 }
 
 // MoreGeneralCall names the call that lists the general rows a cap left out;
-// it adds adr only when an omitted row is one.
+// it adds adr only when an omitted row is one, and drops the status filter when
+// an omitted row is a draft.
 func MoreGeneralCall(omitted []ContextRow) string {
+	types, status := `"rule","cpat"`, `, status="accepted"`
 	for _, row := range omitted {
 		if row.Doc.Type == templates.TypeADR {
-			return `list_documents(types=["rule","cpat","adr"], status="accepted")`
+			types = `"rule","cpat","adr"`
+		}
+		if row.Doc.Status != templates.StatusAccepted {
+			status = ""
 		}
 	}
-	return `list_documents(types=["rule","cpat"], status="accepted")`
+	return "list_documents(types=[" + types + "]" + status + ")"
 }
 
 func writeContextRow(b *strings.Builder, row ContextRow) {
 	fmt.Fprintf(b, "- %s: %s [%s]", row.Doc.Type, resolveAlignmentTitle(row.Doc), row.Doc.Path)
-	if row.Doc.Status == templates.StatusDraft {
+	if row.Doc.Status != templates.StatusAccepted {
 		b.WriteString(" [draft]")
 	}
 	if row.Doc.SourceKind == docs.SourceKindGlobal {

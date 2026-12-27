@@ -15,6 +15,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -215,6 +216,40 @@ func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+// maxTouchCommits bounds the walk of LastTouched. A field repository with 660
+// documentation commits answered in 70 ms, inside callTimeout.
+const maxTouchCommits = 500
+
+// LastTouched returns the commit time of the newest commit that touched each
+// file under dir, keyed by the path relative to dir. A file last touched before
+// the newest maxTouchCommits commits under dir is absent.
+func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
+	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
+	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
+		"--format=%x01%ct", "--name-only", "--no-renames", "--relative", "-z", "--", ".")
+	out, err := runBatchEnv(ctx, dir, call, args...)
+	if errors.Is(err, ErrOutputCut) {
+		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
+	} else if err != nil {
+		return nil, err
+	}
+	touched := map[string]time.Time{}
+	var when time.Time
+	for _, entry := range splitNames(out) {
+		entry = strings.TrimPrefix(entry, "\n")
+		if stamp, isCommit := strings.CutPrefix(entry, "\x01"); isCommit {
+			seconds, err := strconv.ParseInt(stamp, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("git log commit time %q: %w", stamp, err)
+			}
+			when = time.Unix(seconds, 0)
+		} else if _, seen := touched[entry]; !seen {
+			touched[entry] = when
+		}
+	}
+	return touched, nil
 }
 
 // Roots names the two working trees a path can be anchored against: Current is

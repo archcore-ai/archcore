@@ -25,25 +25,26 @@ const maxNearbyDocuments = 5
 // NewCreateDocumentTool returns the tool definition for create_document.
 func NewCreateDocumentTool() mcp.Tool {
 	return mcp.NewTool("create_document",
-		mcp.WithDescription(`Create a new structured document in the .archcore/ knowledge base.
+		mcp.WithDescription(`Create a document in the .archcore/ knowledge base.
 
-Search first so you do not create a duplicate. Capture distilled, durable knowledge, not notes, chat logs, or speculation.
+Search first to avoid a duplicate. Capture durable knowledge, not notes, chat logs, or speculation.
 
 Document types (core sections; omit content for the full template):
-  adr — Decision record · sections: Context, Decision, Alternatives, Consequences
-  rfc — Open proposal · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
-  rule — Team standard · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
+  rule — Constraint on future work, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
+  adr — Settled choice over a named alternative; never invent one · sections: Context, Decision, Alternatives, Consequences
+  rfc — Open choice · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
+  spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature · sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
+  plan — Two or more dependent tasks · sections: Goal, Tasks, Acceptance Criteria, Dependencies · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
   guide — Step-by-step howto · sections: Prerequisites, Steps, Verification, Common Issues
-  doc — Reference material (tables/glossaries) · sections: Overview, Content, Examples
-  spec — Normative behavior contract of something others rely on — a boundary (API/interface/schema/protocol) or a feature/subsystem — captured after code or specified ahead of it · core sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance · surface parameter (behavior, interface, schema, protocol, runtime) adds ### subsections under Surface and a Conformance check map
+  doc — Reference material (tables, glossaries) · sections: Overview, Content, Examples
+Types to create only when the user or a skill asks:
   prd — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
   idea — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
-  plan — Implementation plan · sections: Goal, Tasks, Acceptance Criteria, Dependencies
   research — Territory investigation · sections: Goal, Scope, Coverage, Sources, Findings, Synthesis, Open Gaps
-  evidence — One external material · sections: Locator, Extract, Notes
-  scenario — Actor-subject flows and Given/When/Then examples illustrating one linked spec's clauses · sections: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
-  journey — Intended path of one user type before a spec covering this interaction exists · sections: Intent, Actors, Journeys, Open Questions
   rnd — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
+  evidence — One external material · sections: Locator, Extract, Notes
+  scenario — Flows and examples of one linked spec · sections: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
+  journey — Intended path of one user type before a spec covers it · sections: Intent, Actors, Journeys, Open Questions
   task-type — Recurring task pattern · sections: What, When, Steps, Example, Pitfalls
   cpat — Code pattern change · sections: What Changed, Why, Before, After, Scope
 Legacy types (mrd, brd, urd, brs, strs, syrs, srs): written with a legacy_type warning; put new product content in a prd and new requirements in a spec.
@@ -69,7 +70,7 @@ Returns: JSON with the document fields, warnings (never blocking), and nearby_do
 			mcp.Description("Short descriptive title, not a slug, such as \"Use PostgreSQL for primary persistence\". Defaults to the filename."),
 		),
 		mcp.WithString("status",
-			mcp.Description("Defaults to \"draft\"; set accepted only after the user confirms. journey accepted: the team agreed on the wanted interaction. scenario accepted: a reader confirmed the examples against the running system; rejected: the examples no longer hold."),
+			mcp.Description("Defaults to \"draft\". Set accepted when the user stated the choice or constraint as settled, or confirmed the document. Keep draft: your inference, a trial (\"maybe\", \"let's try\"), a spec or plan of work not done. journey accepted: the team agreed on the wanted interaction. scenario accepted: a reader confirmed the examples against the running system; rejected: the examples no longer hold."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",

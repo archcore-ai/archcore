@@ -17,7 +17,7 @@ JSON_FILES := .agents/plugins/marketplace.json .claude-plugin/marketplace.json .
               $(PLUGIN_REL)/hooks/copilot.hooks.json \
               $(PLUGIN_REL)/.claude.mcp.json docs/cursor.mcp.example.json
 
-.PHONY: test test-mod test-opencode test-unit test-structure test-integration test-gate-bench test-review-bench test-document-bench test-import-bench test-skill-bench test-writer-fanout-bench test-edits-bench test-delivery-bench test-matrix-bench test-research-agent test-codex-smoke test-copilot-smoke lint check-json check-perms verify all
+.PHONY: test test-mod test-opencode test-unit test-structure test-integration test-gate-bench test-review-bench test-document-bench test-import-bench test-skill-bench test-writer-fanout-bench test-edits-bench test-delivery-bench test-matrix-bench test-record-bench test-research-agent test-codex-smoke test-copilot-smoke lint check-json check-perms verify all
 
 all: check-json check-perms lint test
 
@@ -97,6 +97,10 @@ test-edits-bench:
 # LLM-in-the-loop matrix bench (artifacts, questions, entry, plan disposition) — spends model tokens; on demand only, never CI. Usage: make test-matrix-bench [MATRIX_BENCH_SET=holdout|experience] [MATRIX_BENCH_MODEL=claude-haiku-5-5] [MATRIX_BENCH_REPS=3]
 test-matrix-bench:
 	@python3 test/behavioral/matrix-bench.py run --set $(or $(MATRIX_BENCH_SET),cases)
+
+# LLM-in-the-loop record bench (document type, status, plan form of what the user said) — spends model tokens; on demand only, never CI. Usage: make test-record-bench [RECORD_BENCH_ENTRY=command]
+test-record-bench:
+	@python3 test/behavioral/record-bench.py run --entry $(or $(RECORD_BENCH_ENTRY),plain)
 
 # Delivery bench: which documents reach an edit's file context. No model calls; read-only MCP calls against ARCHCORE_BIN.
 test-delivery-bench:

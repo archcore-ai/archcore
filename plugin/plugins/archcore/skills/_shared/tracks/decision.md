@@ -1,4 +1,4 @@
-# Decision Track — Classify, Record as ADR or RFC, Offer a Cascade
+# Decision Track — Classify, Record as Rule, ADR, or RFC, Offer a Cascade
 
 Plugin runtime asset. Loaded by the `document` skill (primary executor) and by
 the `plan` and `review` skills when their routing resolves to this track. Gate
@@ -7,9 +7,8 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 
 ## Track notes
 
-- Stages: `decision.classify` → `decision.adr` | `decision.rfc` → `decision.cascade`;
-  a standard request over an existing local `adr` goes from `decision.classify`
-  to `decision.cascade` directly.
+- Stages: `decision.classify` → `decision.rule` | `decision.adr` | `decision.rfc`;
+  `decision.adr` continues to `decision.cascade`.
 - Resolution entry: `decision.resolve` is a second entry point on an existing
   `rfc` draft ("resolve the RFC", "we accepted the proposal"), outside the
   classify chain; its accepted verdict rejoins the chain at `decision.cascade`.
@@ -17,11 +16,14 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   `skills/decide/references/continuations.md`), removed at cutover; "the source"
   in this file names those files.
 - Track question maximum: 4 on the classify chain. The per-gate split
-  (classify 1, adr 2, rfc 2, cascade 1) follows the weight of the source
+  (classify 1, rule 1, adr 2, rfc 2, cascade 1) follows the weight of the source
   questions [assumption]; the resolution entry adds `decision.resolve` with
   budget 1 outside that chain. Each `budget` knob caps its gate inside the
   5-question per-invocation ceiling of `skills/_shared/elicitation-contract.md`.
-- Settled decision. A request that states the chosen option ("we decided",
+- Standing constraint. A request that binds future work ("from now on", "make it
+  our standard", "always", "never", "developers must") and names no rejected
+  alternative creates exactly one `rule`, with its reason inside, and no `adr`.
+- Settled decision. Any other request that states the chosen option ("we decided",
   "we chose", "record the decision to use X") creates exactly one `adr` and no
   `rfc`; no exit question fires.
 - Open choice. A request that lists options without a choice, or asks "should
@@ -51,26 +53,44 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 
 ### gate: decision.classify
 
-- Purpose: Select the branch — settled decision (`decision.adr`), open proposal (`decision.rfc`), or a standard over an existing decision (`decision.cascade`).
+- Purpose: Select the branch — standing constraint (`decision.rule`), settled decision (`decision.adr`), or open proposal (`decision.rfc`).
 - Entry conditions:
-  - skip_when: the subject text names the target type `adr` or `rfc` — the named type selects the branch.
-  - The request describes one technical decision, proposal, or standard.
-  - WHEN the request carries no standard signal, `list_documents(types=["adr", "rfc"])` is checked for local documents on this topic (global matches: see Track notes): none → proceed; a local `adr` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced decision; a local `adr` that already records the same choice → report it and exit without a write; an open `rfc` draft → `decision.resolve` when a verdict is stated, otherwise the trigger below fires.
-  - WHEN the request carries a standard signal — "make it our standard", "we should always", "developers must", or the type `rule` in the subject — no `rfc` records the topic and at most one local `adr` does; that `adr` becomes the upstream of the standard cascade. IF two or more local `adr` documents match, THEN the trigger below fires and asks which one the standard follows.
+  - skip_when: the subject text names the target type `rule`, `adr`, or `rfc` — the named type selects the branch.
+  - The request describes one technical decision, proposal, or standing constraint.
+  - WHEN the request sets no standing constraint, `list_documents(types=["adr", "rfc"])` is checked for local documents on this topic (global matches: see Track notes): none → proceed; a local `adr` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced decision; a local `adr` that already records the same choice → report it and exit without a write; an open `rfc` draft → `decision.resolve` when a verdict is stated, otherwise the trigger below fires.
+  - WHEN the request sets a standing constraint, `list_documents(types=["rule", "adr", "rfc"])` is checked the same way: a local `rule` the request would replace → record it as the replaced rule; a local `rule` that already states the constraint → report it and exit without a write.
 - Elicitation knobs:
-  - trigger: two or more local `adr` documents match a standard request; or an open `rfc` draft on the topic exists and no verdict is stated — ask whether to resolve that `rfc` or record a separate decision; or the request names no chosen option, or open-choice wording ("thinking about", "should we", "proposing", "design proposal") appears — ask one question that offers the three exits of an open choice in the Track notes, the recommended exit first.
+  - trigger: an open `rfc` draft on the topic exists and no verdict is stated — ask whether to resolve that `rfc` or record a separate decision; or the request names no chosen option, or open-choice wording ("thinking about", "should we", "proposing", "design proposal") appears — ask one question that offers the three exits of an open choice in the Track notes, the recommended exit first.
   - taxonomy: Constraints & Tradeoffs, Completion Signals from `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
-- Produces: none — the `decision.adr` and `decision.rfc` gates produce the document.
+- Produces: none — the next gate produces the document.
 - Exit checks:
-  - blocking: the recorded outcome names `decision.adr`, `decision.rfc`, `decision.cascade`, `decision.resolve`, or the existing `adr` that already records the choice.
-- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when a local `adr` already records the same choice, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); `decision.cascade` with the standard cascade selected when the request carries standard signals and one local `adr` on the topic exists; `decision.adr` when the request names the chosen option, on exit 1, or when standard signals appear and no local `adr` exists; `decision.rfc` on exit 2.
+  - blocking: the recorded outcome names `decision.rule`, `decision.adr`, `decision.rfc`, `decision.resolve`, or the existing document that already records the choice or constraint.
+- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when a local document already records the same choice or constraint, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); `decision.rule` when the request sets a standing constraint and names no rejected alternative; `decision.adr` when the request names the chosen option ("we decided to use X"), with or without an alternative, or on exit 1; `decision.rfc` on exit 2.
+
+### gate: decision.rule
+
+- Purpose: Compose and create one `rule` for a standing constraint per `skills/_shared/rule-contract.md` and `skills/_shared/precision-rules.md`.
+- Entry conditions:
+  - skip_when: `decision.classify` selected `decision.adr` or `decision.rfc`.
+  - The request states what future work must or must not do.
+- Elicitation knobs:
+  - trigger: neither the request nor the code shows what would violate the constraint. WHEN only the reason is missing, write in Rationale that the user gave none, and ask no question.
+  - taxonomy: Constraints & Tradeoffs from `skills/_shared/coverage-taxonomy.md`.
+  - budget: 1
+- Produces:
+  - type: rule
+  - status: accepted or draft
+  - relations: rule `implements` the local `adr` it carries out, when one exists; `supersedes` → the replaced local `rule`.
+- Exit checks:
+  - blocking: the rule carries every section that `skills/_shared/rule-contract.md` requires, and no `adr` was created beside it.
+- Next: exit.
 
 ### gate: decision.adr
 
 - Purpose: Compose and create the ADR for a settled decision per `skills/_shared/adr-contract.md` and `skills/_shared/precision-rules.md`.
 - Entry conditions:
-  - skip_when: `decision.classify` selected `decision.rfc`.
+  - skip_when: `decision.classify` selected `decision.rule` or `decision.rfc`.
   - The request, recorded clarifications, or an `rnd` or `research` covering the topic state the specific choice (version or name), the considered alternatives with rejection reasons, and the conditions that would invalidate the decision.
 - Elicitation knobs:
   - trigger: the coverage scan returns `Missing` on a named category — the decision lacks a specific choice, or names no alternative with a rejection reason. WHEN only the invalidation conditions are missing, derive them from the stated reason, mark them `[assumption]`, and ask no question.
@@ -78,7 +98,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   - budget: 2
 - Produces:
   - type: adr
-  - status: draft
+  - status: accepted or draft
   - relations: evaluate the decision's inputs and consumers through `skills/_shared/relation-authoring.md`; use `depends_on` for an investigation the decision relies on, and `related` for a justified joint reading task; `supersedes` → the local `adr` that `decision.classify` recorded as replaced. A shared topic alone creates no edge.
 - Exit checks:
   - blocking: the draft carries every section that `skills/_shared/adr-contract.md` requires.
@@ -89,7 +109,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 
 - Purpose: Compose and create the RFC for an open proposal, for team review before a decision is made.
 - Entry conditions:
-  - skip_when: `decision.classify` selected `decision.adr`.
+  - skip_when: `decision.classify` selected `decision.rule` or `decision.adr`.
   - The request states the proposed change and the problem it solves.
 - Elicitation knobs:
   - trigger: the request does not state the proposed change or the problem it solves.
@@ -115,7 +135,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   - budget: 1
 - Produces:
   - type: adr — on the accepted verdict only; the rejected and still-open verdicts produce no document. Composed per `skills/_shared/adr-contract.md` and `skills/_shared/precision-rules.md`, mapping the rfc's Motivation → Context, Detailed Design → Decision, Alternatives → Alternatives Considered, and Drawbacks → Consequences.
-  - status: draft
+  - status: accepted
   - relations: adr `extends` the resolved `rfc`.
 - Exit checks:
   - blocking: the recorded verdict names accepted, rejected, or still open.
@@ -129,7 +149,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Purpose: Offer the continuation cascade that matches the ADR — standard (rule + guide) or architecture (spec + plan) — and create the documents the user confirms, per `skills/_shared/precision-rules.md`, `skills/_shared/rule-contract.md` (rule), `skills/_shared/spec-contract.md` (spec), and `skills/_shared/guide-contract.md` (guide).
 - Entry conditions:
   - skip_when: the track produced an `rfc`, or the ADR content matches neither signal set below — the ADR alone is a valid endpoint.
-  - An ADR draft produced by `decision.adr` exists, or `decision.classify` selected one local `adr` as the upstream of a standard request.
+  - An ADR produced by `decision.adr` or `decision.resolve` exists.
   - Standard-cascade signals — the decision describes enforceable behavior: "we should always", "developers must", "the team should", "going forward all X must Y".
   - Architecture-cascade signals — the decision establishes or changes a boundary contract (API, interface, schema, protocol) or a feature or subsystem with states, field-driven rules, and invariants: "the X system will provide", "the contract is", "the interface exposes", "the API will be", "the feature must behave", "the states are".
 - Elicitation knobs:
@@ -138,7 +158,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   - budget: 1
 - Produces:
   - type: rule and guide (standard cascade), or spec and plan (architecture cascade); when the decision describes a before/after code-pattern shift, the executing skill MAY create a cpat before the rule.
-  - status: draft
+  - status: accepted or draft
   - relations: rule `implements` adr; guide `related` rule; spec `implements` adr; plan `implements` spec; cpat `implements` adr; rule `related` cpat.
 - Exit checks:
   - blocking: every cascade document was created after a recorded user confirmation (request wording that names the cascade counts), never before.

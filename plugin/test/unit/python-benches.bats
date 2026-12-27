@@ -153,3 +153,21 @@ m.load_cases('$BATS_TEST_TMPDIR/bad.tsv')"
   assert_failure
   assert_output --partial "malformed expectations ['updated>0']"
 }
+
+@test "the record bench scores the type, the status, the plan form, and the number of documents" {
+  py "r = load('record-bench')
+rule = {'types': 'rule|cpat', 'status': 'accepted', 'form': '-'}
+plan = {'types': 'plan', 'status': 'draft', 'form': 'tracked'}
+doc = lambda status, body='': '---\ntitle: T\nstatus: ' + status + '\n---\n' + body
+print(r.score(rule, {'a.rule.md': doc('accepted')})[1])
+print(r.score(rule, {'a.adr.md': doc('draft')})[1])
+print(r.score(rule, {'a.rule.md': doc('accepted'), 'b.adr.md': doc('accepted')})[1], r.score(rule, {})[1])
+print(r.score(plan, {'a.plan.md': doc('draft', '1. [ ] T1 build\n')})[1], r.score(plan, {'a.plan.md': doc('draft', '- build\n')})[1])
+print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
+  assert_success
+  assert_output "[]
+['type:adr', 'status:draft']
+['count:2'] ['count:0']
+[] ['form:untracked']
+8 ['plan']"
+}

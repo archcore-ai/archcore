@@ -2697,6 +2697,11 @@
       "source": "integrations/codex-hooks-live-in-the-user-config.adr.md",
       "target": "integrations/report-effective-hook-state.rule.md",
       "type": "related"
+    },
+    {
+      "source": "plugin/track-layer.spec.md",
+      "target": "document-types/standing-constraint-is-one-rule.adr.md",
+      "type": "implements"
     }
   ]
 }

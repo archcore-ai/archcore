@@ -81,6 +81,13 @@ func TestParsePlanProgress(t *testing.T) {
 			want:    PlanProgress{Phase: "Phase 1: Cache", Proven: 2, Total: 6, Claimed: 3, Next: "T6 f"},
 		},
 		{
+			name: "a proof on the task line counts, and lettered tasks count",
+			content: "## Tasks\n\n### Phase 1: Cache\n\n1. [x] T1 Add the cache. proof: go test ./cache @ e67a927\n1a. [x] T1a Add the proof: key. proof: cap test @ e67a927\n" +
+				"2. [x] T2 Add the cap. proof: done\n3. [ ] T3 Add the index. proof: —\n",
+			tracked: true,
+			want:    PlanProgress{Phase: "Phase 1: Cache", Proven: 2, Total: 4, Claimed: 1, Next: "T3 Add the index."},
+		},
+		{
 			name:    "CRLF line endings and tilde fences",
 			content: "## Tasks\r\n\r\n~~~markdown\r\n1. [x] T9 Example\r\n~~~\r\n\r\n### Phase 1: Cache\r\n\r\n1. [x] T1 Add the cache\r\n\r\n   - proof: cache test @ e67a927\r\n\r\n2. [ ] T2 Add the cap\r\n",
 			tracked: true,
