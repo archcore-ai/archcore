@@ -214,6 +214,7 @@ func TestChangedSince(t *testing.T) {
 func TestLastTouched(t *testing.T) {
 	t.Parallel()
 	repo := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.RunGit(t, repo, "config", "log.showRoot", "false")
 	testsupport.WriteFile(t, repo, "app/docs/старый файл.md", "a")
 	testsupport.WriteFile(t, repo, "app/docs/sub/edited.md", "a")
 	testsupport.WriteFile(t, repo, "app/docs/deleted.md", "a")

@@ -31,7 +31,7 @@ Search first for a duplicate. Capture durable knowledge, not notes, chat logs, o
 
 Document types (core sections; omit content for the full template):
   rule — Settled constraint or choice, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
-  adr — Settled choice over a named rejected alternative; none named: write a rule · sections: Context, Decision, Alternatives, Consequences
+  adr — Settled choice over a named rejected alternative; none named: write a rule, unless told "adr" · sections: Context, Decision, Alternatives, Consequences
   rfc — Open choice · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
   spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature · sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
   plan — Two or more dependent tasks · sections: Goal, Tasks, Acceptance Criteria, Dependencies · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
@@ -58,7 +58,7 @@ Legacy types (mrd, brd, urd, brs, strs, syrs, srs): written with a legacy_type w
 
 Returns: JSON with the document fields, warnings (never blocking), and nearby_documents (up to 5 paths in the same directory, a location hint only). Call add_relation only when both documents justify the claim; do not link every neighbor.`),
 		mcp.WithString("type",
-			mcp.Description("Document type, chosen by the nature of the content, not the topic. An open choice is an rfc, never an adr."),
+			mcp.Description("Document type, chosen by the content, not the topic. An open choice is an rfc, never an adr."),
 			mcp.Required(),
 			mcp.Enum(templates.ValidTypes()...),
 		),

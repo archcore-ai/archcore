@@ -533,7 +533,7 @@ export const register: Register = (on, options) => {
     server = m[1] ?? server
     const args = e as unknown as Row
     if (m[2] === 'create_document') {
-      await update($, turn, t => ({ ...t, drafts: t.drafts + 1 }))
+      if (args.status !== 'accepted') await update($, turn, t => ({ ...t, drafts: t.drafts + 1 }))
     } else if (m[2] === 'get_document') {
       await update($, session, s => ({ ...s, reads: s.reads + 1 }))
       await update($, turn, t => ({ ...t, read: addAll(t.read, [str(args.path)]) }))

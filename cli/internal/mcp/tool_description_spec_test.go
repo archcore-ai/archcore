@@ -112,7 +112,7 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 	last := -1
 	for _, phrase := range []string{
 		"rule — Settled constraint or choice, its reason inside, no adr beside it",
-		"adr — Settled choice over a named rejected alternative; none named: write a rule",
+		"adr — Settled choice over a named rejected alternative; none named: write a rule, unless told \"adr\"",
 		"plan — Two or more dependent tasks",
 		`"1. [ ] T1 <action>"`,
 		`"- proof: <check> @ <commit sha>"`,

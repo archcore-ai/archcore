@@ -171,5 +171,5 @@ print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
 ['count:2'] ['count:0']
 []
 ['form:untracked']
-9 ['plan']"
+10 ['plan']"
 }

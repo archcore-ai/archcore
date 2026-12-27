@@ -110,7 +110,7 @@ gate_of() {
     || fail "an open rfc on the topic blocks classification"
   [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
     || fail "a replacing adr does not link the replaced one"
-  [[ "$(gate_of "$TRACKS/decision.md" decision.rule)" == *'`supersedes` → the replaced local `rule`'* ]] \
+  [[ "$(gate_of "$TRACKS/decision.md" decision.rule)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
     || fail "a replacing rule does not link the replaced one"
   [[ "$(gate_of "$TRACKS/decision.md" decision.cascade)" == *'the spec passes the user-owned choice check of `sdd.design`'* ]] \
     || fail "the architecture cascade creates a spec past an open user-owned choice"

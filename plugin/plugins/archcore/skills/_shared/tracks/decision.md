@@ -81,7 +81,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces:
   - type: rule
   - status: accepted or draft
-  - relations: rule `implements` the local `adr` it carries out, when one exists; `supersedes` → the replaced local `rule`.
+  - relations: rule `implements` the local `adr` it carries out, when one exists; `supersedes` → the local document that `decision.classify` recorded as replaced.
 - Exit checks:
   - blocking: the rule carries every section that `skills/_shared/rule-contract.md` requires, and no `adr` was created beside it.
 - Next: exit.
