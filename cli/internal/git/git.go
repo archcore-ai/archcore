@@ -227,13 +227,11 @@ const maxTouchCommits = 2000
 // commit deleted has the zero time. A file last touched before the newest
 // maxTouchCommits commits under dir is absent.
 func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
-	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
+	call := batchCall{timeout: callTimeout, wait: waitDelay}
 	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
 		"--format=%x01%ct", "--name-status", "-c", "--no-renames", "-z", "--", ".")
 	out, err := runBatchEnv(ctx, dir, call, args...)
-	if errors.Is(err, ErrOutputCut) {
-		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
-	} else if err != nil {
+	if err != nil {
 		return nil, err
 	}
 	// `--relative` leaves the paths of a merge whole, so the prefix is cut here.
@@ -254,7 +252,7 @@ func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) 
 			when = time.Unix(seconds, 0)
 			continue
 		}
-		i++ // the path follows its status, unless the cap landed between them
+		i++ // the path follows its status
 		if i == len(entries) {
 			break
 		}

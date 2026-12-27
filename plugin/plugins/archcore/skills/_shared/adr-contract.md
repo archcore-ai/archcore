@@ -22,8 +22,8 @@ choice through it. Companion to `skills/_shared/precision-rules.md`.
      db.r7g.xlarge with Multi-AZ replication").
 
 3. **Alternatives Considered** — what else was evaluated.
-   - MUST list each alternative the request or the evidence names, at least one.
-     An `adr` requested by type with none says that none was named.
+   - MUST list each alternative the request or the evidence names, at least one;
+     an `adr` requested by type with none states that none was named.
    - MUST NOT list an alternative nobody considered.
    - Each alternative MUST have a name/version and an explicit rejection reason
      as a complete sentence using an active verb (`rejected because`,

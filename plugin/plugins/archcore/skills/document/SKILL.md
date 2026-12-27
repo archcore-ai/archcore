@@ -166,8 +166,8 @@ Classify the target as resolution, decision, code-doc, research material, or unc
   whenever a matching `rfc` draft exists.
 - **Decision** — the request records a settled choice, a standing constraint, or
   an open proposal (decision signals above) → decision track at
-  `decision.classify`, which selects `rule`, `adr`, or `rfc`. A type name in the subject
-  (`adr`, `rfc`, `rule`) satisfies that gate's `skip_when`.
+  `decision.classify`, which selects `rule`, `adr`, or `rfc`, or takes the one
+  the subject names.
 - **Code-doc** — the request describes existing code, reference material, a
   procedure, or a user flow over an existing `spec` (code-doc signals above) →
   describe track at `describe.read`. `describe.read` records

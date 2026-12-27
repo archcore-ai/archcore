@@ -93,7 +93,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   - skip_when: `decision.classify` selected `decision.rule` or `decision.rfc`.
   - The request, recorded clarifications, or an `rnd` or `research` covering the topic state the specific choice (version or name), the considered alternatives with rejection reasons, and the conditions that would invalidate the decision.
 - Elicitation knobs:
-  - trigger: the coverage scan returns `Missing` on a named category — the decision lacks a specific choice, or names no alternative with a rejection reason. WHEN only the invalidation conditions are missing, derive them from the stated reason, mark them `[assumption]`, and ask no question.
+  - trigger: the coverage scan returns `Missing` on a named category — the decision lacks a specific choice, or names no alternative with a rejection reason. WHEN only the invalidation conditions are missing, derive them from the stated reason, mark them `[assumption]`, and ask no question. WHEN the subject names `adr` and no alternative is known, write that none was named, and ask no question.
   - taxonomy: Constraints & Tradeoffs, Completion Signals from `skills/_shared/coverage-taxonomy.md` [assumption].
   - budget: 2
 - Produces:

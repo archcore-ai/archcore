@@ -104,6 +104,8 @@ gate_of() {
     || fail "a duplicate decision has no defined outcome"
   [[ "$classify" == *'skip_when: never.'*'the check below still runs'* ]] \
     || fail "a named type skips the check for an existing document"
+  ! grep -F -q 'skip_when' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || fail "the document skill lets a request skip a gate the track runs"
   [[ "$classify" == *'an open `rfc` draft → `decision.resolve` when a verdict is stated'* ]] \
     || fail "an open rfc on the topic blocks classification"
   [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
