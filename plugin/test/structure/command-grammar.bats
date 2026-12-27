@@ -129,7 +129,7 @@ $hits"
 
 @test "a settled statement becomes one rule, and an adr only with a rejected alternative" {
   local track="$PLUGIN_ROOT/skills/_shared/tracks/decision.md"
-  grep -F -q '`decision.rule` when the request binds future work and only the `adr` exists, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named;' "$track" \
+  grep -F -q '`decision.rule` when the request binds future work and only an `adr` records the same choice, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named;' "$track" \
     || { fail "decision.classify does not split rule and adr by the rejected alternative"; return 1; }
   grep -F -q 'once the user names the chosen option, a settled statement' "$track" \
     || { fail "an answered open choice skips the rule and adr split"; return 1; }
@@ -139,6 +139,8 @@ $hits"
     || { fail "the document skill does not show the rule over an existing adr"; return 1; }
   grep -F -q 'even beside a `rule` with the same choice; with no alternative named, it says so and invents none' "$PLUGIN_ROOT/skills/document/SKILL.md" \
     || { fail "the document skill does not show the requested adr with no alternative"; return 1; }
+  grep -F -q 'one `adr` that `supersedes` it; a replaced `rule` gets the same edge' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not link a new choice to the one it replaces"; return 1; }
   grep -F -q 'and no `adr` was created beside it' "$track" \
     || { fail "decision.rule may leave an adr beside the rule"; return 1; }
   grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \

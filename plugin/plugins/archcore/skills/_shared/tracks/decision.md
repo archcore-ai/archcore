@@ -66,7 +66,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces: none — the next gate produces the document.
 - Exit checks:
   - blocking: the recorded outcome names `decision.rule`, `decision.adr`, `decision.rfc`, `decision.resolve`, or the existing document that already records the choice or constraint.
-- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); the gate of the type the subject names; `decision.rule` when the request binds future work and only the `adr` exists, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
+- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); the gate of the type the subject names; `decision.rule` when the request binds future work and only an `adr` records the same choice, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
 
 ### gate: decision.rule
 

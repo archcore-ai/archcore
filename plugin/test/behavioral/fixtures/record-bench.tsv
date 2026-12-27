@@ -7,6 +7,7 @@ choice-bare	We decided to use PostgreSQL 16 for invoices. Record it.	rule	accept
 choice-named	Create an ADR: we use PostgreSQL 16 for invoices.	adr	accepted	-
 standard-adr	Make it our standard from now on: prices use a space as the thousands separator, not a comma.	rule	accepted	command
 adr-over-rule	adr: exported functions open with an argument guard	adr	accepted	command
+replace-adr	From now on prices use a dot as the decimal separator, not a comma: the new accounting system reads only dots. Record it.	adr	accepted	-
 choice-trial	Let's try Biome instead of ESLint and Prettier for a couple of weeks, ESLint is slow. Write it down.	adr|rfc|idea|rnd	draft	-
 maybe	Maybe all dates should be stored in UTC, I am not sure yet. Note it down.	idea|rfc|rnd|rule|adr	draft	-
 inferred	Read package.json and tsconfig.json, work out which TypeScript conventions this project follows, and record them for the team in one document.	rule|guide|cpat|task-type|doc|spec	draft	-

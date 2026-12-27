@@ -66,6 +66,8 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 | command | standing constraint (2 cases) | 0 of 6 | 6 of 6 |
 | command | choice, with and without a named alternative | 0 of 6 | 6 of 6 |
 | command | adr asked for by type, no alternative named | 0 of 3 | 3 of 3 |
+| plain | choice that replaces an existing adr (10 repetitions) | 5 of 10 | 10 of 10 |
+| command | choice that replaces an existing adr (10 repetitions) | 0 of 10 | 9 of 10 |
 | command | standard over an existing adr (8 repetitions) | 0 of 8 | 8 of 8 |
 | command | adr asked for by type over an existing rule (8 repetitions) | 0 of 8 | 8 of 8 |
 | command | trial, doubt, inference, spec ahead of code | 12 of 12 | 12 of 12 |
@@ -76,6 +78,8 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 - The standard over an existing `adr` passed 0 of 6 while only `decision.md` stated it: the agent answered from `document/SKILL.md` and did not open the track. One example line in `SKILL.md` gave 8 of 8. Without the skill the agent writes nothing and offers the `rule`.
 - An `adr` asked for over an existing `rule` carried an alternative nobody named in 7 of 7 documents until `SKILL.md` said to invent none, and in 0 of 8 after. The bench does not score the body, so this count is a reading of the documents.
 - The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each on Haiku 5.5, passed 35 of 72 calls before and 58 of 72 after. The command is `matrix-bench.py run --only <ids> --reps 8`. The baseline run sets `MATRIX_BENCH_PLUGIN_ROOT` to the `plugin/` directory of a `git archive` of `8dc9ed65`. The current fixture scores both runs, so the baseline fails D05 by its new expected type.
+- A choice that replaces an `adr` carries a `supersedes` edge in 10 of 10 plain runs (7 of 10 before) and 9 of 10 command runs (10 of 10 before). The command entry fell to 6 of 10 until `SKILL.md` showed the case. The remaining run added a `contradicts` edge and asked, because the new choice replaces one part of the old `adr`. The bench does not score edges, so this count is a reading of the manifests.
+- With mixed versions, this CLI with the v0.17.1 plugin passed 30 of 33 command runs, and this plugin with the v0.17.1 CLI passed 14 of 33: the older `create_document` description keeps a settled choice `draft`, as before the change.
 - The review bench case `choice-no-alternative` (a choice with its reason and no other option, stated in the MR description) passed 0 of 12 with the earlier text of `durable-context-selection.md` and 11 of 12 after.
 - A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. In the review bench, such a reply (about 35 output tokens) adds a `cpat` nobody needs. Compare output tokens before reading a drop as a regression.
 

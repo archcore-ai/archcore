@@ -173,7 +173,7 @@ print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
 []
 ['form:untracked']
 ['form:untracked']
-12 ['plan']"
+13 ['plan']"
 }
 
 @test "the context bench commits accepted documents outside the recap window and drafts inside it" {
