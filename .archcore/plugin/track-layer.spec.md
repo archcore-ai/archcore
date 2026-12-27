@@ -55,7 +55,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 30. WHEN standalone evidence completes gather, the research instrument MUST exit the track.
 31. WHEN a research state field contradicts the filename type, the research instrument MUST report a blocking state error.
 32. WHEN using the actor-subject vocabulary, the executing skill MUST apply @plugin/plugins/archcore/skills/_shared/actor-subject-compatibility.md before the first affected MCP call.
-33. WHEN a request states a settled constraint or choice and names neither `adr` nor a rejected alternative, `decision.classify` MUST route to `decision.rule`.
+33. WHEN a request states a settled constraint or choice, and neither the request nor the evidence names `adr` or a rejected alternative, `decision.classify` MUST route to `decision.rule`, except under behavior 43b.
 34. The `decision.rule` gate MUST NOT create an `adr`.
 35. The describe track MUST NOT produce a `journey`.
 36. WHILE the conductor's selection has instruments left, the executing skill MUST keep the state block on the newest draft.
@@ -67,6 +67,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 42. The closeout track MUST NOT transition the status of an `rfc`.
 43. WHEN a decision request would replace a local `adr`, `decision.classify` MUST record that `adr` as the replaced decision.
 43a. WHEN a request would replace a local `rule`, `decision.classify` MUST record that `rule` as the replaced document.
+43b. WHEN a request would replace a local `adr` and the subject names no type, `decision.classify` MUST route to `decision.adr`.
 44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write, except under behaviors 44b and 44d.
 44a. WHEN a local `rule` already states the requested constraint, `decision.classify` MUST exit without a write, except under behavior 44d.
 44b. WHEN a request binds future work and only a local `adr` records the choice, `decision.classify` MUST route to `decision.rule`.

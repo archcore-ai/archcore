@@ -36,7 +36,16 @@ def documents(proj):
             for p in glob.glob(os.path.join(proj, ".archcore", "**", "*.md"), recursive=True)}
 
 
-def score(case, created):
+def superseding(proj):
+    """Return the documents that carry a `supersedes` edge, as paths under .archcore/."""
+    try:
+        with open(os.path.join(proj, ".archcore", ".sync-state.json"), encoding="utf-8") as f:
+            return {e["source"] for e in json.load(f).get("relations") or [] if e["type"] == "supersedes"}
+    except FileNotFoundError:
+        return set()
+
+
+def score(case, created, superseding=()):
     """Return (got, failures) for the documents one agent created, path to text."""
     got = []
     for path, text in sorted(created.items()):
@@ -50,6 +59,8 @@ def score(case, created):
         fails.append(f"status:{status}")
     if case["form"] == "tracked" and not tracked:
         fails.append("form:untracked")
+    if case["form"] == "supersedes" and os.path.relpath(next(iter(created)), ".archcore") not in superseding:
+        fails.append("form:no-supersedes")
     return got, fails
 
 
@@ -62,7 +73,7 @@ def one(case, rep, run_dir, entry, model, env, plugin):
     before = documents(proj)
     prompt = ("/archcore:document " if entry == "command" else "") + case["prompt"]
     m = b.agent("claude", model, prompt, proj, proj + ".jsonl", env, "Read,Grep,Glob,Skill", ["--plugin-dir", plugin])
-    got, fails = score(case, {p: t for p, t in documents(proj).items() if p not in before})
+    got, fails = score(case, {p: t for p, t in documents(proj).items() if p not in before}, superseding(proj))
     rec = dict(id=case["id"], rep=rep, got=got, fails=fails if m["exit"] == 0 else ["agent"], cost=m["cost"], wall=m["wall"],
                calls=len(m["calls"]))
     print(f"{case['id']}\t{rep}\t{'FAIL ' + ';'.join(rec['fails']) if rec['fails'] else 'pass'}\t{got}", flush=True)
