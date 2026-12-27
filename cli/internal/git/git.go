@@ -218,8 +218,8 @@ func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
 	return names, nil
 }
 
-// maxTouchCommits bounds the walk of LastTouched. A field repository with 660
-// documentation commits answered in 70 ms, so 2000 fit in callTimeout.
+// maxTouchCommits bounds the walk of LastTouched. A field repository of
+// 57,000 commits answered in at most 150 ms, so the walk fits in callTimeout.
 const maxTouchCommits = 2000
 
 // LastTouched returns the commit time of the newest commit that touched each
@@ -229,7 +229,7 @@ const maxTouchCommits = 2000
 func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
 	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
 	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
-		"--format=%x01%ct", "--name-status", "--no-renames", "--relative", "-z", "--", ".")
+		"--format=%x01%ct", "--name-status", "-c", "--no-renames", "--relative", "-z", "--", ".")
 	out, err := runBatchEnv(ctx, dir, call, args...)
 	if errors.Is(err, ErrOutputCut) {
 		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
@@ -256,7 +256,7 @@ func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) 
 		if _, seen := touched[entries[i]]; seen {
 			continue
 		}
-		if entry == "D" {
+		if strings.Trim(entry, "D") == "" { // a merge has one letter per parent
 			touched[entries[i]] = time.Time{}
 		} else {
 			touched[entries[i]] = when

@@ -64,7 +64,7 @@ carries no Declared Delta).
 - "Document why we chose JWT over sessions"
 - "We decided to use PostgreSQL", "from now on every handler returns typed errors" — one `rule`; with a rejected alternative ("pnpm, not npm, because…"), one `adr`
 - "Draft an RFC for switching from REST to gRPC"
-- "Should we switch to Kubernetes?" — open choice: one question offers an `adr`, an `rfc` (resolved into an `adr` later), or investigating first
+- "Should we switch to Kubernetes?" — open choice: one question offers recording it now, an `rfc` (resolved into an `adr` later), or investigating first
 - "We accepted the proposal — resolve the RFC" — proposal resolution
 - "Document the auth module"
 - "Capture how the payment system works"

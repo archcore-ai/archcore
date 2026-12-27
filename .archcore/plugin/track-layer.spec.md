@@ -73,7 +73,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 45. WHEN an open `rfc` draft covers the topic and a verdict is stated, `decision.classify` MUST route to `decision.resolve`.
 46. WHEN the selection's last instrument closes, the executing skill MUST remove the state block from the artifact.
 47. WHEN context resolution completes, the executing skill MUST report the inferred scope in one line before the first write.
-48. WHEN a decision request names no chosen option, `decision.classify` MUST offer three exits in one question: `adr`, `rfc`, or investigation first.
+48. WHEN a decision request names no chosen option, `decision.classify` MUST offer three exits in one question: record now, `rfc`, or investigation first.
 49. WHEN a decision request has no recorded facts and no named reviewer, `decision.classify` MUST recommend investigation first.
 50. WHEN the user answers "you decide" at `decision.classify`, the executing skill MUST take the recommended exit.
 

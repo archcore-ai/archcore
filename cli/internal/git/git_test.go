@@ -236,6 +236,36 @@ func TestLastTouched(t *testing.T) {
 	}
 }
 
+func TestLastTouched_MergeResolution(t *testing.T) {
+	t.Parallel()
+	repo := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, repo, "resolved.md", "a")
+	testsupport.WriteFile(t, repo, "dropped.md", "a")
+	testsupport.GitCommit(t, repo, "base")
+	testsupport.RunGit(t, repo, "checkout", "-q", "-b", "side")
+	testsupport.WriteFile(t, repo, "side.md", "a")
+	testsupport.GitCommit(t, repo, "side")
+	testsupport.RunGit(t, repo, "checkout", "-q", "main")
+	testsupport.WriteFile(t, repo, "main.md", "a")
+	testsupport.GitCommit(t, repo, "main")
+	testsupport.RunGit(t, repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+	testsupport.WriteFile(t, repo, "resolved.md", "b")
+	testsupport.RunGit(t, repo, "rm", "-q", "dropped.md")
+	testsupport.GitCommit(t, repo, "merge")
+
+	got, err := LastTouched(t.Context(), repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !got["resolved.md"].After(got["main.md"]) {
+		t.Errorf("resolved.md = %v, want the merge commit, after main.md = %v", got["resolved.md"], got["main.md"])
+	}
+	if dropped, listed := got["dropped.md"]; !listed || !dropped.IsZero() {
+		t.Errorf("dropped.md = %v, want the zero time of a file the merge deleted", dropped)
+	}
+}
+
 func TestLastTouched_WithoutHistory(t *testing.T) {
 	t.Parallel()
 	if _, err := LastTouched(t.Context(), t.TempDir()); err == nil {

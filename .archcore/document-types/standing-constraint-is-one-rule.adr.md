@@ -14,7 +14,7 @@ Field corpora on 2026-12-26 held 272 `adr` documents against 112 `rule` document
 
 ## Decision
 
-Adopted one document per settled statement (user choice, 2026-12-26). When the user or the evidence names a rejected alternative, the document is an `adr`. Otherwise the document is a `rule` that carries its reason, for a constraint and for a bare choice ("we decided to use X") alike. The gate `decision.rule` in `@plugin/plugins/archcore/skills/_shared/tracks/decision.md` creates the `rule` with no `adr` beside it. The `create_document` description in `@cli/internal/mcp/tools/create_document.go` states the same choice and separates the types an agent creates only when the user or a skill asks.
+Adopted one document per settled statement (user choice, 2026-12-26). When the user or the evidence names a rejected alternative, the document is an `adr`. Otherwise the document is a `rule` that carries its reason, for a constraint and for a bare choice ("we decided to use X") alike. An accepted `rfc` always becomes an `adr`, because its Motivation names the current state the team rejected. The gate `decision.rule` in `@plugin/plugins/archcore/skills/_shared/tracks/decision.md` creates the `rule` with no `adr` beside it. The `create_document` description in `@cli/internal/mcp/tools/create_document.go` states the same choice and separates the types an agent creates only when the user or a skill asks.
 
 ## Alternatives Considered
 

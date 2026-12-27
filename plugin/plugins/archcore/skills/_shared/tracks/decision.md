@@ -30,7 +30,8 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   we", is an open choice; the user picks its exit at `decision.classify`. A
   pending choice is never recorded as an `adr` with an invented verdict. The
   exits of an open choice:
-  1. Record now — an `adr`, when the user names the chosen option.
+  1. Record now — once the user names the chosen option, a settled statement; an
+     option the user turned down is its rejected alternative.
   2. Propose first — an `rfc` for review; a later "we accepted the proposal"
      turns it into an `adr` that extends the `rfc`, through `decision.resolve`.
   3. Investigate first — under `/archcore:document`, write nothing and name
@@ -65,7 +66,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces: none — the next gate produces the document.
 - Exit checks:
   - blocking: the recorded outcome names `decision.rule`, `decision.adr`, `decision.rfc`, `decision.resolve`, or the existing document that already records the choice or constraint.
-- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); `decision.rule` when the statement is settled and no rejected alternative is named; `decision.adr` when one is named, or on exit 1; `decision.rfc` on exit 2.
+- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); `decision.rule` when the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
 
 ### gate: decision.rule
 
@@ -98,7 +99,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces:
   - type: adr
   - status: accepted or draft
-  - relations: evaluate the decision's inputs and consumers through `skills/_shared/relation-authoring.md`; use `depends_on` for an investigation the decision relies on, and `related` for a justified joint reading task; `supersedes` → the local `adr` that `decision.classify` recorded as replaced. A shared topic alone creates no edge.
+  - relations: evaluate the decision's inputs and consumers through `skills/_shared/relation-authoring.md`; use `depends_on` for an investigation the decision relies on, and `related` for a justified joint reading task; `supersedes` → the local document that `decision.classify` recorded as replaced. A shared topic alone creates no edge.
 - Exit checks:
   - blocking: the draft carries every section that `skills/_shared/adr-contract.md` requires.
   - advisory: the draft names at least one governed path or file kind with `@path` notation or a compound extension.

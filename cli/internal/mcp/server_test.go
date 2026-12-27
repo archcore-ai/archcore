@@ -100,6 +100,7 @@ func TestBuildInstructions_CarriesTheTypeContracts(t *testing.T) {
 	t.Parallel()
 	got := buildInstructions("", nil, nil)
 	for _, phrase := range []string{
+		"Set accepted only what the user settled or confirmed.",
 		"rnd closes on a recommendation",
 		"research on scope coverage",
 		"evidence records one external material",

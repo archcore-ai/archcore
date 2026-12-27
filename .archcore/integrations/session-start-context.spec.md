@@ -97,8 +97,8 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
   plans never hides the active plan.
 - Constraint: the commit walk of clause 5a reads the newest 2000 commits that
   touched `.archcore/` (`maxTouchCommits` in @cli/internal/git/git.go). A document
-  last touched earlier keeps its modification time. A field repository with 660 such commits
-  answered in 70 ms on 2026-12-26.
+  last touched earlier keeps its modification time. A field repository of 57,000 commits
+  answered in at most 150 ms on 2026-12-27.
 - Invariant: clause 5a exists because a clone or a new worktree gives every file
   one modification time, and the order then followed the path: in a fresh clone of
   a field corpus on 2026-12-27, 5 of the 18 drafts shown were among the 18 newest

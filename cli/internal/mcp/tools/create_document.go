@@ -58,7 +58,7 @@ Legacy types (mrd, brd, urd, brs, strs, syrs, srs): written with a legacy_type w
 
 Returns: JSON with the document fields, warnings (never blocking), and nearby_documents (up to 5 paths in the same directory, a location hint only). Call add_relation only when both documents justify the claim; do not link every neighbor.`),
 		mcp.WithString("type",
-			mcp.Description("Document type, chosen by the nature of the content, not the topic. Use adr only for a final decision; otherwise rfc."),
+			mcp.Description("Document type, chosen by the nature of the content, not the topic. An open choice is an rfc, never an adr."),
 			mcp.Required(),
 			mcp.Enum(templates.ValidTypes()...),
 		),

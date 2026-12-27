@@ -104,7 +104,7 @@ gate_of() {
     || fail "a duplicate decision has no defined outcome"
   [[ "$classify" == *'an open `rfc` draft → `decision.resolve` when a verdict is stated'* ]] \
     || fail "an open rfc on the topic blocks classification"
-  [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local `adr` that `decision.classify` recorded as replaced'* ]] \
+  [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
     || fail "a replacing adr does not link the replaced one"
   [[ "$(gate_of "$TRACKS/decision.md" decision.rule)" == *'`supersedes` → the replaced local `rule`'* ]] \
     || fail "a replacing rule does not link the replaced one"
