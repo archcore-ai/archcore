@@ -324,12 +324,18 @@ func writeBranchLine(ctx context.Context, b *strings.Builder, baseDir string) {
 	fmt.Fprintf(b, "BRANCH: %s\n", branch)
 }
 
+// datingBudget bounds the git calls of datedByGit together: Copilot and Gemini
+// CLI end the whole session-start hook after 3 seconds.
+const datingBudget = 500 * time.Millisecond
+
 // datedByGit returns corpus with each ModTime set to the time of the last commit
 // that touched the document: a clone or a new worktree gives every file one
 // fresh mtime. A document git holds no commit for, or an uncommitted change to,
 // keeps its mtime. Advisory read: without git history every mtime stays
 // (session-start-context.spec §5a).
 func datedByGit(ctx context.Context, baseDir string, corpus []docs.Document) []docs.Document {
+	ctx, cancel := context.WithTimeout(ctx, datingBudget)
+	defer cancel()
 	dir := filepath.Join(baseDir, ".archcore")
 	touched, err := git.LastTouched(ctx, dir)
 	if err != nil || len(touched) == 0 {

@@ -164,12 +164,14 @@ print(r.score(rule, {'a.adr.md': doc('draft')})[1])
 print(r.score(rule, {'a.rule.md': doc('accepted'), 'b.adr.md': doc('accepted')})[1], r.score(rule, {})[1])
 print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n### Phase 1\n\n1. [ ] T1 build\n')})[1])
 print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n- build\n\n## Acceptance Criteria\n\n1. [ ] T1 build\n')})[1])
+print(r.score(plan, {'a.plan.md': doc('draft', '## Tasks\n\n1. [ ] T1not build\n')})[1])
 print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
   assert_success
   assert_output "[]
 ['type:adr', 'status:draft']
 ['count:2'] ['count:0']
 []
+['form:untracked']
 ['form:untracked']
 12 ['plan']"
 }

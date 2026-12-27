@@ -3,11 +3,14 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"archcore-cli/internal/docs"
 	"archcore-cli/internal/testsupport"
 )
 
@@ -216,4 +219,34 @@ func countRecapLines(ctx string) int {
 		}
 	}
 	return n
+}
+
+// TestDatedByGit_SharesOneBudget: each git call stays under its own limit, and
+// their sum passes datingBudget.
+func TestDatedByGit_SharesOneBudget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the slow git is a POSIX script")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not on PATH")
+	}
+	base := testsupport.NewGitRepo(t, setupArchcoreDir(t))
+	writeRecapDoc(t, base, "old.adr.md", "Old", "accepted", 48*time.Hour)
+	testsupport.GitCommit(t, base, "first")
+	bin := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\nsleep 0.2\nexec '%s' \"$@\"\n", real)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// macOS scans a new script on its first run, which alone outlasts a call.
+	testsupport.RunGit(t, base, "status")
+	mtime := time.Now().Add(-48 * time.Hour)
+
+	got := datedByGit(bg(), base, []docs.Document{{Path: "old.adr.md", ModTime: mtime}})
+
+	if !got[0].ModTime.Equal(mtime) {
+		t.Errorf("ModTime = %v, want the mtime %v once the calls outlast the budget", got[0].ModTime, mtime)
+	}
 }
