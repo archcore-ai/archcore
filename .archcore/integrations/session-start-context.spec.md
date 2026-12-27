@@ -45,6 +45,8 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
     modification time.
 5b. The builder MUST count an `idea` and a `research` in the omitted number of
     their block and MUST NOT name them there.
+5c. WHEN a shallow clone cuts the history of a document, the builder MUST date
+    that document by the boundary commit.
 6. WHEN the staleness advisory has fired for a project within 24 hours, the
    builder MUST omit it.
 7. The staleness advisory MUST NOT name a command the CLI does not own.

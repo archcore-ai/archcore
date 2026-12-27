@@ -267,6 +267,25 @@ func TestLastTouched_MergeResolution(t *testing.T) {
 	}
 }
 
+func TestLastTouched_ShallowClone(t *testing.T) {
+	t.Parallel()
+	repo := testsupport.NewGitRepo(t, t.TempDir())
+	testsupport.WriteFile(t, repo, "docs/cut.md", "a")
+	testsupport.GitCommit(t, repo, "cut off")
+	testsupport.WriteFile(t, repo, "docs/new.md", "a")
+	testsupport.GitCommit(t, repo, "boundary")
+	clone := t.TempDir()
+	testsupport.RunGit(t, clone, "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(repo), ".")
+
+	got, err := LastTouched(t.Context(), filepath.Join(clone, "docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["cut.md"].IsZero() || !got["cut.md"].Equal(got["new.md"]) {
+		t.Errorf("LastTouched = %v, want both files at the boundary commit", got)
+	}
+}
+
 func TestLastTouched_WithoutHistory(t *testing.T) {
 	t.Parallel()
 	if _, err := LastTouched(t.Context(), t.TempDir()); err == nil {

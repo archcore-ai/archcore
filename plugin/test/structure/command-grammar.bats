@@ -133,7 +133,7 @@ $hits"
     || { fail "decision.classify does not split rule and adr by the rejected alternative"; return 1; }
   grep -F -q 'once the user names the chosen option, a settled statement' "$track" \
     || { fail "an answered open choice skips the rule and adr split"; return 1; }
-  grep -F -q 'goes to `decision.rule` when only the `adr` exists' "$track" \
+  grep -F -q 'binds future work ("make it our standard") or names `rule` goes to `decision.rule` when only the `adr` exists' "$track" \
     || { fail "a standard over an existing adr exits without its rule"; return 1; }
   grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/document/SKILL.md" \
     || { fail "the document skill does not show the rule over an existing adr"; return 1; }

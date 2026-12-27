@@ -173,3 +173,17 @@ print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
 ['form:untracked']
 11 ['plan']"
 }
+
+@test "the context bench commits accepted documents outside the recap window and drafts inside it" {
+  py "import subprocess, time
+c = load('context-bench')
+c.b.agent = lambda *a: None
+c.score = lambda task, rep, proj: proj
+proj = c.one(next(iter(c.TASKS)), 1, '$BATS_TEST_TMPDIR', 'm', {}, [])
+def days(status):
+    docs = subprocess.run(['git', 'grep', '-l', 'status: ' + status, '--', '.archcore'], cwd=proj, capture_output=True, text=True).stdout.split()
+    return {round((time.time() - int(subprocess.run(['git', 'log', '-1', '--format=%ct', '--', d], cwd=proj, capture_output=True, text=True).stdout)) / 86400) for d in docs}
+print(days('accepted'), days('draft'))"
+  assert_success
+  assert_output "{90} {0}"
+}

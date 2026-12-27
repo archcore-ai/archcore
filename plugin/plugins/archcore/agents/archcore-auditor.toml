@@ -56,7 +56,7 @@ You ONLY read and analyze. You never create, update, or delete documents. Your o
 
 ## 1. Coverage
 
-- Are key decisions documented (ADRs)?
+- Are key decisions documented (`rule` or `adr`)?
 - Do PRDs have implementing plans or specs?
 - Are there code areas with no corresponding documentation?
 - Is the requirements chain complete (PRD → plan → spec, or an existing legacy chain)?
