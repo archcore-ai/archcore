@@ -70,7 +70,7 @@ Three events. `session-start` injects the recap of decisions and work in progres
 
 ### Update and telemetry
 
-`archcore update` resolves the newest release from `https://github.com/archcore-ai/archcore/releases/latest`, verifies the SHA-256 checksum, replaces the binary atomically, then updates the plugin where a host carries it. `archcore mcp` runs the same check unattended at most once per 24 hours per machine and only for an official build. A release build sends one event per update attempt without paths, names, or repository data; `DO_NOT_TRACK=1` or `ARCHCORE_TELEMETRY_OPTOUT=1` stops the events and leaves updates working. Details: [archcore.ai/privacy](https://archcore.ai/privacy).
+`archcore update` resolves the newest release from `https://github.com/archcore-ai/archcore/releases/latest`, verifies the SHA-256 checksum, replaces the binary atomically, then updates the plugin where a host carries it. `archcore mcp` runs the same check unattended at most once per 24 hours per machine and only for an official build. A release build sends one event per update attempt without paths, names, or repository data; `DO_NOT_TRACK=1` or `ARCHCORE_TELEMETRY_OPTOUT=1` stops the events and leaves updates working. `ARCHCORE_NO_AUTO_UPDATE=1` in the environment of `archcore mcp` stops the unattended check; `archcore update` still works. Details: [archcore.ai/privacy](https://archcore.ai/privacy).
 
 ## Design constraints
 

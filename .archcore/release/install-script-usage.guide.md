@@ -39,7 +39,7 @@ Run `archcore init` later in each repository where you want `.archcore/`, MCP co
 
 The installed binary updates itself. A user runs `archcore update` for the manual path. The MCP server runs an unattended attempt in the background of a session, 60 s after it begins serving. `self-update-command.doc` describes both paths and the conditions the unattended one requires.
 
-No environment variable disables unattended update. To stop a machine from replacing its own binary, make the install directory writable only by root: the CLI checks write access before it downloads anything, and reports a skip.
+To stop the unattended attempt, set `ARCHCORE_NO_AUTO_UPDATE=1` in the environment of `archcore mcp`; a typed `archcore update` still works. To stop a whole machine from replacing its own binary, make the install directory writable only by root: the CLI checks write access before it downloads anything, and reports a skip.
 
 An installer with a pinned `ARCHCORE_VERSION` does not pin the installed binary. The pin selects what to download; the installed binary still updates itself afterwards.
 

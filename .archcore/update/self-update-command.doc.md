@@ -33,9 +33,9 @@ Two older generations of binaries resolve a former repository name. Binaries rel
 
 ## Unattended update from the MCP server
 
-`archcore mcp` starts one background attempt 60 s after it begins serving. The attempt runs on its own goroutine, writes nothing to stdout, and never delays a JSON-RPC response. `unattended-update.spec` and `mcp-background-update.spec` carry the normative behavior, including the ordered conditions that must hold before anything is replaced: the official-build marker, a non-`dev` version, no CI variable, an unheld 24 h claim, a writable install directory, and a strictly newer version.
+`archcore mcp` starts one background attempt 60 s after it begins serving. The attempt runs on its own goroutine, writes nothing to stdout, and never delays a JSON-RPC response. `unattended-update.spec` and `mcp-background-update.spec` carry the normative behavior, including the ordered conditions that must hold before anything is replaced: the official-build marker, a non-`dev` version, no CI variable, no `ARCHCORE_NO_AUTO_UPDATE` opt-out, an unheld 24 h claim, a writable install directory, and a strictly newer version.
 
-A refusal at the first three conditions is silent and takes no claim. A machine whose install directory is root-owned reports a skip and pays no bandwidth; making the directory root-owned is the supported way to stop a machine from updating itself. There is no environment variable that disables unattended update. `DO_NOT_TRACK` and `ARCHCORE_TELEMETRY_OPTOUT` stop telemetry and leave updates working.
+A refusal at the first four conditions is silent and takes no claim. To stop unattended update, set `ARCHCORE_NO_AUTO_UPDATE=1` in the environment of `archcore mcp`; a typed `archcore update` still works. To stop a whole machine from updating itself, make the install directory root-owned; the attempt then reports a skip and pays no bandwidth. `DO_NOT_TRACK` and `ARCHCORE_TELEMETRY_OPTOUT` stop telemetry and leave updates working.
 
 The running process keeps executing the image it started with. The new version takes effect at the next launch. WHEN a replacement completes, the server writes one line to stderr, which lands in the host's server log.
 
