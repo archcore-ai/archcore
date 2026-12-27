@@ -180,22 +180,24 @@ print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
   mkdir -p "$BATS_TEST_TMPDIR/.archcore"
   py "import json
 r = load('record-bench')
-case = {'types': 'adr', 'status': 'accepted', 'form': 'supersedes'}
+case = {'types': 'adr', 'status': 'accepted', 'form': 'supersedes:b/old.adr.md'}
 new = {'.archcore/b/new.adr.md': '---\nstatus: accepted\n---\n'}
-def fails(*edges):
-    json.dump({'relations': [dict(source=s, target='b/old.adr.md', type=t) for s, t in edges]}, open('$BATS_TEST_TMPDIR/.archcore/.sync-state.json', 'w'))
-    return r.score(case, new, r.superseding('$BATS_TEST_TMPDIR'))[1]
-print(r.score(case, new, r.superseding('$BATS_TEST_TMPDIR'))[1])
-print(fails(('b/new.adr.md', 'supersedes')))
-print(fails(('b/new.adr.md', 'contradicts')))
-print(fails(('b/other.adr.md', 'supersedes')))
+def fails(source, target, type):
+    json.dump({'relations': [dict(source=source, target=target, type=type)]}, open('$BATS_TEST_TMPDIR/.archcore/.sync-state.json', 'w'))
+    return r.score(case, new, r.superseded('$BATS_TEST_TMPDIR'))[1]
+print(r.score(case, new, r.superseded('$BATS_TEST_TMPDIR'))[1])
+print(fails('b/new.adr.md', 'b/old.adr.md', 'supersedes'))
+print(fails('b/new.adr.md', 'b/old.adr.md', 'contradicts'))
+print(fails('b/other.adr.md', 'b/old.adr.md', 'supersedes'))
+print(fails('b/new.adr.md', 'b/other.adr.md', 'supersedes'))
 print([c['form'] for c in r.load_cases('replace-adr')])"
   assert_success
   assert_output "['form:no-supersedes']
 []
 ['form:no-supersedes']
 ['form:no-supersedes']
-['supersedes']"
+['form:no-supersedes']
+['supersedes:billing/currency-formatting.adr.md']"
 }
 
 @test "the context bench commits accepted documents outside the recap window and drafts inside it" {
