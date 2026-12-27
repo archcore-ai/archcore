@@ -133,10 +133,12 @@ $hits"
     || { fail "decision.classify does not split rule and adr by the rejected alternative"; return 1; }
   grep -F -q 'once the user names the chosen option, a settled statement' "$track" \
     || { fail "an answered open choice skips the rule and adr split"; return 1; }
-  grep -F -q 'binds future work ("make it our standard") or names `rule` goes to `decision.rule` when only the `adr` exists' "$track" \
-    || { fail "a standard over an existing adr exits without its rule"; return 1; }
+  grep -F -q 'binds future work ("make it our standard") goes to `decision.rule` when only the `adr` exists, and a request that names a type goes to its gate when no document of that type exists' "$track" \
+    || { fail "a standard or a named type over an existing document exits without its own"; return 1; }
   grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/document/SKILL.md" \
     || { fail "the document skill does not show the rule over an existing adr"; return 1; }
+  grep -F -q 'even beside a `rule` with the same choice; with no alternative named, it says so and invents none' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not show the requested adr with no alternative"; return 1; }
   grep -F -q 'and no `adr` was created beside it' "$track" \
     || { fail "decision.rule may leave an adr beside the rule"; return 1; }
   grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \

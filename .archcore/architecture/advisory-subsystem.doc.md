@@ -57,7 +57,7 @@ the ranking, so the allowlist has one definition.
 
 The filter is a cost control, not a preference. `docs.ScanTypes` opens only the ranked types, so
 the walk rejects roughly three quarters of the corpus before reading anything, on a path that blocks
-the user's edit under a one-second host budget. Output is bounded by named ceilings in the advisory package (matched rows, general rows, hook message length, `for_path` response bytes). A `general` row is title only, and at equal type priority a local row precedes a global one, so a mounted global
+the user's edit under a one-second host budget. Output is bounded by named ceilings in the advisory package (matched rows, general rows, hook message length, `for_path` response bytes). A `general` row is title only, and at equal status and type priority a local row precedes a global one, so a mounted global
 source cannot fill every shown row.
 
 ### Precision and restatement

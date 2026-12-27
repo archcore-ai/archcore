@@ -36,7 +36,7 @@ Positive:
 Negative:
 
 - A general rule unrelated to the file still takes a row, for example `oauth-security.rule.md` beside `Button.tsx`.
-- A pathless `adr` unrelated to the file takes a general row whenever fewer than 10 rules and code patterns fill the cap.
+- A pathless `adr` unrelated to the file takes a general row whenever fewer than 10 accepted rules and code patterns fill the cap.
 - [expected] A title row costs about 100 characters, so the cap on general rows has to hold inside the 2 048-rune hook budget beside the matched rows.
 - A rule that mentions one example path stops being general, even when its obligation covers every file.
 

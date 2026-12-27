@@ -64,6 +64,7 @@ carries no Declared Delta).
 - "Document why we chose JWT over sessions"
 - "We decided to use PostgreSQL", "from now on every handler returns typed errors" — one `rule`; with a rejected alternative ("pnpm, not npm, because…"), one `adr`
 - "Make it our standard", when only an `adr` records the choice — one `rule` that `implements` it
+- "adr: we use PostgreSQL" — one `adr`, even beside a `rule` with the same choice; with no alternative named, it says so and invents none
 - "Draft an RFC for switching from REST to gRPC"
 - "Should we switch to Kubernetes?" — open choice: one question offers recording it now, an `rfc` (resolved into an `adr` later), or investigating first
 - "We accepted the proposal — resolve the RFC" — proposal resolution

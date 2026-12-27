@@ -67,10 +67,11 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 42. The closeout track MUST NOT transition the status of an `rfc`.
 43. WHEN a decision request would replace a local `adr`, `decision.classify` MUST record that `adr` as the replaced decision.
 43a. WHEN a request would replace a local `rule`, `decision.classify` MUST record that `rule` as the replaced document.
-44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write, except under behavior 44b.
-44a. WHEN a local `rule` already states the requested constraint, `decision.classify` MUST exit without a write.
-44b. WHEN a request binds future work or names `rule`, and only a local `adr` records the choice, `decision.classify` MUST route to `decision.rule`.
+44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write, except under behaviors 44b and 44d.
+44a. WHEN a local `rule` already states the requested constraint, `decision.classify` MUST exit without a write, except under behavior 44d.
+44b. WHEN a request binds future work and only a local `adr` records the choice, `decision.classify` MUST route to `decision.rule`.
 44c. WHEN the subject names `rule`, `adr`, or `rfc`, `decision.classify` MUST still check for an existing document on the topic.
+44d. WHEN the subject names a type and no local document of that type records the choice, `decision.classify` MUST route to the gate of that type.
 45. WHEN an open `rfc` draft covers the topic and a verdict is stated, `decision.classify` MUST route to `decision.resolve`.
 46. WHEN the selection's last instrument closes, the executing skill MUST remove the state block from the artifact.
 47. WHEN context resolution completes, the executing skill MUST report the inferred scope in one line before the first write.

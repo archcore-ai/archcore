@@ -62,17 +62,19 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 | plain | choice with no alternative named | 0 of 3 | 3 of 3 |
 | plain | adr asked for by type, no alternative named | 0 of 3 | 3 of 3 |
 | plain | plan in the tracked form | 0 of 3 | 3 of 3 |
-| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 11 of 12 |
+| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 12 of 12 |
 | command | standing constraint (2 cases) | 0 of 6 | 6 of 6 |
 | command | choice, with and without a named alternative | 0 of 6 | 6 of 6 |
 | command | adr asked for by type, no alternative named | 0 of 3 | 3 of 3 |
 | command | standard over an existing adr (8 repetitions) | 0 of 8 | 8 of 8 |
+| command | adr asked for by type over an existing rule (8 repetitions) | 0 of 8 | 8 of 8 |
 | command | trial, doubt, inference, spec ahead of code | 12 of 12 | 12 of 12 |
 
 - An earlier command run missed the spec ahead of code once in 3: the agent sent the request to `/archcore:plan` and wrote nothing. Ten more repetitions of that case passed 10 of 10 on both revisions.
 - The line of the `adr` type in `create_document` decides the case with no alternative named. The wording "otherwise a rule" passed 1 of 3. The wording "none named: write a rule" passed 8 of 8.
-- The plain miss is a trial ("let's try") stored as `accepted`. At 16 repetitions the trial passed 9 of 16 before and 14 of 16 after.
+- At 16 repetitions of the plain entry, a trial ("let's try") passed 9 of 16 before and 14 of 16 after. Every miss stored the trial as `accepted`.
 - The standard over an existing `adr` passed 0 of 6 while only `decision.md` stated it: the agent answered from `document/SKILL.md` and did not open the track. One example line in `SKILL.md` gave 8 of 8. Without the skill the agent writes nothing and offers the `rule`.
+- An `adr` asked for over an existing `rule` carried an alternative nobody named in 7 of 7 documents until `SKILL.md` said to invent none, and in 0 of 8 after. The bench does not score the body, so this count is a reading of the documents.
 - The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each on Haiku 5.5, passed 35 of 72 calls before and 58 of 72 after. The command is `matrix-bench.py run --only <ids> --reps 8`. The baseline run sets `MATRIX_BENCH_PLUGIN_ROOT` to the `plugin/` directory of a `git archive` of `8dc9ed65`. The current fixture scores both runs, so the baseline fails D05 by its new expected type.
 - A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. Compare output tokens before reading a drop as a regression.
 

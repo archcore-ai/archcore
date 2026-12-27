@@ -166,7 +166,7 @@ The agent then implements from the spec, the examples, and the tasks. The open q
 
 With no subject, `/archcore:document` reads the changes on your branch and asks one question about what to record.
 
-A decision can also produce the rule and the guide that follow from it. A document that records what you settled starts `accepted`; every other one starts `draft`. Review checks each document against the code.
+A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks each document against the code.
 
 </details>
 
