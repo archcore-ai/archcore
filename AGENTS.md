@@ -28,7 +28,7 @@ Applies when both plugins are loaded. An instruction naming only Archcore tools 
 4. When the user starts through a Superpowers skill, keep to that skill's steps instead of an `/archcore:*` command.
 5. At the start of `superpowers:brainstorming`, call `search_documents` on the task topic before reading any repository file.
 6. During `superpowers:brainstorming`, write no code, tests, or `.archcore/` records until the user approves a design file under `docs/superpowers/specs/`.
-7. When `superpowers:brainstorming` writes a design file in a project with `.archcore/`, record the decisions it settles as `.archcore/**/*.adr.md`.
+7. When `superpowers:brainstorming` writes a design file in a project with `.archcore/`, record each decision it settles as one `.archcore/**/*.rule.md`, or as one `.archcore/**/*.adr.md` when a rejected alternative is named.
 8. When `superpowers:writing-plans` covers work an `.archcore/**/*.spec.md` describes, set the plan's `Spec:` field to that path.
 9. If a `docs/superpowers/plans/*.md` tracks the tasks of an `.archcore/**/*.plan.md`, report the overlap in the task result.
 10. If a `docs/superpowers/plans/*.md` tracks the tasks of an `.archcore/**/*.plan.md`, keep the `.archcore/` plan as written.

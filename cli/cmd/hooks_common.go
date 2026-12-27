@@ -342,7 +342,7 @@ func datedByGit(ctx context.Context, baseDir string, corpus []docs.Document) []d
 	dated := slices.Clone(corpus)
 	for i := range dated {
 		rel := docs.NormalizeRelPath(dated[i].Path)
-		if when, committed := touched[rel]; committed && !slices.Contains(dirty, rel) {
+		if when := touched[rel]; !when.IsZero() && !slices.Contains(dirty, rel) {
 			dated[i].ModTime = when
 		}
 	}

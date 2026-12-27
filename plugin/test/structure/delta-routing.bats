@@ -92,7 +92,7 @@ setup() {
   done <<'ROWS'
 | Product outcome, beneficiary, or measurable goal beyond one contract | `prd` |
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
-| Settled choice with alternatives and reasons named in the request or evidence | `adr` |
+| Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
 | A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
 | A repeatable human operation the work introduces | `guide` |

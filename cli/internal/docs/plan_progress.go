@@ -22,7 +22,8 @@ type PlanProgress struct {
 }
 
 var (
-	planTaskRe        = regexp.MustCompile(`^\s*[0-9]+[a-z]?\.\s+\[([ xX])\]\s+(T[0-9]+[a-z]?\b.*)$`)
+	planTaskRe        = regexp.MustCompile(`^\s*[0-9]+\.\s+\[([ xX])\]\s+(T[0-9]+[a-z]?\b.*)$`)
+	planLetteredRe    = regexp.MustCompile(`(?m)^(\s*[0-9]+)[a-z](\.\s+\[)`)
 	planProofRe       = regexp.MustCompile(`^\s*-\s*proof:\s*(.*)$`)
 	planInlineProofRe = regexp.MustCompile(`^(.*)\s+proof:\s*(.*)$`)
 	planPhaseRe       = regexp.MustCompile(`^###\s+(.+?)\s*$`)
@@ -50,7 +51,9 @@ func ParsePlanProgress(content string) (PlanProgress, bool) {
 	var phases []planPhase
 	var progress PlanProgress
 	section := ""
-	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	content = strings.ReplaceAll(content, "\r\n", "\n")
+	// Markdown reads no `11a.` list item, so the proof bullet under one would be an indented code block.
+	lines := strings.Split(planLetteredRe.ReplaceAllString(content, "$1$2"), "\n")
 	code := CodeMask(lines)
 	for i, line := range lines {
 		if code[i] {
@@ -119,7 +122,7 @@ func readTaskLine(phases []planPhase, line string) []planPhase {
 	if m := planProofRe.FindStringSubmatch(line); m != nil && len(phases) > 0 {
 		last := &phases[len(phases)-1]
 		if n := len(last.tasks); n > 0 {
-			last.tasks[n-1].proven = isProof(m[1])
+			last.tasks[n-1].proven = last.tasks[n-1].proven || isProof(m[1])
 		}
 	}
 	return phases

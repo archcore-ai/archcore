@@ -31,7 +31,7 @@ Search first for a duplicate. Capture durable knowledge, not notes, chat logs, o
 
 Document types (core sections; omit content for the full template):
   rule — Settled constraint or choice, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
-  adr — Settled choice over an alternative the user named; none named: write a rule · sections: Context, Decision, Alternatives, Consequences
+  adr — Settled choice over a named rejected alternative; none named: write a rule · sections: Context, Decision, Alternatives, Consequences
   rfc — Open choice · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
   spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature · sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
   plan — Two or more dependent tasks · sections: Goal, Tasks, Acceptance Criteria, Dependencies · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"

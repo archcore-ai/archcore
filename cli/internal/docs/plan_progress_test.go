@@ -88,6 +88,18 @@ func TestParsePlanProgress(t *testing.T) {
 			want:    PlanProgress{Phase: "Phase 1: Cache", Proven: 2, Total: 4, Claimed: 1, Next: "T3 Add the index."},
 		},
 		{
+			name:    "a lettered task reads the proof bullet under it",
+			content: "## Tasks\n\n11. [x] T11 Add the cache\n\n    - proof: t @ e67a927\n\n11a. [x] T11a Add the cap\n\n    - proof: t @ e67a927\n",
+			tracked: true,
+			want:    PlanProgress{},
+		},
+		{
+			name:    "an empty proof bullet keeps the proof on the task line",
+			content: "## Tasks\n\n1. [x] T1 Add the cache. proof: t @ e67a927\n\n   - proof: —\n",
+			tracked: true,
+			want:    PlanProgress{},
+		},
+		{
 			name:    "a task that only mentions the proof field keeps its text",
 			content: "## Tasks\n\n1. [ ] T1 Document the proof: field in the README\n",
 			tracked: true,

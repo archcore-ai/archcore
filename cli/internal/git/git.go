@@ -223,12 +223,13 @@ func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
 const maxTouchCommits = 2000
 
 // LastTouched returns the commit time of the newest commit that touched each
-// file under dir, keyed by the path relative to dir. A file last touched before
-// the newest maxTouchCommits commits under dir is absent.
+// file under dir, keyed by the path relative to dir. A file which that
+// commit deleted has the zero time. A file last touched before the newest
+// maxTouchCommits commits under dir is absent.
 func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
 	call := batchCall{timeout: callTimeout, limit: maxOutput, wait: waitDelay}
 	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
-		"--format=%x01%ct", "--name-only", "--no-renames", "--relative", "-z", "--", ".")
+		"--format=%x01%ct", "--name-status", "--no-renames", "--relative", "-z", "--", ".")
 	out, err := runBatchEnv(ctx, dir, call, args...)
 	if errors.Is(err, ErrOutputCut) {
 		out = out[:strings.LastIndexByte(out, 0)+1] // the cap can land mid-path
@@ -237,16 +238,28 @@ func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) 
 	}
 	touched := map[string]time.Time{}
 	var when time.Time
-	for _, entry := range splitNames(out) {
-		entry = strings.TrimPrefix(entry, "\n")
+	entries := splitNames(out)
+	for i := 0; i < len(entries); i++ {
+		entry := strings.TrimPrefix(entries[i], "\n")
 		if stamp, isCommit := strings.CutPrefix(entry, "\x01"); isCommit {
 			seconds, err := strconv.ParseInt(stamp, 10, 64)
 			if err != nil {
 				return nil, fmt.Errorf("git log commit time %q: %w", stamp, err)
 			}
 			when = time.Unix(seconds, 0)
-		} else if _, seen := touched[entry]; !seen {
-			touched[entry] = when
+			continue
+		}
+		i++ // the path follows its status, unless the cap landed between them
+		if i == len(entries) {
+			break
+		}
+		if _, seen := touched[entries[i]]; seen {
+			continue
+		}
+		if entry == "D" {
+			touched[entries[i]] = time.Time{}
+		} else {
+			touched[entries[i]] = when
 		}
 	}
 	return touched, nil

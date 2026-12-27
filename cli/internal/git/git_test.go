@@ -216,9 +216,11 @@ func TestLastTouched(t *testing.T) {
 	repo := testsupport.NewGitRepo(t, t.TempDir())
 	testsupport.WriteFile(t, repo, "app/docs/старый файл.md", "a")
 	testsupport.WriteFile(t, repo, "app/docs/sub/edited.md", "a")
+	testsupport.WriteFile(t, repo, "app/docs/deleted.md", "a")
 	testsupport.WriteFile(t, repo, "outside.md", "a")
 	testsupport.GitCommit(t, repo, "first")
 	testsupport.WriteFile(t, repo, "app/docs/sub/edited.md", "b")
+	testsupport.RunGit(t, repo, "rm", "-q", "app/docs/deleted.md")
 	testsupport.GitCommit(t, repo, "second")
 	testsupport.WriteFile(t, repo, "app/docs/new.md", "a")
 
@@ -228,8 +230,9 @@ func TestLastTouched(t *testing.T) {
 	}
 
 	first, second := got["старый файл.md"], got["sub/edited.md"]
-	if len(got) != 2 || first.IsZero() || !second.After(first) {
-		t.Errorf("LastTouched = %v, want the two committed files under dir, sub/edited.md the newer", got)
+	deleted, listed := got["deleted.md"]
+	if len(got) != 3 || first.IsZero() || !second.After(first) || !listed || !deleted.IsZero() {
+		t.Errorf("LastTouched = %v, want the committed files under dir, sub/edited.md the newer, deleted.md at zero", got)
 	}
 }
 

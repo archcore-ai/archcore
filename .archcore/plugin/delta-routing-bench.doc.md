@@ -67,7 +67,7 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 | command | trial, doubt, inference, spec ahead of code | 12 of 12 | 12 of 12 |
 
 - An earlier run of the same wording recorded "let's try" as an `accepted` `adr` once in 3. The baseline made the same error once in 3.
-- The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each, passed 35 of 72 calls before and 58 of 72 after. The expected type of D05 changed with the decision.
+- The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each on Haiku 5.5, passed 35 of 72 calls before and 58 of 72 after. The command is `matrix-bench.py run --only <ids> --reps 8`. The baseline run sets `MATRIX_BENCH_PLUGIN_ROOT` to the `plugin/` directory of a `git archive` of `8dc9ed65`. The current fixture scores both runs, so the baseline fails D05 by its new expected type.
 - A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. Compare output tokens before reading a drop as a regression.
 
 ## Examples

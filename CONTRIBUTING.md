@@ -33,7 +33,7 @@ Component commands run from their directories: `cd cli && go test ./...`, `cd pl
 
 ## Project context
 
-The repository documents itself in `.archcore/`. Run `archcore mcp` from the repository root, or open the repository in an agent that has Archcore wired, and the documents are available through the MCP tools. Before changing behavior, search for the decision or rule that covers it. Record a new decision as an ADR with status `draft`; the maintainer sets `accepted`.
+The repository documents itself in `.archcore/`. Run `archcore mcp` from the repository root, or open the repository in an agent that has Archcore wired, and the documents are available through the MCP tools. Before changing behavior, search for the decision or rule that covers it. Record a new decision as a `rule`, or as an `adr` when you rejected an alternative, with status `draft`; the maintainer sets `accepted`.
 
 Two instruction files bind contributors and agents alike:
 

@@ -150,14 +150,15 @@ func TestBuildSessionContext_TruncationIsNamed(t *testing.T) {
 func TestBuildSessionContext_OrdersByCommitTime(t *testing.T) {
 	t.Parallel()
 	base := testsupport.NewGitRepo(t, setupArchcoreDir(t))
-	if err := os.WriteFile(filepath.Join(base, ".gitignore"), []byte(".archcore/private/\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.WriteFile(t, base, ".gitignore", ".archcore/private/\n")
+	writeRecapDoc(t, base, "private/once-tracked.adr.md", "Once Tracked", "accepted", 2*time.Hour)
+	testsupport.RunGit(t, base, "add", "-f", ".archcore/private/once-tracked.adr.md")
 	writeRecapDoc(t, base, "z-old.spec.md", "Old", "draft", 0)
 	writeRecapDoc(t, base, "z-old-accepted.adr.md", "Old Accepted", "accepted", 0)
 	writeRecapDoc(t, base, "z-edited.adr.md", "Edited", "accepted", 0)
 	testsupport.GitCommit(t, base, "first")
 	writeRecapDoc(t, base, "a-new.plan.md", "New", "draft", time.Hour)
+	testsupport.RunGit(t, base, "rm", "-q", "--cached", ".archcore/private/once-tracked.adr.md")
 	testsupport.GitCommit(t, base, "second")
 	writeRecapDoc(t, base, "m-uncommitted.rule.md", "Uncommitted", "draft", 2*time.Hour)
 	writeRecapDoc(t, base, "z-edited.adr.md", "Edited Now", "accepted", 0)
@@ -174,6 +175,7 @@ IN PROGRESS (draft, newest first):
 RECENTLY ACCEPTED (last 30 days):
   - .archcore/z-edited.adr.md — "Edited Now"
   - .archcore/private/ignored.adr.md — "Ignored"
+  - .archcore/private/once-tracked.adr.md — "Once Tracked"
 `
 	if !strings.Contains(ctx, want) {
 		t.Errorf("recap order differs, want %s\nctx=%s", want, ctx)

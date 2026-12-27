@@ -133,7 +133,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
   - taxonomy: Completion Signals, Constraints & Tradeoffs from `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
 - Produces:
-  - type: adr — on the accepted verdict only; the rejected and still-open verdicts produce no document. Composed per `skills/_shared/adr-contract.md` and `skills/_shared/precision-rules.md`, mapping the rfc's Motivation → Context, Detailed Design → Decision, Alternatives → Alternatives Considered, and Drawbacks → Consequences.
+  - type: adr — on the accepted verdict only; the rejected and still-open verdicts produce no document. Composed per `skills/_shared/adr-contract.md` and `skills/_shared/precision-rules.md`, mapping the rfc's Motivation → Context, Detailed Design → Decision, Alternatives → Alternatives Considered, and Drawbacks → Consequences. WHEN the rfc names no alternative, the rejected one is the current state its Motivation describes.
   - status: accepted
   - relations: adr `extends` the resolved `rfc`.
 - Exit checks:
