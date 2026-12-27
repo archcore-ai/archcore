@@ -56,7 +56,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 
 - Purpose: Select the branch — settled without a rejected alternative (`decision.rule`), settled over one (`decision.adr`), or open proposal (`decision.rfc`).
 - Entry conditions:
-  - skip_when: the subject text names the target type `rule`, `adr`, or `rfc` — the named type selects the branch.
+  - skip_when: never. A subject that names `rule`, `adr`, or `rfc` settles the branch, so no exit question fires; the check below still runs.
   - The request describes one technical decision, proposal, or standing constraint.
   - `list_documents(types=["rule", "adr", "rfc"])` is checked for local documents on this topic (global matches: see Track notes): none → proceed; a local `adr` or `rule` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced document; a local `rule` that already states the constraint, or a local `adr` that already records the same choice → report it and exit without a write, except that a request to bind future work ("make it our standard") goes to `decision.rule` when only the `adr` exists; an open `rfc` draft → `decision.resolve` when a verdict is stated, otherwise the trigger below fires.
 - Elicitation knobs:
@@ -66,7 +66,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces: none — the next gate produces the document.
 - Exit checks:
   - blocking: the recorded outcome names `decision.rule`, `decision.adr`, `decision.rfc`, `decision.resolve`, or the existing document that already records the choice or constraint.
-- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); `decision.rule` when the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
+- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); the gate of the type the subject names; `decision.rule` when the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
 
 ### gate: decision.rule
 

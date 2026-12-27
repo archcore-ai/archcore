@@ -70,6 +70,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write, except under behavior 44b.
 44a. WHEN a local `rule` already states the requested constraint, `decision.classify` MUST exit without a write.
 44b. WHEN a request binds future work and only a local `adr` records the choice, `decision.classify` MUST route to `decision.rule`.
+44c. WHEN the subject names `rule`, `adr`, or `rfc`, `decision.classify` MUST still check for an existing document on the topic.
 45. WHEN an open `rfc` draft covers the topic and a verdict is stated, `decision.classify` MUST route to `decision.resolve`.
 46. WHEN the selection's last instrument closes, the executing skill MUST remove the state block from the artifact.
 47. WHEN context resolution completes, the executing skill MUST report the inferred scope in one line before the first write.

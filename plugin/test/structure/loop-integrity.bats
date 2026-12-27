@@ -102,6 +102,8 @@ gate_of() {
     || fail "\"should we switch to Y\" over an existing adr has no route"
   [[ "$classify" == *'a local `adr` that already records the same choice → report it and exit without a write'* ]] \
     || fail "a duplicate decision has no defined outcome"
+  [[ "$classify" == *'skip_when: never.'*'the check below still runs'* ]] \
+    || fail "a named type skips the check for an existing document"
   [[ "$classify" == *'an open `rfc` draft → `decision.resolve` when a verdict is stated'* ]] \
     || fail "an open rfc on the topic blocks classification"
   [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \

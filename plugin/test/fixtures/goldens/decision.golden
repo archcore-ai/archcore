@@ -1,5 +1,5 @@
 gate: decision.classify
-skip_when: the subject text names the target type rule, adr, or rfc
+skip_when: never. A subject that names rule, adr, or rfc settles the branch, so no exit question fires; the check below still runs
 budget: 1
 taxonomy: Constraints & Tradeoffs, Completion Signals
 produces: none

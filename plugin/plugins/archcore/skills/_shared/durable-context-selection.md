@@ -132,7 +132,8 @@ mode with the unit's scope and type pre-filled:
 - `cpat`, `task-type`, a procedural `guide` → `create_document` with the type pre-filled; the preview authorization is the offer for that unit. The body follows the type's `create_document` template; a `guide` follows `skills/_shared/guide-contract.md`. Each names at least one governed path or file kind with `@path` notation or a compound extension.
 - An update of an existing owner → `update_document` on that document; the preview authorization is its confirmation.
 
-A created document starts at `draft`. The same invocation does not offer its
+A created document starts at `draft`, because the agent inferred it from the
+branch. The same invocation does not offer its
 acceptance; the next review's accept gate does. Never copy source bodies,
 generated schemas, or file inventories where an `@path` reference answers the
 reader task.

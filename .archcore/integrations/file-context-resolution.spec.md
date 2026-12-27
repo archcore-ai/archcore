@@ -51,7 +51,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 21. WHEN a `rule` or `cpat` declares a scope that covers the edited file, the engine MUST list it in the rules part ahead of the general rows. A covering glob gives reason `kind`. A directory of the file named as itself gives reason `directory`. The longest covering pattern ranks first. Source roots do not limit this behavior, and a `file` or `kind` match by name takes precedence.
 22. The engine MUST give reason `directory` for a higher directory of the edited file only where the document names that directory as itself. A path or a glob through it does not count.
 23. WHEN `search_documents` renders a `for_path` row, the handler MUST add `size`, `outline`, and `outline_more`.
-24. The engine MUST rank general rows by status, `accepted` first, then `rule` and `cpat` above `adr`.
+24. WHEN rows of the rules part cover the file equally narrowly, the engine MUST rank them by status, `accepted` first, then `rule` and `cpat` above `adr`.
 25. WHEN a Claude Code `Bash` call completes, the shell-change hook MUST emit a hint for each file under the project root that changed since the previous `Bash` call of the conversation, within the caps below.
 26. The shell-change hook MUST take the changed files from the git working tree, never from the command text.
 27. WHEN more than 3 changed files await a hint, the shell-change hook MUST state the count of the files it did not check.
