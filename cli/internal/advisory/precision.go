@@ -568,9 +568,8 @@ func ruleFindings(lines, clauses []string) []string {
 	return out
 }
 
-// adrFindings check the three places an adr stops being a decision record: a
-// context with no evidence, a list of alternatives too short to have compared
-// anything, and an alternative dropped without a stated reason.
+// adrFindings check the two places an adr stops being a decision record: a
+// context with no evidence, and an alternative dropped without a stated reason.
 func adrFindings(lines []string) []string {
 	var out []string
 
@@ -583,9 +582,6 @@ func adrFindings(lines []string) []string {
 	}
 
 	alternatives := sectionItems(lines, []templates.SectionRule{templates.SectionAlternatives})
-	if len(alternatives) == 1 {
-		out = append(out, "one alternative recorded — a decision with nothing to compare against records a preference, not a choice")
-	}
 	var unexplained []string
 	for _, alt := range alternatives {
 		if !rejectionRe.MatchString(alt) {

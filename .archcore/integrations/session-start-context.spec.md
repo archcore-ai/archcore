@@ -40,6 +40,13 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
    report their count in `CORPUS`.
 5. The builder MUST limit `RECENTLY ACCEPTED` to documents modified within the
    last 30 days.
+5a. The builder MUST date a document by the last commit that touched it, except
+    that an uncommitted change or a document git does not track keeps its
+    modification time.
+5b. The builder MUST count an `idea` and a `research` in the omitted number of
+    their block and MUST NOT name them there.
+5c. WHEN a shallow clone cuts the history of a document, the builder MUST date
+    that document by the boundary commit.
 6. WHEN the staleness advisory has fired for a project within 24 hours, the
    builder MUST omit it.
 7. The staleness advisory MUST NOT name a command the CLI does not own.
@@ -74,6 +81,8 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
     `draft` plans that hold a checkbox `T<n>` task and are not finished.
 21b. The builder MUST place the lines of behavior 21 before the lines of
     behavior 21a.
+21c. WHEN a `draft` plan holds no checkbox `T<n>` task, the builder MUST add it to
+    the count of one closing `not tracked` line.
 22. The builder MUST NOT print a `PLAN PROGRESS` line for any other plan.
 
 ## Constraints & Invariants
@@ -88,6 +97,14 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
   change to the wrapper would break that splice with no error anywhere.
 - Constraint: behaviors 21 and 21a hold separate caps, so a backlog of finished
   plans never hides the active plan.
+- Constraint: the commit walk of clause 5a reads the newest 2000 commits that
+  touched `.archcore/` (`maxTouchCommits` in @cli/internal/git/git.go). A document
+  last touched earlier keeps its modification time. A field repository of 57,000 commits
+  answered in at most 150 ms on 2026-12-27.
+- Invariant: clause 5a exists because a clone or a new worktree gives every file
+  one modification time, and the order then followed the path: in a fresh clone of
+  a field corpus on 2026-12-27, 5 of the 18 drafts shown were among the 18 newest
+  by commit, and all 18 are under this clause.
 - Constraint: `CORPUS` omits any status counted zero, not only `rejected`.
 - Constraint: every dedup scope keeps its own stamp directory. A sweep expires
   everything older than its own window, so a shared directory would let the
@@ -128,12 +145,15 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
    placeholder.
 4. IF the corpus is empty, THEN the builder MUST say so in `CORPUS` and MUST
    omit both recap blocks.
+4a. IF git gives no commit time, THEN the builder MUST date every document by its
+   modification time.
 5. IF the staleness correlation finds no affected document, THEN the builder
    MUST omit the advisory and MUST NOT consume the 24-hour budget.
 
 ## Conformance
 
 The builder is conformant when it satisfies behaviors 1–22, holds every
-invariant, and degrades per the failure rules. The budget invariant is verified
+invariant, and degrades per the failure rules. @cli/cmd/hooks_recap_test.go pins
+clauses 5a and 5b. The budget invariant is verified
 against synthetic corpora of 300 and 3000 documents; the `GLOBALS` behaviors
 are verified by @cli/cmd/hooks_globals_block_test.go.

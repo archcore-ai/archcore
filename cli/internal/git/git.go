@@ -15,6 +15,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -217,6 +218,57 @@ func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
 	return names, nil
 }
 
+// maxTouchCommits bounds the walk of LastTouched. A field repository of
+// 57,000 commits answered in at most 150 ms, so the walk fits in callTimeout.
+const maxTouchCommits = 2000
+
+// LastTouched returns the commit time of the newest commit that touched each
+// file under dir, keyed by the path relative to dir. A file which that
+// commit deleted has the zero time. A file last touched before the newest
+// maxTouchCommits commits under dir is absent.
+func LastTouched(ctx context.Context, dir string) (map[string]time.Time, error) {
+	call := batchCall{timeout: callTimeout, wait: waitDelay}
+	args := append(slices.Clone(pinned), "log", "-n", strconv.Itoa(maxTouchCommits),
+		"--format=%x01%ct", "--name-status", "-c", "--no-renames", "-z", "--", ".")
+	out, err := runBatchEnv(ctx, dir, call, args...)
+	if err != nil {
+		return nil, err
+	}
+	// `--relative` leaves the paths of a merge whole, so the prefix is cut here.
+	prefix, _, err := run(ctx, dir, "rev-parse", "--show-prefix")
+	if err != nil {
+		return nil, err
+	}
+	touched := map[string]time.Time{}
+	var when time.Time
+	entries := splitNames(out)
+	for i := 0; i < len(entries); i++ {
+		entry := strings.TrimPrefix(entries[i], "\n")
+		if stamp, isCommit := strings.CutPrefix(entry, "\x01"); isCommit {
+			seconds, err := strconv.ParseInt(stamp, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("git log commit time %q: %w", stamp, err)
+			}
+			when = time.Unix(seconds, 0)
+			continue
+		}
+		i++ // the path follows its status
+		if i == len(entries) {
+			break
+		}
+		name, under := strings.CutPrefix(entries[i], prefix)
+		if _, seen := touched[name]; seen || !under {
+			continue
+		}
+		if strings.Trim(entry, "D") == "" { // a merge has one letter per parent
+			touched[name] = time.Time{}
+		} else {
+			touched[name] = when
+		}
+	}
+	return touched, nil
+}
+
 // Roots names the two working trees a path can be anchored against: Current is
 // the working tree holding the queried directory, Main is the repository's main
 // worktree. They are equal outside a linked worktree.
@@ -415,12 +467,12 @@ const pathCallTimeout = 5 * time.Second
 
 // pinned holds every history call to what this package parses whatever the
 // user's config says: repository-relative names, no signature check text in the
-// log's stdout, no rename following in the single-path log (it skips a merge
+// log's stdout, the files of a root commit, no rename following in the single-path log (it skips a merge
 // that touched the path), and git's own rename limit. Config keys, not flags,
 // so a git that predates a key ignores it (git 2.22 is the oldest supported).
 var pinned = []string{
 	"-c", "diff.relative=false", "-c", "log.showSignature=false",
-	"-c", "log.follow=false", "-c", "diff.renameLimit=1000",
+	"-c", "log.follow=false", "-c", "log.showRoot=true", "-c", "diff.renameLimit=1000",
 	"--literal-pathspecs",
 }
 

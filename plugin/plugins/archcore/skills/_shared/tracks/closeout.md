@@ -214,7 +214,7 @@ not apply on this track.
     `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
 - Produces:
-  - type: `spec`, `doc`, `guide`, or `scenario` through `skills/_shared/tracks/describe.md`; `adr` and its standard cascade through `skills/_shared/tracks/decision.md`; `cpat`, `task-type`, or `guide` per the Write routing of `skills/_shared/durable-context-selection.md`
+  - type: `spec`, `doc`, `guide`, or `scenario` through `skills/_shared/tracks/describe.md`; `rule`, or `adr` and its standard cascade, through `skills/_shared/tracks/decision.md`; `cpat`, `task-type`, or `guide` per the Write routing of `skills/_shared/durable-context-selection.md`
   - status: draft
   - relations: per the Produces field of the instrument that ran.
 - Exit checks:

@@ -4,12 +4,12 @@
 package testsupport
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // commitSeq gives every commit in a process run a distinct, increasing
@@ -78,7 +78,7 @@ func GitPublish(tb testing.TB, dir string) {
 // stay safe under t.Parallel().
 func RunGit(tb testing.TB, dir string, args ...string) {
 	tb.Helper()
-	stamp := fmt.Sprintf("2024-01-01T00:00:%02dZ", commitSeq.Add(1)%60)
+	stamp := time.Date(2024, 1, 1, 0, 0, int(commitSeq.Add(1)), 0, time.UTC).Format(time.RFC3339)
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(),
 		"GIT_CONFIG_GLOBAL="+os.DevNull,

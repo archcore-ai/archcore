@@ -424,7 +424,6 @@ the part a later reader cannot reconstruct, and an alternative recorded without
 one reads as a preference rather than a choice.
 
 1. [Alternative] — rejected because [the measurement or constraint that ruled it out].
-2. [Alternative] — rejected because [the measurement or constraint that ruled it out].
 
 ## Consequences
 
@@ -1005,17 +1004,28 @@ Describe the desired outcome in one sentence.
 
 ## Tasks
 
-One numbered task per action, each at or under 20 words. Numbering inside the
-phase, so a task can be cited as "Phase 2, task 1".
+One action per task. When its check passes, mark the task ` + "`[x]`" + ` and write
+` + "`proof: <check> @ <commit sha>`" + `.
 
 ### Phase 1: [Name]
 
-1. [First task — one action, one place]
-2. [Second task]
+1. [ ] T1 [First task — one action, one place]
+
+   - files: [@path of each file the task changes]
+   - covers: [Spec clauses, or none]
+   - done when: [Check and its expected result]
+   - proof: —
+
+2. [ ] T2 [Second task]
+
+   - files: [@path of each file the task changes]
+   - covers: [Spec clauses, or none]
+   - done when: [Check and its expected result]
+   - proof: —
 
 ### Phase 2: [Name]
 
-1. [First task of this phase]
+Covers: [What this phase delivers]; expand when Phase 1 is proven.
 
 ## Acceptance Criteria
 

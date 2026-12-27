@@ -13,6 +13,7 @@ import (
 
 	"archcore-cli/internal/docs"
 	"archcore-cli/internal/testsupport"
+	"archcore-cli/templates"
 )
 
 // Case names mirror test/unit/check-code-alignment.bats in the plugin.
@@ -393,8 +394,8 @@ func TestResolveFileContext_Ranking(t *testing.T) {
 }
 
 // TestResolveFileContext_GeneralRules pins pathless-rules-are-general.adr and
-// behavior 7: an accepted rule, cpat, or adr naming no path of this project,
-// every rule and cpat before the first adr.
+// behaviors 7 and 24: a rule or cpat of either status and an accepted adr naming
+// no path of this project; accepted rows first, then a rule before an adr.
 func TestResolveFileContext_GeneralRules(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
@@ -416,9 +417,66 @@ func TestResolveFileContext_GeneralRules(t *testing.T) {
 	for _, row := range fc.General {
 		got = append(got, row.Doc.Path)
 	}
-	want := []string{".archcore/guard.rule.md", ".archcore/tests.rule.md", ".archcore/naming.cpat.md", ".archcore/why.adr.md"}
+	want := []string{".archcore/guard.rule.md", ".archcore/tests.rule.md", ".archcore/naming.cpat.md", ".archcore/why.adr.md", ".archcore/draft.rule.md"}
 	if !slices.Equal(got, want) {
 		t.Errorf("general = %v, want %v", got, want)
+	}
+}
+
+// TestCodeAlignment_DraftRules: a draft rule reaches the edit marked as a draft,
+// after the accepted rows of the same scope, and the remainder call returns it.
+func TestCodeAlignment_DraftRules(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	writeStatusDoc(t, base, "a-glob.rule.md", "Glob Draft", "draft", "Applies to `src/**/*.go`.")
+	writeStatusDoc(t, base, "a-kind.rule.md", "Kind Draft", "draft", "Name them `*.gen.go`.")
+	writeStatusDoc(t, base, "a-none.rule.md", "No Status", "", "Return early.")
+	writeStatusDoc(t, base, "a-refused.rule.md", "Refused", "rejected", "Return late.")
+	writeAlignmentDoc(t, base, "b-guard.rule.md", "Guard", "Return early.")
+
+	got := CodeAlignment(base, "src/api/h.gen.go")
+
+	last := -1
+	for _, want := range []string{
+		"Kind Draft [.archcore/a-kind.rule.md] [draft]\n", "Rules that apply to this file:\n",
+		"Glob Draft [.archcore/a-glob.rule.md] [draft]\n", "Guard [.archcore/b-guard.rule.md]\n",
+		"No Status [.archcore/a-none.rule.md] [draft]\n",
+	} {
+		at := strings.Index(got, want)
+		if at <= last {
+			t.Fatalf("%q missing or out of order:\n%s", want, got)
+		}
+		last = at
+	}
+	if strings.Contains(got, "Refused") {
+		t.Errorf("a rejected rule reached the edit:\n%s", got)
+	}
+}
+
+func TestMoreGeneralCall(t *testing.T) {
+	t.Parallel()
+	row := func(kind templates.DocumentType, status templates.DocStatus) ContextRow {
+		return ContextRow{Doc: docs.Document{Type: kind, Status: status}}
+	}
+	accepted, draft := row(templates.TypeRule, templates.StatusAccepted), row(templates.TypeRule, templates.StatusDraft)
+	adr := row(templates.TypeADR, templates.StatusAccepted)
+	tests := []struct {
+		name    string
+		omitted []ContextRow
+		want    string
+	}{
+		{"accepted rules", []ContextRow{accepted}, `list_documents(types=["rule","cpat"], status="accepted")`},
+		{"an adr", []ContextRow{accepted, adr}, `list_documents(types=["rule","cpat","adr"], status="accepted")`},
+		{"a draft rule", []ContextRow{accepted, draft}, `list_documents(types=["rule","cpat"])`},
+		{"an adr and a draft rule", []ContextRow{adr, draft}, `list_documents(types=["rule","cpat","adr"])`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := MoreGeneralCall(tt.omitted); got != tt.want {
+				t.Errorf("MoreGeneralCall = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -665,12 +723,13 @@ func TestResolveFileContext_SharedBaseName(t *testing.T) {
 }
 
 // TestResolveFileContext_SharedNameRule pins behavior 20: an accepted rule on a
-// shared base name reaches every file of that name, and a decision does not.
+// shared base name reaches every file of that name; a draft rule and a decision do not.
 func TestResolveFileContext_SharedNameRule(t *testing.T) {
 	t.Parallel()
 	base := setupArchcoreDir(t)
 	writeAlignmentDoc(t, base, "format.rule.md", "Settings Format", "Every settings.json declares sync first.")
 	writeAlignmentDoc(t, base, "one.adr.md", "One Settings", "This settings.json sets sync to none.")
+	writeStatusDoc(t, base, "draft.rule.md", "Draft Format", "draft", "Every settings.json sorts its keys.")
 	for _, p := range []string{"a/settings.json", "b/settings.json"} {
 		writeAt(t, base, p, "{}")
 	}

@@ -8,7 +8,7 @@ Runs real model calls and costs money; nothing runs it automatically.
 
 Each case gives one headless model the current contracts of one command, the command line, and a
 situation that stands in for grounding, and scores its one-line `matrix-verdict:` reply against the
-expected fields. fixtures/matrix-bench.tsv holds the 59 own cases; fixtures/matrix-holdout.tsv holds
+expected fields. fixtures/matrix-bench.tsv holds the 60 own cases; fixtures/matrix-holdout.tsv holds
 18 cases written by an author who did not write the contracts under test. Keep the two sets apart.
 The 2026-10-16 contract fixes answered held-out cases, so that set is tuned; fixtures/matrix-holdout-fresh.tsv
 (--set fresh) holds 18 cases a second author wrote from the RFC, the ADR, and the specs, without the contracts.

@@ -927,8 +927,8 @@ func TestHandleCreateDocument_FailedWriteLeavesNoFile(t *testing.T) {
 	}
 }
 
-// scenario-and-journey-types.spec clause 5 requires the status meanings in this parameter.
-func TestNewCreateDocumentTool_StatusCarriesScenarioAndJourneyMeanings(t *testing.T) {
+// scenario-and-journey-types.spec clause 5 and document-status-transitions.adr require the status meanings in this parameter.
+func TestNewCreateDocumentTool_StatusCarriesTheMeanings(t *testing.T) {
 	tool := NewCreateDocumentTool()
 	prop, ok := tool.InputSchema.Properties["status"].(map[string]any)
 	if !ok {
@@ -936,6 +936,8 @@ func TestNewCreateDocumentTool_StatusCarriesScenarioAndJourneyMeanings(t *testin
 	}
 	desc, _ := prop["description"].(string)
 	for _, want := range []string{
+		"Set accepted when the user stated the choice or constraint as settled",
+		`Keep draft: your inference, a trial ("maybe", "let's try"), a spec or plan of work not done`,
 		"journey accepted: the team agreed on the wanted interaction",
 		"scenario accepted: a reader confirmed the examples against the running system",
 		"rejected: the examples no longer hold",

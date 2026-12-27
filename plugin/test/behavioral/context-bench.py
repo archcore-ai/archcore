@@ -94,14 +94,13 @@ def one(task, rep, run_dir, model, env, extra):
     shutil.copytree(FIXTURE, proj)
     # The rules are old news: push accepted documents out of the recap's 30-day window, as in a real
     # corpus where the session-start recap lists recent drafts and not the rules that bind the edit.
-    old = time.time() - 90 * 86400
-    for doc in glob.glob(os.path.join(proj, ".archcore", "**", "*.md"), recursive=True):
-        if "status: accepted" in open(doc).read():
-            os.utime(doc, (old, old))
+    accepted = [doc for doc in glob.glob(os.path.join(proj, ".archcore", "**", "*.md"), recursive=True)
+                if "status: accepted" in open(doc).read()]
     subprocess.run(["git", "init", "-q"], cwd=proj, check=True)
-    subprocess.run(["git", "add", "-A"], cwd=proj, check=True)
-    subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "fixture"],
-                   cwd=proj, check=True)
+    for paths, days in (accepted, 90), (["-A"], 0):
+        subprocess.run(["git", "add", *paths], cwd=proj, check=True)
+        subprocess.run(["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "fixture"],
+                       cwd=proj, check=True, env={**os.environ, "GIT_COMMITTER_DATE": f"{int(time.time()) - days * 86400} +0000"})
     log = proj + ".jsonl"
     b.agent("claude", model, TASKS[task]["prompt"], proj, log, env, "Read,Grep,Glob,Write,Edit,Bash", extra)
     return score(task, rep, proj)

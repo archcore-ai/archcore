@@ -15,7 +15,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 ## Surface
 
 - Track files: `skills/_shared/tracks/<track-id>.md`; gates as `### gate: <track>.<stage>` sections. A track identifier and a gate address are internal names; the user names only a free-text subject or scope.
-- Catalog: `sdd` (frame → require, with `journey` beside the `prd` under the illustrate condition → design → illustrate → decompose), `decision` (classify → adr | rfc | standard → cascade; resolution entry `decision.resolve` on an existing rfc draft), `describe` (read code and feature files → draft spec/doc/guide/task-type/scenario → clarify gaps), `actualize` (scope diff → findings and migration candidates → confirmed batch), `research` (frame → gather → coverage synthesis or recommendation; standalone evidence exits at gather), `closeout` (verify plan against branch diff, with scenario readiness and spec coverage reported → confirmed canon merge → confirmed draft → accepted status transitions → durable-context capture → confirmed removal of a completed plan or a journey covered by a spec and an implementing scenario).
+- Catalog: `sdd` (frame → require, with `journey` beside the `prd` under the illustrate condition → design → illustrate → decompose), `decision` (classify → rule | adr | rfc, an adr → cascade; resolution entry `decision.resolve` on an existing rfc draft), `describe` (read code and feature files → draft spec/doc/guide/task-type/scenario → clarify gaps), `actualize` (scope diff → findings and migration candidates → confirmed batch), `research` (frame → gather → coverage synthesis or recommendation; standalone evidence exits at gather), `closeout` (verify plan against branch diff, with scenario readiness and spec coverage reported → confirmed canon merge → confirmed draft → accepted status transitions → durable-context capture → confirmed removal of a completed plan or a journey covered by a spec and an implementing scenario).
 - Primary executors: `plan` → sdd, research; `document` → decision, describe, research; `review` → actualize, closeout, with the durable-context selection (`@plugin/plugins/archcore/skills/_shared/durable-context-selection.md`) as the one capture procedure for every type, experience types included; `decision` is callable from all three. Context resolution, not a mode word, selects the track.
 - Gate record fields and the `<!-- archcore:track -->` state block are defined in @plugin/plugins/archcore/skills/_shared/gate-contract.md. A legacy block may carry `route` and `delta`, which the plan conductor reads as the claim ledger on resume.
 
@@ -26,7 +26,8 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 3. The executing skill MUST derive questions from unresolved material information needs without changing the track choice.
 4. WHEN a gate opens, the executing skill MUST evaluate `skip_when` before any other gate step.
 5. WHEN documents or the request satisfy a gate's entry conditions, the executing skill MUST NOT skip the gate's elicitation checks on that ground alone.
-6. WHEN a gate produces a document, the executing skill MUST create it with `status: draft` via `create_document`.
+6. WHEN a gate produces a document, the executing skill MUST create it with `status: draft` via `create_document`, except under behavior 6a.
+6a. WHEN the user stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled, the executing skill MUST create it with `status: accepted`.
 7. WHEN all `blocking` exit checks pass, the executing skill MUST advance the state block's `gate` field to the next stage.
 8. IF an `advisory` exit check fails, THEN the executing skill MUST proceed to the next gate and report the finding.
 9. WHEN a track exits outside the plan conductor, the executing skill MUST remove the state block from the artifact.
@@ -54,8 +55,8 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 30. WHEN standalone evidence completes gather, the research instrument MUST exit the track.
 31. WHEN a research state field contradicts the filename type, the research instrument MUST report a blocking state error.
 32. WHEN using the actor-subject vocabulary, the executing skill MUST apply @plugin/plugins/archcore/skills/_shared/actor-subject-compatibility.md before the first affected MCP call.
-33. WHEN a decision request carries standard signals and a local `adr` on the topic exists, `decision.classify` MUST route to `decision.cascade` with the standard cascade selected.
-34. WHEN a decision request carries standard signals and no local `adr` on the topic exists, `decision.classify` MUST route to `decision.adr` first.
+33. WHEN a request states a settled constraint or choice, and neither the request nor the evidence names `adr` or a rejected alternative, `decision.classify` MUST route to `decision.rule`, except under behaviors 43b, 44, 44a, 44d, and 45.
+34. The `decision.rule` gate MUST NOT create an `adr`.
 35. The describe track MUST NOT produce a `journey`.
 36. WHILE the conductor's selection has instruments left, the executing skill MUST keep the state block on the newest draft.
 37. IF an earlier gate of a resumed track fails a blocking exit check, THEN the executing skill MUST resume there despite its `skip_when`.
@@ -65,11 +66,17 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 41. The closeout track MUST NOT transition the status of a document that carries a state block.
 42. The closeout track MUST NOT transition the status of an `rfc`.
 43. WHEN a decision request would replace a local `adr`, `decision.classify` MUST record that `adr` as the replaced decision.
-44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write.
+43a. WHEN a request would replace a local `rule`, `decision.classify` MUST record that `rule` as the replaced document.
+43b. WHEN a request would replace a local `adr` and the subject names no type, `decision.classify` MUST route to `decision.adr`.
+44. WHEN a local `adr` already records the requested choice, `decision.classify` MUST exit without a write, except under behaviors 44b and 44d.
+44a. WHEN a local `rule` already states the requested constraint, `decision.classify` MUST exit without a write, except under behavior 44d.
+44b. WHEN a request binds future work and only a local `adr` records the choice, `decision.classify` MUST route to `decision.rule`.
+44c. WHEN the subject names `rule`, `adr`, or `rfc`, `decision.classify` MUST still check for an existing document on the topic.
+44d. WHEN the subject names a type and no local document of that type records the choice, `decision.classify` MUST route to the gate of that type.
 45. WHEN an open `rfc` draft covers the topic and a verdict is stated, `decision.classify` MUST route to `decision.resolve`.
 46. WHEN the selection's last instrument closes, the executing skill MUST remove the state block from the artifact.
 47. WHEN context resolution completes, the executing skill MUST report the inferred scope in one line before the first write.
-48. WHEN a decision request names no chosen option, `decision.classify` MUST offer three exits in one question: `adr`, `rfc`, or investigation first.
+48. WHEN a decision request names no chosen option, `decision.classify` MUST offer three exits in one question: record now, `rfc`, or investigation first.
 49. WHEN a decision request has no recorded facts and no named reviewer, `decision.classify` MUST recommend investigation first.
 50. WHEN the user answers "you decide" at `decision.classify`, the executing skill MUST take the recommended exit.
 
@@ -86,7 +93,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 - Constraint: scenario belongs to knowledge; journey belongs to vision; `sdd.require` producing a `journey` beside the `prd` is a recorded exception to single-type production.
 - Constraint: explicit standalone evidence satisfies frame through the request; no upstream investigation is required.
 - Constraint: required research and evidence sections follow the CLI templates; the track records method without prescribing one.
-- Invariant: the draft artifact is the only carrier of persisted track state; no side file holds it.
+- Invariant: the draft artifact is the only carrier of persisted track state; no side file holds it. A document created `accepted` carries no state block, so clauses 7, 9, and 13 bind drafts only and its next gate runs in the same invocation.
 - Exception: import preview rows and tier `S` row results stay in the current session without a state block. The shared gate contract owns this exception.
 
 ## Failure Behavior

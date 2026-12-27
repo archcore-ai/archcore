@@ -137,7 +137,7 @@ Use the three commands together on one change, or use one alone. The slash comma
 | The change | What plan prepares |
 | --- | --- |
 | A small fix | No documents |
-| A settled choice | A decision record |
+| A settled choice | A rule, or a decision record when you rejected an alternative |
 | A change to existing behavior | A check of the covering spec: update the spec, or fix the code |
 | A sequenced migration | A plan |
 | One new capability | A spec and a plan |
@@ -166,7 +166,7 @@ The agent then implements from the spec, the examples, and the tasks. The open q
 
 With no subject, `/archcore:document` reads the changes on your branch and asks one question about what to record.
 
-A decision can also produce the rule and the guide that follow from it. Each document has a status (`draft`, then `accepted`), and review checks it against the code.
+A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks each document against the code.
 
 </details>
 

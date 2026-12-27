@@ -68,7 +68,7 @@ setup() {
     || fail "document/SKILL.md does not rule out journey production"
   grep -F -q 'This track never produces a `journey`' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
     || fail "describe.md does not rule out journey production"
-  grep -F -q 'IF no document track produces it as its own product — `rule`, `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`' "$skill" \
+  grep -F -q 'IF no document track produces it as its own product — `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`' "$skill" \
     || fail "an explicitly named journey has no path through document"
   grep -F -q 'ask no question.' "$skill" \
     || fail "a failed routing condition on a named type costs a question"
@@ -76,18 +76,18 @@ setup() {
     || fail "document/SKILL.md does not load the actor-subject compatibility file"
 }
 
-@test "an explicitly named type keeps its track, its contract, draft status, and the engine gate" {
+@test "an explicitly named type keeps its track, its contract, the gate-contract status, and the engine gate" {
   local skill flat_skill
   skill="$PLUGIN_ROOT/skills/document/SKILL.md"
   flat_skill=$(tr '\n' ' ' < "$skill" | sed 's/  */ /g')
   for phrase in \
     'Name any document type inside the subject' \
     '| The subject names a document type that no document track produces | → Named type, direct composition |' \
-    '1. IF a document track produces the named type as its own product, THEN enter that track with the type settled' \
+    '1. IF a document track produces the named type as its own product, THEN enter that track with the type settled: `rule`, `adr`, `rfc` → decision;' \
     '3. Apply the compatibility file for the type before the first MCP call that names it.' \
     'when one exists, offer to update it instead.' \
     '5. Load `skills/_shared/<type>-contract.md` when that file exists, and `skills/_shared/precision-rules.md`.' \
-    '7. Create the document with `status: draft` through `create_document`.' \
+    '7. Create the document through `create_document`, with the status of `skills/_shared/gate-contract.md`, Execution rules 3 and 3a.' \
     '- any category — a type composed on the Named type path'; do
     [[ "$flat_skill" == *"$phrase"* ]] || { fail "document/SKILL.md lost: $phrase"; return 1; }
   done
@@ -107,8 +107,8 @@ setup() {
     || fail "classification bypasses the named-type path"
   grep -F -q 'or names `rnd` or `research` as an explicit type request per `skills/_shared/gate-contract.md`, Entry terms, fix the artifact type' \
     "$PLUGIN_ROOT/skills/_shared/tracks/research.md" || fail "the closing test overrides a named rnd"
-  [[ "$flat_skill" == *'— `rule`, `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`, `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs` — THEN compose it directly'* ]] \
-    || fail "a named rule goes through the decision track and its adr questions"
+  [[ "$flat_skill" == *'— `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`, `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs` — THEN compose it directly'* ]] \
+    || fail "the direct-composition list changed"
   [[ "$flat_skill" == *'a leading type slug takes the Named type path.'* ]] || fail "a leading slug is still sent to classification"
   local f
   for f in agents/archcore-assistant.md agents/archcore-assistant.toml copilot-agents/archcore-assistant.agent.md; do
