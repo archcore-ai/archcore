@@ -87,7 +87,8 @@ that `spec`, even when a test covers the new behavior: the consumer reads the
 | Accepted documents | The current contract and constraints | That the changed code still satisfies them |
 | The user's answer | Intent, status, and removal decisions | A test result that never ran |
 
-- IF the evidence does not record the reasons and alternatives of a choice, THEN do not propose an `adr`; report the rationale as an open gap.
+- IF the evidence states a choice and its reason but no rejected alternative, THEN propose a `rule`, not an `adr`.
+- IF the evidence does not record the reason of a choice, THEN propose no document; report the rationale as an open gap.
 - The practice that a change replaces is not a rejected alternative. A before/after practice shift with its reason takes a `cpat` or a `rule`, and no `adr` beside it.
 - IF the evidence does not record why a code practice changed, THEN do not propose a `cpat`; report the reason as an open gap.
 - IF a new flow has no run report and no user confirmation, THEN label its examples unconfirmed.

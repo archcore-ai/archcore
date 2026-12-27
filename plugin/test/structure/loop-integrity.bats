@@ -129,7 +129,8 @@ gate_of() {
   capture=$(gate_of "$TRACKS/closeout.md" closeout.capture)
   [[ "$sel" == *'Ask one question for the whole preview'* ]] || fail "the selection asks per document"
   [[ "$sel" == *'Count that question against the per-invocation ceiling.'* ]] || fail "the preview escapes the question ceiling"
-  [[ "$sel" == *'do not propose an `adr`; report the rationale as an open gap'* ]] || fail "the selection can invent a rationale"
+  [[ "$sel" == *'no rejected alternative, THEN propose a `rule`, not an `adr`'* ]] || fail "the selection sends a choice with no alternative to an adr"
+  [[ "$sel" == *'does not record the reason of a choice, THEN propose no document; report the rationale as an open gap'* ]] || fail "the selection can invent a rationale"
   [[ "$sel" == *'Never select a `journey`.'* ]] || fail "the selection can produce a journey"
   [[ "$capture" == *'blocking: every write was authorized at the preview before the call.'* ]] || fail "capture writes without authorization"
   [[ "$capture" == *'blocking: no document created at this gate was offered for acceptance in this invocation.'* ]] \

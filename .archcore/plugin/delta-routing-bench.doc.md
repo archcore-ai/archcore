@@ -76,7 +76,8 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 - The standard over an existing `adr` passed 0 of 6 while only `decision.md` stated it: the agent answered from `document/SKILL.md` and did not open the track. One example line in `SKILL.md` gave 8 of 8. Without the skill the agent writes nothing and offers the `rule`.
 - An `adr` asked for over an existing `rule` carried an alternative nobody named in 7 of 7 documents until `SKILL.md` said to invent none, and in 0 of 8 after. The bench does not score the body, so this count is a reading of the documents.
 - The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each on Haiku 5.5, passed 35 of 72 calls before and 58 of 72 after. The command is `matrix-bench.py run --only <ids> --reps 8`. The baseline run sets `MATRIX_BENCH_PLUGIN_ROOT` to the `plugin/` directory of a `git archive` of `8dc9ed65`. The current fixture scores both runs, so the baseline fails D05 by its new expected type.
-- A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. Compare output tokens before reading a drop as a regression.
+- The review bench case `choice-no-alternative` (a choice with its reason and no other option, stated in the MR description) passed 0 of 12 with the earlier text of `durable-context-selection.md` and 11 of 12 after.
+- A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. In the review bench, such a reply (about 35 output tokens) adds a `cpat` nobody needs. Compare output tokens before reading a drop as a regression.
 
 ## Examples
 

@@ -30,7 +30,7 @@ The plugin needs the Archcore CLI on `PATH` (`archcore --version`). The hook lau
 | `/archcore:document` | `[subject]` | Rule, ADR, or RFC, description of code, a procedure, a report or one external material as evidence |
 | `/archcore:review` | `[free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']` | Branch review, staleness, full audit, feature closeout, durable-context capture |
 
-`plan`, `document`, and `review` take free text; no first word is a mode. Each one reads the request, open drafts, accepted documents, the branch, and the code before it selects a track. A gate picks the document type unless the subject names it with a leading type slug. Every gate skips itself when an existing document covers it; an invocation asks at most five questions; a draft document carries the track state, so an interrupted flow resumes later.
+`plan`, `document`, and `review` take free text; no first word is a mode. Each one reads the request, open drafts, accepted documents, the branch, and the code before it selects a track. A gate picks the document type unless the subject names it with a leading type slug. Every gate skips itself when an existing document covers it, except for a type the subject names; an invocation asks at most five questions; a draft document carries the track state, so an interrupted flow resumes later.
 
 The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-command-grammar.adr`). Write the plain-language form instead:
 
