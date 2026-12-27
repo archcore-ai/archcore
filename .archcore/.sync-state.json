@@ -2702,6 +2702,21 @@
       "source": "plugin/track-layer.spec.md",
       "target": "document-types/standing-constraint-is-one-rule.adr.md",
       "type": "implements"
+    },
+    {
+      "source": "integrations/context-address-delivery.spec.md",
+      "target": "integrations/requested-change-approves-its-corrections.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "plugin/actualize-system.spec.md",
+      "target": "integrations/requested-change-approves-its-corrections.adr.md",
+      "type": "implements"
+    },
+    {
+      "source": "integrations/requested-change-approves-its-corrections.adr.md",
+      "target": "plugin/actualize-system.adr.md",
+      "type": "extends"
     }
   ]
 }

@@ -31,7 +31,7 @@ as the staleness precondition on a claim's owner.
 
 The `actualize.verdict` gate runs these checks over every document in scope.
 The read-only `archcore-auditor` agent MAY run the checks and collect
-findings; the main thread confirms every label with the user — a subagent
+findings; the main thread checks every label against the evidence — a subagent
 MUST NOT interview, per `skills/_shared/elicitation-contract.md`.
 
 Gather once, in parallel: `list_documents` (scope filter applied),
@@ -84,7 +84,7 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    | Kind | Verdict |
    |---|---|
    | `unresolved_path` | `ok` for a `plan`, `rfc`, `idea`, or `prd` naming a file to create, a line that says it is historical, or another repository's path; a moved path (`moved to`) is `spec-wrong` with the new path; `glob-matches-nothing` is `spec-wrong` with a glob that matches; otherwise `spec-wrong` |
-   | `missing_identifier`, `missing_string` | `spec-wrong` when the line claims this project has, calls, or shows the thing — a platform or third-party API the project MUST call and never calls included; `ok` when it names a rejected alternative, sample data, or an API the line only compares against. With `historical: true` the line narrates a removal: a cut candidate, not drift |
+   | `missing_identifier`, `missing_string` | `spec-wrong` when the line claims this project has, calls, or shows the thing; an authority conflict per rule 2 of `skills/_shared/verdict-contract.md` when an accepted clause obliges the project to call it and a search finds no renamed successor; `ok` when it names a rejected alternative, sample data, or an API the line only compares against. With `historical: true` the line narrates a removal: a cut candidate, not drift |
    | `draft_cited_by_code` | a shipped-draft candidate; check 6 judges these documents first |
    | `duplicate_text` | read both lines: values that disagree are a cross-document conflict, `spec-wrong` on the side the code contradicts; the same statement twice is a cut candidate in the document that does not own it. When the finding supplies `owner`, read that document and its counterpart before proposing which copy to cut. |
    | `restated_code` | a cut candidate |
@@ -198,7 +198,8 @@ hold a candidate back; report its pair without a line:
 
 ## Fix forms
 
-Offer every fix in one batch: one line per document with each proposed change
+Apply every **correction** first, without a question, per Consumer duties item 2 of `skills/_shared/verdict-contract.md`. A cut, a removal, a relation, a status change, and a migration are never corrections. An accepted clause that the code does not meet is an authority conflict, whatever verdict a check table gives, unless rule 2 of that contract settles it.
+Offer every fix in one batch, corrections excepted: one line per document with each proposed change
 (the verdict, the edit or the cut, the evidence), one line per `add`, and one
 confirmation for the list, recommended answer "apply all"; the user strikes the
 lines to decline. No line changes the Extract of an `evidence`. A status change
@@ -283,17 +284,17 @@ draft. The forms per finding:
 
 ### gate: actualize.fix
 
-- Purpose: Apply the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines; report `code-wrong` findings without touching code.
+- Purpose: Apply the corrections, then the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines; report `code-wrong` findings without touching code.
 - Entry conditions:
   - skip_when: no finding is labeled `spec-wrong`, no cut passed the cut test, no relation candidate became an `add` line, and check 8 listed no migration line — report the `code-wrong` and `ok` findings and exit the track.
   - `actualize.verdict` passed its blocking exit checks.
 - Elicitation knobs:
-  - trigger: a `spec-wrong` finding, a cut, an `add` line, or a migration line awaits the batch confirmation.
+  - trigger: a `spec-wrong` finding that is no correction, a cut, an `add` line, or a migration line awaits the batch confirmation.
   - taxonomy: Terminology & Consistency, Misc / Placeholders from `skills/_shared/coverage-taxonomy.md`. [assumption]
   - budget: 1 — the whole fix batch, hung plans, cuts, `add` lines, and migration lines included, is one confirmation; a fix the user strikes is declined, not asked again.
 - Produces: none — the gate updates existing documents via `update_document` and adds relations via `add_relation`; it creates no document.
 - Exit checks:
-  - blocking: every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation and applies a line the user did not strike.
+  - blocking: every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation and applies a line the user did not strike, or is a correction that the report names.
   - blocking: the executing skill modified no code file.
   - advisory: every `code-wrong` finding appears in the final report with its evidence.
-- Next: exit — report applied fixes, added relations, declined lines, and `code-wrong` findings.
+- Next: exit — report corrections, applied fixes, added relations, declined lines, and `code-wrong` findings.

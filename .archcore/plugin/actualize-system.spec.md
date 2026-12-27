@@ -25,7 +25,7 @@ Three kinds of staleness: **code→doc drift** (source changes that invalidate d
 |---|---|---|---|---|
 | 1 — passive | SessionStart | git diff heuristic | staleness line in the session recap | CLI, via `bin/session-start` |
 | 2 — reactive | PostToolUse on a document mutation | relation-graph traversal | `[Archcore Cascade]` notice as `additionalContext` | CLI, via `bin/post-tool-use` |
-| 3 — deep | `/archcore:review` with a staleness request; the hung-plan and shipped-draft checks also on every branch review | code↔doc cross-reference plus relation graph | findings report and confirmed fixes | skill, via the actualize track |
+| 3 — deep | `/archcore:review` with a staleness request; the hung-plan and shipped-draft checks also on every branch review | code↔doc cross-reference plus relation graph | findings report, corrections, and confirmed fixes | skill, via the actualize track |
 
 **Layer 1.** The CLI resolves the last `.archcore/` commit, diffs non-`.archcore/` paths from there to HEAD, and matches each document's directory references against the changed set. The launcher emits the recap verbatim and adds its own advisories. The Copilot wiring notice (one stamp per project) and the CLI-update notice (one stamp per machine) appear at most once per 24 hours; the stamps live in the plugin data directory or under XDG data. The install nudge has no rate limit.
 
@@ -33,7 +33,7 @@ Three kinds of staleness: **code→doc drift** (source changes that invalidate d
 
 The direction is fixed: A is the mutated target, B holds the relation into it, and B is the document reported as potentially stale. `related` relations are excluded to reduce noise. The host matcher enumerates ten tool names — create, update, and remove document, plus add and remove relation, each under the bare `mcp__archcore__` and the plugin-scoped `mcp__plugin_archcore_archcore__` prefix — except on Copilot and Cursor, whose post-mutation events accept no matcher and where the CLI self-filters on the normalized tool name.
 
-**Layer 3.** A path of the `review` command, selected by context resolution from staleness phrasing such as "are any docs stale?"; a leading `drift` is topic text read as that phrasing. It loads `skills/_shared/tracks/actualize.md`, gathers (`list_documents`, `list_relations`, `git log`), analyses the three kinds and the four added checks, labels each finding `spec-wrong`, `code-wrong`, or `ok`, and offers every fix in one list that the user can strike line by line.
+**Layer 3.** A path of the `review` command, selected by context resolution from staleness phrasing such as "are any docs stale?"; a leading `drift` is topic text read as that phrasing. It loads `skills/_shared/tracks/actualize.md`, gathers (`list_documents`, `list_relations`, `git log`), analyses the three kinds and the four added checks, labels each finding `spec-wrong`, `code-wrong`, or `ok`, applies the corrections, and offers every other fix in one list that the user can strike line by line. A **correction** replaces only a statement that item 13a settles as false, and keeps the document status.
 
 ## Normative Behavior
 
@@ -49,7 +49,11 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 10. IF a host's hook command cannot resolve `bin/post-tool-use`, THEN the command MUST exit 0 rather than fail.
 11. A post-mutation hook MUST NOT turn a resolution failure into a verdict, because it carries no verdict to deliver.
 12. WHEN Layer 3 starts, it MUST verify MCP availability before any analysis.
-13. Layer 3 MUST NOT modify a document unless the user confirmed the line of the fix list that names it.
+13. IF a change is not a correction, THEN Layer 3 MUST apply it only after the user confirmed its line of the fix list.
+13a. WHEN a lookup, the user's own words, or a plan the user approved settle a finding as `spec-wrong`, Layer 3 MUST apply the correction without a question.
+13b. Layer 3 MUST name each corrected document in its report.
+13c. IF item 13a settles no contradiction, THEN Layer 3 MUST ask the user before any write to that clause.
+13d. Layer 3 MUST NOT treat a lookup as proof against what a clause obliges, forbids, or allows.
 14. Layer 3 MUST label each finding `spec-wrong`, `code-wrong`, or `ok`.
 15. WHEN git is unavailable, each layer MUST degrade to a skip.
 16. Each launcher MUST be POSIX shell compatible.
@@ -67,7 +71,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 - Invariant: SessionStart loads context even when the staleness check fails or is skipped.
 - Invariant: validation, cascade detection, and the precision lexicon are independent finding classes of one CLI leaf; none depends on another.
 - Invariant: the staleness check reads `.archcore/` content through MCP tools, never through direct file reads.
-- Invariant: no layer modifies a document autonomously; Layer 3 requires user confirmation.
+- Invariant: Layers 1 and 2 modify no document. Layer 3 modifies a document only as a correction or on user confirmation.
 
 ## Failure Behavior
 
@@ -90,5 +94,5 @@ Item 5 is the widest silent gap in the system: on a machine whose `archcore` pre
 4. The staleness check exists as a path of `/archcore:review`, selected by context resolution, the three staleness analyses, and the three document checks.
 5. The drift protocol lives at `skills/_shared/tracks/actualize.md`, and `@plugin/test/structure/track-goldens.bats` pins its gate records.
 6. Every hook completes inside its timeout budget, bounded by `@plugin/test/unit/hook-latency.bats`.
-7. No layer blocks an operation, and no layer modifies a document without user confirmation.
+7. No layer blocks an operation, and no layer modifies a document outside items 13 and 13a. `@plugin/test/structure/loop-integrity.bats` pins both in the skill texts.
 8. Every layer degrades to a skip when git or the CLI is unavailable.

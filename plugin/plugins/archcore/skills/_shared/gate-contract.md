@@ -51,9 +51,10 @@ Sources, in precedence order — a higher source wins a conflict with a lower on
 6. branch state per `skills/_shared/branch-state.md`;
 7. inference from the request wording.
 
-A request that conflicts with accepted canon is a visible conflict, not
-authority to change the canon. Absent any global match, the record holds local
-sources only.
+A request is authority to change the canon that its ordered behavior makes
+wrong, per rule 2 of `skills/_shared/verdict-contract.md`. A conflict that this
+rule leaves open is a visible conflict, not authority to change that canon.
+Absent any global match, the record holds local sources only.
 
 The context record holds:
 

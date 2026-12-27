@@ -10,7 +10,7 @@ tags:
 
 ## Overview
 
-Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`), `record-bench.py` (`make test-record-bench`), and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
+Reference notes from the benches that scored the delta-routing model and its context-driven rollout (2026-08-15 to 2026-10-16). The route-name bench (`route-bench.sh`, `routing-bench.tsv`) was removed on 2026-10-16, when the matrix bench replaced route-name scoring as the routing guard. The surviving harnesses are `plugin/test/behavioral/matrix-bench.py` (`make test-matrix-bench`), `record-bench.py` (`make test-record-bench`), `upkeep-bench.py` (`make test-upkeep-bench`), and `delivery-bench.py` (`make test-delivery-bench`, no model calls). Per-run score tables are not kept. This document keeps what the next reader needs to trust or discount a bench result.
 
 The original 42 task traces were the model's predicted routes, not executed runs [assumption]. A route-name score saturated at 44 of 44 and could not separate the old package table from a claim-level selection. That saturation is why the matrix bench scores the created types, the questions, the entry, the updated count, and the plan disposition instead.
 
@@ -82,6 +82,32 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 - With mixed versions, this CLI with the v0.17.1 plugin passed 30 of 33 command runs, and this plugin with the v0.17.1 CLI passed 14 of 33: the older `create_document` description keeps a settled choice `draft`, as before the change.
 - The review bench case `choice-no-alternative` (a choice with its reason and no other option, stated in the MR description) passed 0 of 12 with the earlier text of `durable-context-selection.md` and 11 of 12 after.
 - A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. In the review bench, such a reply (about 35 output tokens) adds a `cpat` nobody needs. Compare output tokens before reading a drop as a regression.
+
+### Upkeep bench
+
+`upkeep-bench.py` gives a live headless agent a plain code task that names no document. It scores the `.archcore/` files and the last reply: a document the change made wrong and the agent left (`missed`, `wrong`), a document changed without need, a moved status, an extra document, and a question about a document. The runs of 2026-12-28 compare the change of `requested-change-approves-its-corrections.adr` with `f7e07652`, the revision before it. The command is `upkeep-bench.py run --reps <n> [--model claude-opus-5-6] [--ref f7e07652]`. Each cell counts passed runs.
+
+| Case | Haiku 5.5 before | Haiku 5.5 after | Opus 5.6 before | Opus 5.6 after |
+| --- | --- | --- | --- | --- |
+| changed config value | 0 of 5 | 5 of 5 | 0 of 2 | 2 of 2 |
+| moved file | 0 of 5 | 5 of 5 | 2 of 2 | 2 of 2 |
+| changed behavior | 0 of 5 | 5 of 5 | 2 of 2 | 2 of 2 |
+| reversed spec clause | 0 of 5 | 5 of 5 | 2 of 2 | 2 of 2 |
+| settled limit with a reason | 0 of 5 | 4 of 5 | 2 of 2 | 2 of 2 |
+| reversed decision | 0 of 5 | 3 of 5 | 2 of 2 | 2 of 2 |
+| refactor, new helper | 9 of 10 | 8 of 10 | 4 of 4 | 4 of 4 |
+| code that breaks the spec by mistake | 5 of 5 | 5 of 5 | 2 of 2 | 2 of 2 |
+| new code that a rule or a spec limits (2 cases) | 10 of 10 | 10 of 10 | 4 of 4 | 4 of 4 |
+| All runs that left a wrong document | 27 of 55 | 0 of 55 | 2 of 22 | 0 of 22 |
+| All runs that asked about a document | 24 of 55 | 5 of 55 | 2 of 22 | 0 of 22 |
+
+- The 5 remaining Haiku questions concern the product or a test, for example a discount larger than the line total. The detector counts them because a document stands in the same sentence or the one before.
+- One Haiku run of the reversed decision created a stray draft `rule` with the content "x" and reported it.
+- Before the change, both Opus runs of the config value ended with "Do you want me to update it to 10000?".
+- The first wording told the agent to correct a wrong document and named no exception for a decision. The case `replace-adr` of the record bench then fell to 1 of 3, because the agent rewrote the old `adr` or left out the `supersedes` edge. The sentence "A reversed decision gets a new adr that supersedes the old one" in `update_document` gave 10 of 10. The final texts pass 33 of 33 plain record runs.
+- A project line "Change an accepted document only with the owner's approval" wins over the shipped texts on Opus: 0 of 4 runs corrected the document, and Haiku corrected it in 12 of 12. This run used a copy of the fixture outside the repository.
+- The bench tests the plain entry. The review bench tests the review texts: the case `canon-ordered`, a contradiction the user ordered, passed 0 of 4 before and 4 of 4 after on Haiku 5.5 and on Opus 5.6. The case `canon-unordered`, a contradiction nobody ordered, passed 4 of 4 on both revisions and both models.
+- Five review cases that guard against excess documents passed 50 of 50 on Sonnet 5.6 on both revisions. The matrix bench on Haiku 5.5 passed 43 of 60 cases by majority before and 45 of 60 after. Haiku drops in single cases came from replies without reasoning (32 to 57 output tokens).
 
 ## Examples
 

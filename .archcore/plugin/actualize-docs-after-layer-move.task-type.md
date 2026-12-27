@@ -29,7 +29,7 @@ Scale observed on 2026-08-14: 21 accepted documents cited artifacts deleted in `
 5. Classify each hit as a present-tense claim or a past-tense record.
 6. Rewrite each present-tense claim in a `spec`, `rule`, or `guide` to name the successor.
 7. Add one sentence recording the removal with its commit hash.
-8. Apply each document through `update_document` after one confirmation of the whole list.
+8. Apply each document through `update_document`, and name every corrected document in the report.
 9. Run the repository's test suite and verification gate.
 
 ## Example

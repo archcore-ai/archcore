@@ -96,7 +96,7 @@ that `spec`, even when a test covers the new behavior: the consumer reads the
 - IF no existing type owns a unit, THEN report the ownership gap; do not force a `cpat` or a `task-type`.
 - IF an experience candidate — `cpat`, `task-type`, or procedural `guide` — lacks a reusable trigger, mechanism, evidence, or limit per the transfer test below, THEN omit it with the missing part as the reason. Two similar edits alone do not prove transfer.
 - An incident-specific failure belongs in the owning `spec`'s Failure Behavior or a procedure's Pitfalls, not in a new experience document. Prefer a focused update to an existing `cpat`, `task-type`, or `guide` that owns the lesson.
-- IF code extends an accepted document without contradicting it, THEN propose the update of that owner; only a contradiction is an authority conflict per `skills/_shared/verdict-contract.md`.
+- IF code extends an accepted document without contradicting it, THEN update that owner: a correction per `skills/_shared/verdict-contract.md` needs no preview, and any other update is a unit of the preview; only a contradiction is an authority conflict per `skills/_shared/verdict-contract.md`.
 - Never select a `journey`. A discovered product goal is reported as an open question for `/archcore:plan`.
 
 ## Transfer test

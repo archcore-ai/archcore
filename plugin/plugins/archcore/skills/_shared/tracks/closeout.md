@@ -66,12 +66,10 @@ record shape, state rules, and execution rules:
   `skills/_shared/actor-subject-compatibility.md` returned `yes`.
 - Each `budget` knob caps its gate inside the 5-question per-invocation
   ceiling of `skills/_shared/elicitation-contract.md`.
-  The `closeout.merge` confirmations and the `closeout.accept` list are
-  confirmations, not budget questions [assumption]. WHEN both a merge update
-  and a status transition apply to one document, the executing skill SHOULD
-  combine them into one confirmation exchange ("update and accept?") and leave
-  that document out of the `closeout.accept` list, so a document costs at most
-  one exchange per run. Writes proposed at
+  The `closeout.merge` and `closeout.accept` lists are confirmations, not
+  budget questions [assumption]. WHEN both a merge conflict and a status
+  transition apply to one document, the executing skill SHOULD put both in one
+  exchange and leave that document out of the `closeout.accept` list. Writes proposed at
   `closeout.capture` take one batched preview question for the whole set,
   counted against the ceiling (`skills/_shared/durable-context-selection.md`).
 - Spend the remaining ceiling on `closeout.discharge` removal
@@ -145,18 +143,19 @@ not apply on this track.
   - The scope — the branch-state boundary plus matched documents — is
     recorded in the running report.
 - Elicitation knobs:
-  - trigger: a document update awaits its per-document confirmation.
+  - trigger: a divergence is an authority conflict per rule 2 of
+    `skills/_shared/verdict-contract.md`; no other divergence is asked about.
   - taxonomy: Terminology & Consistency, Misc / Placeholders from
     `skills/_shared/coverage-taxonomy.md`. [assumption]
-  - budget: 1 question per document awaiting an update [assumption].
+  - budget: 1 — one list of every authority conflict in scope [assumption].
 - Produces: none — the gate updates existing documents via
   `update_document`; it creates no document.
 - Exit checks:
-  - blocking: every `update_document` call was preceded by the user's
-    confirmation of that document's update.
+  - blocking: every `update_document` call corrected a statement that the plan,
+    a lookup, or the user's decision made stale.
   - blocking: the executing skill modified no code file.
-  - advisory: declined updates appear in the final report with their
-    divergence evidence.
+  - advisory: the final report names each corrected document and each open
+    conflict with its evidence.
 - Next: `closeout.accept`.
 
 ### gate: closeout.accept
@@ -221,7 +220,7 @@ not apply on this track.
   - blocking: every selected unit is recorded as created, updated, omitted,
     deferred, or declined; a decline names its reason and blocks nothing
     downstream.
-  - blocking: every write was authorized at the preview before the call.
+  - blocking: every write but a correction was authorized at the preview before the call.
   - blocking: no `plan` was created at this gate — the decision instrument's
     architecture cascade is out of scope here.
   - blocking: no document created at this gate was offered for acceptance in

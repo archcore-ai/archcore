@@ -116,11 +116,39 @@ gate_of() {
     || fail "the architecture cascade creates a spec past an open user-owned choice"
 }
 
-@test "document confirms spec rewrites and redirects research with no material" {
-  [[ "$(gate_of "$TRACKS/describe.md" describe.draft)" == *'apply a `spec-wrong` update only after the user confirms it, and report a `code-wrong` conflict without writing'* ]] \
-    || fail "document code silently rewrites a covering spec"
+@test "document asks about a spec rewrite only on an authority conflict and redirects research with no material" {
+  [[ "$(gate_of "$TRACKS/describe.md" describe.draft)" == *'apply a `spec-wrong` update and report it, ask the user only about an authority conflict, and report a `code-wrong` conflict without writing'* ]] \
+    || fail "document code asks about a settled update or rewrites a spec past an authority conflict"
   [[ "$(flat "$DOC_SKILL")" == *'supplies neither a report nor a material → write nothing and name `/archcore:plan <topic>`'* ]] \
     || fail "document research starts an investigation with nothing in hand"
+}
+
+@test "a document the ordered change made wrong is corrected without a question, and an unordered break is not" {
+  local verdict actualize merge
+  verdict=$(flat "$SHARED/verdict-contract.md")
+  actualize=$(flat "$TRACKS/actualize.md")
+  merge=$(gate_of "$TRACKS/closeout.md" closeout.merge)
+  [[ "$verdict" == *'the executing skill MUST make the **correction** without a confirmation question'* ]] \
+    || fail "a settled correction still waits for a yes"
+  [[ "$verdict" == *'A lookup settles a reference that the statement names'*'→ `spec-wrong`. A lookup never settles what a clause obliges, forbids, or allows. - The user'"'"'s request, the user'"'"'s answer, or the plan the user approved orders the new behavior → `spec-wrong`.'* ]] \
+    || fail "an ordered change is asked about, or a lookup can rewrite an obligation"
+  [[ "$verdict" == *'keeps the status, and appears by document name in the report. A reversed `adr` Decision, or a reversed choice recorded as a `rule`, gets a new document that supersedes the old one, whose status stays.'* ]] \
+    || fail "a correction can move a status or overwrite a reversed decision"
+  [[ "$actualize" == *'An accepted clause that the code does not meet is an authority conflict, whatever verdict a check table gives'* ]] \
+    || fail "a mechanical check can rewrite an obligation nobody met"
+  [[ "$merge" == *'no other divergence is asked about'* ]] || fail "closeout asks about a settled divergence"
+  [[ "$(flat "$SHARED/delta-routing.md")" == *'settle the side per rule 2 of `skills/_shared/verdict-contract.md` before any write, and ask the user only about an authority conflict'* ]] \
+    || fail "the plan conductor asks about the change the user just ordered"
+  [[ "$verdict" == *'For an `adr` Decision or a `rule` clause, those words must address that decision or clause.'* ]] \
+    || fail "any request can change a decision or a rule it never names"
+  [[ "$verdict" == *'No match → an authority conflict: report it and wait for the user'"'"'s decision before any write to that clause.'* ]] \
+    || fail "a break nobody ordered can rewrite the document"
+  [[ "$verdict" == *'MUST NOT treat a newer commit date, a passing test, or a commit message as authority'* ]] \
+    || fail "the code can prove itself right"
+  [[ "$actualize" == *'Apply every **correction** first, without a question'*'A cut, a removal, a relation, a status change, and a migration are never corrections.'* ]] \
+    || fail "the fix batch asks about corrections, or hides a removal among them"
+  [[ "$merge" == *'budget: 1 — one list of every authority conflict in scope'* ]] \
+    || fail "closeout asks once per document again"
 }
 
 @test "durable-context selection asks once, never writes unauthorized, and never accepts its own drafts" {
@@ -132,7 +160,7 @@ gate_of() {
   [[ "$sel" == *'no rejected alternative, THEN propose a `rule`, not an `adr`'* ]] || fail "the selection sends a choice with no alternative to an adr"
   [[ "$sel" == *'does not record the reason of a choice, THEN propose no document; report the rationale as an open gap'* ]] || fail "the selection can invent a rationale"
   [[ "$sel" == *'Never select a `journey`.'* ]] || fail "the selection can produce a journey"
-  [[ "$capture" == *'blocking: every write was authorized at the preview before the call.'* ]] || fail "capture writes without authorization"
+  [[ "$capture" == *'blocking: every write but a correction was authorized at the preview before the call.'* ]] || fail "capture writes without authorization"
   [[ "$capture" == *'blocking: no document created at this gate was offered for acceptance in this invocation.'* ]] \
     || fail "capture accepts the drafts it just created"
   [[ "$sel" == *'The preview is the capture offer; a decline writes nothing.'* ]] \

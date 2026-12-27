@@ -44,10 +44,10 @@ Run after context resolution, before any question and any document creation:
    actualize instrument in callable mode (`skills/_shared/tracks/actualize.md`,
    entry `actualize.scope`, pre-filled scope), or mark each dependent claim
    `[assumption]` and continue.
-3. IF accepted canon contradicts a claim, THEN report the authority conflict
-   before any verdict or write, per `skills/_shared/verdict-contract.md`. An
-   extension that contradicts no accepted clause is an `amend` claim on its
-   owner, not a conflict.
+3. IF accepted canon contradicts a claim, THEN settle the side per rule 2 of
+   `skills/_shared/verdict-contract.md` before any write, and ask the user only
+   about an authority conflict. An extension that contradicts no accepted clause
+   is an `amend` claim on its owner, not a conflict.
 4. Run the document-need test on each claim with an action other than `none`:
    name the future reader task, the missing content kind, the owning type or
    existing owner, the evidence, and why no existing document holds it. A

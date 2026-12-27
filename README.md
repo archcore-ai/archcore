@@ -223,7 +223,7 @@ A change to a document is a diff in a pull request, like a change to code. This 
 | Kinds of context | Mixed in the chat | Mixed in one file | Specs, decisions, rules, plans, and guides, each in its own type |
 | Checked against code | No | No | `/archcore:review` before merge |
 
-The trade-offs are real. The documents are files that your team reviews and keeps current, like code. A small fix gets no documents, so Archcore adds little to a project that has only small fixes. A single `CLAUDE.md` is still enough for a small repo with few rules.
+The trade-offs are real. The documents are files in your repo: the agent corrects them together with the code, and your team reviews both. A small fix gets no documents, so Archcore adds little to a project that has only small fixes. A single `CLAUDE.md` is still enough for a small repo with few rules.
 
 ---
 

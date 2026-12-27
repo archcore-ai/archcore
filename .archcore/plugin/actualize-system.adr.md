@@ -21,11 +21,11 @@ Staleness surfaced only in a manual audit or when someone read an outdated docum
 
 ## Decision
 
-Add a three-layer detection system that surfaces staleness at increasing depth, built on the existing hook, skill, and relation-graph infrastructure. All detection is informational. It never blocks and never modifies a document without confirmation.
+Add a three-layer detection system that surfaces staleness at increasing depth, built on the existing hook, skill, and relation-graph infrastructure. All detection is informational: it never blocks and never modifies a document. A fix waits for user confirmation, except a correction of a statement that the user's own change made wrong (`requested-change-approves-its-corrections.adr`, 2026-12-28).
 
 - **Layer 1, passive, at SessionStart.** The CLI session-start recap carries a git-based check that compares code changes since the last `.archcore/` modification against document references (`cli-owns-layers-4-5.adr`). It runs inside the SessionStart budget and degrades to a skip when git is unavailable.
 - **Layer 2, reactive, at PostToolUse.** After `update_document` succeeds, the CLI post-tool-use handler warns about documents that point at the updated one through `implements`, `depends_on`, or `extends`. `related` is excluded because it is too loose and would add noise.
-- **Layer 3, deep, on demand.** `/archcore:review` with staleness wording (for example `/archcore:review are docs out of date`) runs three dimensions together: code-to-doc drift, doc-to-doc cascade, and temporal staleness (drafts older than 30 days, accepted plans past their deadline, rejected documents in active chains). It offers assisted fixes through `update_document`, each behind user confirmation.
+- **Layer 3, deep, on demand.** `/archcore:review` with staleness wording (for example `/archcore:review are docs out of date`) runs three dimensions together: code-to-doc drift, doc-to-doc cascade, and temporal staleness (drafts older than 30 days, accepted plans past their deadline, rejected documents in active chains). It applies corrections through `update_document`, and offers every other fix in one list behind user confirmation.
 
 The layers follow `four-command-palette.adr`: Layer 3 ships as a mode of `review`, not as a separate `/archcore:actualize` skill.
 

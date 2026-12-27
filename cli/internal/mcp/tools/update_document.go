@@ -19,40 +19,40 @@ import (
 // NewUpdateDocumentTool returns the tool definition for update_document.
 func NewUpdateDocumentTool() mcp.Tool {
 	return mcp.NewTool("update_document",
-		mcp.WithDescription(`Update an existing document in the .archcore/ knowledge base.
+		mcp.WithDescription(`Update an .archcore/ document. Read it with get_document first.
 
-Confirm the intended changes with the user if possible. Read the current content with get_document first.
+When the user's change makes a local document wrong, accepted or not, correct that part without asking and keep the status. A reversed decision gets a new adr that supersedes the old one, whose status stays. Ask before breaking an accepted rule or decision the user did not address. If the user did not order the new behavior, fix the code, not the document.
 
-Update any combination of title, status, tags, surface (spec only), and content or edits (not both); omitted fields stay unchanged. To change part of the body, pass edits: only the changed text is sent.
+Omitted fields stay. For part of the body, pass edits.
 
-Returns: JSON with the document fields and warnings; a warning never blocks the write.`),
+Returns: JSON with document fields and warnings (never blocking).`),
 		mcp.WithString("path",
 			mcp.Description("Document path a tool or hook returned; do not construct one."),
 			mcp.Required(),
 		),
 		mcp.WithString("title",
-			mcp.Description("New frontmatter title."),
+			mcp.Description("New title."),
 		),
 		mcp.WithString("status",
 			mcp.Description("New status."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",
-			mcp.Description("New Markdown body; replaces everything after the frontmatter. Not with edits."),
+			mcp.Description("New Markdown body; replaces everything after the frontmatter."),
 		),
 		mcp.WithArray("edits",
 			mcp.Description("Exact-match replacements applied in order to the body. Each old_string must occur once; if any fails, nothing is written. Not with content."),
 			mcp.Items(map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"old_string": map[string]any{"type": "string", "description": "Exact text from get_document; must match once."},
-					"new_string": map[string]any{"type": "string", "description": "Replacement; empty deletes old_string."},
+					"old_string": map[string]any{"type": "string", "description": "Exact text from get_document."},
+					"new_string": map[string]any{"type": "string", "description": "Replacement; empty deletes."},
 				},
 				"required": []string{"old_string", "new_string"},
 			}),
 		),
 		mcp.WithString("surface",
-			mcp.Description("Spec only. Sets the surface key and keeps the body."),
+			mcp.Description("Spec only; keeps the body."),
 			mcp.Enum(templates.SpecSurfaces()...),
 		),
 		mcp.WithArray("tags",

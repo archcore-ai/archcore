@@ -7,7 +7,7 @@ next: closeout.merge
 
 gate: closeout.merge
 skip_when: no scoped document's claims diverge from the branch result
-budget: 1 question per document awaiting an update
+budget: 1
 taxonomy: Terminology & Consistency, Misc / Placeholders
 produces: none
 next: closeout.accept

@@ -159,7 +159,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
   [[ "$actualize" == *'a `spec` without `surface` when the version gate in `skills/_shared/spec-contract.md` returns `yes`'* ]] || { fail "check 8 does not gate the surface migration line on the version gate"; return 1; }
   gate=$(sed -n '/^### gate: actualize.fix/,$p' "$PLUGIN_ROOT/skills/_shared/tracks/actualize.md" | tr '\n' ' ' | tr -s ' ')
   [[ "$gate" == *'no cut passed the cut test, no relation candidate became an `add` line'* ]] || { fail "actualize.fix skips the add lines"; return 1; }
-  [[ "$gate" == *'Purpose: '*'cuts, `add` lines, hung-plan removals'*'- trigger: a `spec-wrong` finding, a cut, an `add` line, or a migration line awaits'*'`add` lines, and migration lines included, is one confirmation'*'adds relations via `add_relation`; it creates no document'*'added relations, declined lines'* ]] || { fail "actualize.fix does not name relations in each field"; return 1; }
+  [[ "$gate" == *'Purpose: '*'cuts, `add` lines, hung-plan removals'*'- trigger: a `spec-wrong` finding that is no correction, a cut, an `add` line, or a migration line awaits'*'`add` lines, and migration lines included, is one confirmation'*'adds relations via `add_relation`; it creates no document'*'corrections, applied fixes, added relations, declined lines'* ]] || { fail "actualize.fix does not name relations in each field"; return 1; }
   grep -Fq '`mcp__archcore__remove_document`, or `mcp__archcore__add_relation`, per the `actualize.fix` gate' "$PLUGIN_ROOT/skills/review/SKILL.md" || { fail "review applies no add line"; return 1; }
 }
 
