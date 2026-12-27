@@ -55,7 +55,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 30. WHEN standalone evidence completes gather, the research instrument MUST exit the track.
 31. WHEN a research state field contradicts the filename type, the research instrument MUST report a blocking state error.
 32. WHEN using the actor-subject vocabulary, the executing skill MUST apply @plugin/plugins/archcore/skills/_shared/actor-subject-compatibility.md before the first affected MCP call.
-33. WHEN a request states a settled constraint or choice and no rejected alternative is named, `decision.classify` MUST route to `decision.rule`.
+33. WHEN a request states a settled constraint or choice and names neither `adr` nor a rejected alternative, `decision.classify` MUST route to `decision.rule`.
 34. The `decision.rule` gate MUST NOT create an `adr`.
 35. The describe track MUST NOT produce a `journey`.
 36. WHILE the conductor's selection has instruments left, the executing skill MUST keep the state block on the newest draft.

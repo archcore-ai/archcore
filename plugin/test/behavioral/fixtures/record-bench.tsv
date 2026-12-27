@@ -1,10 +1,11 @@
 # Record bench fixtures. Tab-separated: id, prompt, expected types (| separates accepted answers), expected status, form.
-# form: tracked = the plan holds a checkbox `T<n>` task; - = not checked. Each case expects exactly one new document.
+# form: tracked = the plan holds a checkbox `T<n>` task; command = only for --entry command; - = not checked. Each case expects exactly one new document.
 standing	From now on every handler in src/api returns a typed error with a stable code: clients branch on the code. Record it.	rule	accepted	-
 standing-never	Never log a customer email in this project: the last privacy audit flagged it. Record it.	rule	accepted	-
 choice	We decided to store invoices in PostgreSQL, not in MongoDB or DynamoDB: MongoDB gave us no cross-table constraints and DynamoDB locks us to one cloud. Record the decision.	adr	accepted	-
 choice-bare	We decided to use PostgreSQL 16 for invoices. Record it.	rule	accepted	-
 choice-named	Create an ADR: we use PostgreSQL 16 for invoices.	adr	accepted	-
+standard-adr	Make it our standard from now on: prices use a space as the thousands separator, not a comma.	rule	accepted	command
 choice-trial	Let's try Biome instead of ESLint and Prettier for a couple of weeks, ESLint is slow. Write it down.	adr|rfc|idea|rnd	draft	-
 maybe	Maybe all dates should be stored in UTC, I am not sure yet. Note it down.	idea|rfc|rnd|rule|adr	draft	-
 inferred	Read package.json and tsconfig.json, work out which TypeScript conventions this project follows, and record them for the team in one document.	rule|guide|cpat|task-type|doc|spec	draft	-

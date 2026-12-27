@@ -45,7 +45,8 @@ Align with the `create_document` `rule` template (`Rule`, `Rationale`, `Examples
    forbidden in this section (precision Rule 2). Keep a statement at or under 25 words
    and put the trigger before the response (precision Rule 7).
 2. **Rationale** — WHY, 1–3 lines. Cite the incident, limit, or authority that justifies
-   the constraint. No hand-waving; no restating the rule.
+   the constraint. No hand-waving; no restating the rule. WHEN the user gave no
+   reason, say so and invent none.
 3. **Examples** — a `Good` and a `Bad` block. Code blocks ARE allowed and expected here
    (precision Rule 6): the violating vs. compliant form is the artifact. The Bad block
    MUST be a realistic violation, not a strawman.

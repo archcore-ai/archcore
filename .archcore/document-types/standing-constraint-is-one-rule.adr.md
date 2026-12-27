@@ -29,6 +29,7 @@ Adopted one document per settled statement (user choice, 2026-12-26). When the u
 - A decision that both rejects an alternative and binds future work stays one `adr`; the standard cascade still offers its `rule` after confirmation.
 - The CLI no longer reports an `adr` with one alternative. An alternative without a stated reason is still reported.
 - An `adr` the user requests by type with no alternative is created without a question and states that none was named.
+- A choice the user states without a reason is still one `rule`, created without a question. Its Rationale states that the user gave none.
 - An import records a choice with no recorded reason as a `rule` even over a rejected option, because the `adr` contract needs that reason and an import asks no question.
 - The measured effect is in `delta-routing-bench.doc`, section Record bench.
 - Existing `adr` documents that hold only a constraint stay as they are.

@@ -1011,11 +1011,15 @@ One action per task. When its check passes, mark the task ` + "`[x]`" + ` and wr
 
 1. [ ] T1 [First task — one action, one place]
 
+   - files: [@path of each file the task changes]
+   - covers: [Spec clauses, or none]
    - done when: [Check and its expected result]
    - proof: —
 
 2. [ ] T2 [Second task]
 
+   - files: [@path of each file the task changes]
+   - covers: [Spec clauses, or none]
    - done when: [Check and its expected result]
    - proof: —
 

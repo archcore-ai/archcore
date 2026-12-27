@@ -129,16 +129,20 @@ $hits"
 
 @test "a settled statement becomes one rule, and an adr only with a rejected alternative" {
   local track="$PLUGIN_ROOT/skills/_shared/tracks/decision.md"
-  grep -F -q '`decision.rule` when the statement is settled and no rejected alternative is named; `decision.adr` when one is named;' "$track" \
+  grep -F -q '`decision.rule` when the request binds future work and only the `adr` exists, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named;' "$track" \
     || { fail "decision.classify does not split rule and adr by the rejected alternative"; return 1; }
   grep -F -q 'once the user names the chosen option, a settled statement' "$track" \
     || { fail "an answered open choice skips the rule and adr split"; return 1; }
   grep -F -q 'goes to `decision.rule` when only the `adr` exists' "$track" \
     || { fail "a standard over an existing adr exits without its rule"; return 1; }
+  grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    || { fail "the document skill does not show the rule over an existing adr"; return 1; }
   grep -F -q 'and no `adr` was created beside it' "$track" \
     || { fail "decision.rule may leave an adr beside the rule"; return 1; }
   grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \
     || { fail "the adr contract lets an author invent an alternative"; return 1; }
+  ! grep -nE '(rationale|why).*`adr`|JWT because.*`adr`' "$PLUGIN_ROOT/skills/_shared/spec-contract.md" | grep -v '`rule`' \
+    || { fail "the spec contract sends every reason to an adr"; return 1; }
 }
 
 @test "a stated decision is created accepted, a trial and an inference stay draft" {

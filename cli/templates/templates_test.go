@@ -636,7 +636,7 @@ func TestGeneratePlanTemplate(t *testing.T) {
 	// Numbered tasks under the phases, in the form session start reads progress from.
 	// StepSections names ## Tasks as the plan's step body, and the engine reads
 	// a step as a numbered item — a checkbox list made the cap unreachable.
-	for _, task := range []string{"\n1. [ ] T1 ", "\n2. [ ] T2 ", "\n   - proof: —\n"} {
+	for _, task := range []string{"\n1. [ ] T1 ", "\n2. [ ] T2 ", "\n   - files: ", "\n   - covers: ", "\n   - done when: ", "\n   - proof: —\n"} {
 		if !strings.Contains(template, task) {
 			t.Errorf("Plan template missing numbered task: %q", task)
 		}
