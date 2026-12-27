@@ -43,14 +43,14 @@ const (
 	// instructionsHeader is the full start-marker line, including the human note
 	// that steers manual edits outside the managed span. Its "block vN" must equal
 	// InstructionsBlockVersion; a test holds the two together.
-	instructionsHeader = instructionsMarkerStart + " managed by `archcore init`, block v3 — edit outside these markers"
+	instructionsHeader = instructionsMarkerStart + " managed by `archcore init`, block v4 — edit outside these markers"
 )
 
 // InstructionsBlockVersion numbers the format of instructionsBody. Bump it with
 // every change to the body: a session compares it with the version a committed
 // block carries and names the command that closes the gap
 // (managed-block-version-and-staleness-advisory.adr).
-const InstructionsBlockVersion = 3
+const InstructionsBlockVersion = 4
 
 // codexProjectDocBudget is how much AGENTS.md text Codex reads: every AGENTS.md
 // of a session shares 32 KiB, and the tail is dropped without a notice
@@ -86,11 +86,19 @@ const instructionsBody = "## Archcore — project context for this repo\n" +
 	"   applies to the code you will write. A rule that names no path reaches you this way.\n" +
 	"2. Before you state how this system behaves, search the topic. Cite the document,\n" +
 	"   or say that none exists.\n" +
-	"3. If an accepted document conflicts with the task, tell the user before you edit.\n" +
+	"3. If the task would break an accepted rule or decision that the user did not ask to\n" +
+	"   change, ask the user before you edit.\n" +
 	"4. If a search is empty, read `near_misses` and retry with fewer words before you\n" +
 	"   conclude that no document exists.\n" +
-	"5. When a decision is made (\"we'll use X\", \"from now on Y\"), record it.\n" +
-	"6. When a module, API, or system you touched has no document, offer to capture it.\n" +
+	"5. When the user settles a choice (\"we'll use X\", \"from now on Y\") or gives a reason or a\n" +
+	"   limit the code cannot show, record it in the document that owns the subject, or, if\n" +
+	"   later work must follow it, in a new one. A reversed decision gets a new document that\n" +
+	"   supersedes the old one, whose status stays.\n" +
+	"6. When the change the user ordered makes part of a document wrong, accepted or not,\n" +
+	"   correct that part with `update_document` in the same task and keep the status. If the\n" +
+	"   user did not order the new behavior, fix the code, not the document.\n" +
+	"7. Do steps 5 and 6 without asking or offering: the user's order covers them. Name each\n" +
+	"   document you wrote in one line of your reply.\n" +
 	"\n" +
 	"If the Archcore MCP tools are missing or fail to connect, tell the user once, then\n" +
 	"take the file route above. Do not write `.archcore/` files by hand.\n" +

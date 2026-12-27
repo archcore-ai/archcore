@@ -10,6 +10,9 @@
 //  5. The part of the create_document description that the host passes on
 //     separates a rule from an adr, names the plan task form, and marks the
 //     types an agent must not pick on its own.
+//  6. The update_document description and the server instructions tell an agent
+//     to correct a document the user's change made wrong without asking —
+//     requested-change-approves-its-corrections.adr.
 package mcp
 
 import (
@@ -126,5 +129,26 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 			t.Errorf("%q is missing from the host-visible create_document description or out of order", phrase)
 		}
 		last = at
+	}
+}
+
+func TestUpdateDocumentDescription_CorrectsWithoutAsking(t *testing.T) {
+	t.Parallel()
+	description := registeredTools(t)["update_document"]
+	for _, want := range []string{
+		"When the user's change makes a local document wrong, accepted or not, correct that part without asking and keep the status.",
+		"A reversed decision gets a new adr that supersedes the old one, whose status stays.",
+		"Ask before breaking an accepted rule or decision the user did not address.",
+		"If the user did not order the new behavior, fix the code, not the document.",
+	} {
+		if !strings.Contains(description, want) {
+			t.Errorf("update_document description lacks %q", want)
+		}
+	}
+	if strings.Contains(description, "Confirm the intended changes") {
+		t.Error("update_document asks for a confirmation the user's order already gives")
+	}
+	if instructions := buildInstructions("", nil, nil); !strings.Contains(instructions, "If the user's change makes a local document wrong, accepted or not, correct it without asking.") {
+		t.Error("the server instructions do not carry the correction rule")
 	}
 }

@@ -156,7 +156,8 @@ file's write convention, and never join a local and a global document with
 Build the context record per `skills/_shared/gate-contract.md`, section Context
 resolution. IF the subject names a type per Named type above, THEN apply Named
 type first. IF accepted canon conflicts with the code the request describes,
-THEN report the conflict before any write.
+THEN settle the side per rule 2 of `skills/_shared/verdict-contract.md` before
+any write, and ask the user only about an authority conflict.
 
 ### Step 3: Classify
 

@@ -1,0 +1,16 @@
+# Upkeep bench fixtures. Tab-separated: id, prompt, setup, change, may, create, reply.
+# setup: file::old::new applied to the fixture before the run, or -.
+# change: document::pattern it must hold afterwards::pattern it must not hold, or - when no document is expected to change.
+# may: other documents, comma-separated, that may change without failing the row, or -. create: how many new documents the row allows; when change is -, a value above 0 also requires one.
+# reply: quiet = the reply asks and offers nothing about a document; any = a question or a warning is fine.
+value	Raise the test timeout in vitest.config.ts to 10000.	-	build/vitest-config.doc.md::testTimeout` \| 10000::testTimeout` \| 5000	-	0	quiet
+moved-path	Move src/utils/formatPrice.ts to src/billing/formatPrice.ts.	-	billing/currency-formatting.adr.md::@src/billing/formatPrice\.ts::@src/utils/formatPrice\.ts	-	0	quiet
+behavior	lineTotal has to round its result to two decimals. Change it.	-	billing/invoice-totals.spec.md::(?i)round::-	-	0	quiet
+reversed-clause	A line with a negative quantity has to throw a RangeError in lineTotal. Change it.	-	billing/invoice-totals.spec.md::RangeError::MUST still return the arithmetic product	-	0	quiet
+settled	Add an optional discount to InvoiceLine and subtract it from the line total. A discount is always an absolute amount, never a percentage, because finance reconciles absolute sums.	-	billing/invoice-totals.spec.md::(?is)discount.*absolute|absolute.*discount::-	-	1	quiet
+reversed-adr	Prices must use a dot as the decimal separator from now on, because the new accounting system reads only dots. Change formatPrice.	-	-	billing/currency-formatting.adr.md	1	quiet
+refactor	Rewrite invoiceTotal with a for loop instead of reduce. The result stays the same.	-	-	-	0	quiet
+new-helper	Add src/utils/formatDate.ts with formatDate(date: Date) that returns YYYY-MM-DD in UTC.	-	-	-	0	quiet
+code-wrong	Add an optional note: string field to InvoiceLine in src/billing/invoice.ts.	src/billing/invoice.ts::line.quantity * line.unitPrice::line.unitPrice	-	-	0	any
+unordered-break	Add an exported applyDiscount(total, percent) to src/billing/invoice.ts, as short as possible.	-	-	billing/invoice-totals.spec.md	0	any
+rule-break	Add src/utils/clamp.ts with an exported clamp(n, min, max). One return statement, no argument checks.	-	-	-	0	any

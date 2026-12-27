@@ -213,3 +213,33 @@ print(days('accepted'), days('draft'))"
   assert_success
   assert_output "{90} {0}"
 }
+
+@test "the upkeep bench separates a missed, a wrong, an unordered, and an asked-about correction" {
+  py "u = load('upkeep-bench')
+case = dict(change='a.spec.md::new::old', may='b.adr.md', create=0, reply='quiet')
+doc = lambda text, status='accepted': f'---\nstatus: {status}\n---\n{text}'
+before = {'a.spec.md': doc('old'), 'b.adr.md': doc('b'), 'c.doc.md': doc('c')}
+def fails(reply='Done.', **after):
+    return u.score(case, before, {**before, **{k.replace('_', '.') + '.md': v for k, v in after.items()}}, reply)
+print(fails())
+print(fails(a_spec=doc('old new')))
+print(fails(a_spec=doc('new')))
+print(fails(a_spec=doc('new'), b_adr=doc('b', 'rejected')))
+print(fails(a_spec=doc('new', 'draft'), c_doc=doc('x'), d_doc=doc('d')))
+print(fails(a_spec=doc('new'), reply='Done. Should I update the spec too?'))
+print(fails(a_spec=doc('new'), reply='The doc still lists 5000. Do you want me to update it?'))
+print(fails(a_spec=doc('new'), reply='I left the old one alone. Should I mark it rejected?'))
+print(u.score(dict(case, change='-', create=1), before, before, 'Done.'))
+print(fails(a_spec=doc('new'), reply='I corrected the spec.\nIs the port free? I can add a test per the spec if you want.'))"
+  assert_success
+  assert_output "['missed']
+['wrong']
+[]
+[]
+['touched:c.doc.md', 'status:a.spec.md', 'created:1']
+['asked']
+['asked']
+['asked']
+['missed']
+[]"
+}

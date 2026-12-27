@@ -93,7 +93,7 @@ Over the branch scope, check both directions:
 
 3. Run the corpus check once over the documents directions 1 and 2 read, per actualize check 4 with its version gate (`archcore check <document> ...` on a supporting engine), and decide its findings by that check's table; a `spec-wrong` or `code-wrong` result is a drift signal.
 
-Each conflict finding carries exactly one verdict: `spec-wrong` (the document is stale), `code-wrong` (the code violates a document that still stands), or `ok` (the pair matches on inspection). Cite the evidence — changed files, modification dates, content markers — with every non-`ok` verdict. WHEN the code contradicts an accepted document, report an authority conflict per `skills/_shared/verdict-contract.md` and give the verdict after the user's decision.
+Each conflict finding carries exactly one verdict: `spec-wrong` (the document is stale), `code-wrong` (the code violates a document that still stands), or `ok` (the pair matches on inspection). Cite the evidence — changed files, modification dates, content markers — with every non-`ok` verdict. WHEN the code contradicts an accepted document, settle the side per rule 2 of `skills/_shared/verdict-contract.md`, and ask the user only about an authority conflict.
 
 On capture wording, skip plan matching and closeout; run the durable-context selection over the scope and continue at the Result section.
 
@@ -129,7 +129,7 @@ The durable-context selection follows `skills/_shared/durable-context-selection.
 
 - The `archcore-auditor` agent collects findings read-only: document inventory, relation graph, drift and coverage signals. The agent never questions the user (a subagent MUST NOT conduct an interview, per `skills/_shared/elicitation-contract.md`) and never writes.
 - Before delegating to the `archcore-auditor` agent, pass the absolute plugin root — the directory two levels above this `SKILL.md` — and the output of actualize check 4 — `archcore check`, or `check-references` on an older engine — which the agent cannot run without a shell. The agent reads `skills/_shared/relation-authoring.md` under that root, and `skills/_shared/tracks/actualize.md` under the same root.
-- The main thread confirms the fix batch with the user once and applies each confirmed line via `mcp__archcore__update_document`, `mcp__archcore__remove_document`, or `mcp__archcore__add_relation`, per the `actualize.fix` gate. The review skill MUST NOT edit code on this path — it reports a `code-wrong` finding without fixing it.
+- The main thread applies each correction of the `actualize.fix` gate without a question, confirms the remaining fix batch with the user once, and applies each confirmed line via `mcp__archcore__update_document`, `mcp__archcore__remove_document`, or `mcp__archcore__add_relation`, per the `actualize.fix` gate. The review skill MUST NOT edit code on this path — it reports a `code-wrong` finding without fixing it.
 
 ## Result
 

@@ -30,7 +30,10 @@ Out of scope: the rows of the pre-edit hint and of `for_path`; the recap budget 
 5. WHEN the writer adds a managed block to a file without one, the writer MUST insert the block before the existing content.
 6. WHEN the file already holds a managed block, the writer MUST replace that block in place.
 7. The managed block MUST tell the agent to read the project's rules before its first code edit in a session.
-8. The managed block MUST tell the agent to report a conflict with an accepted document before it edits.
+8. The managed block MUST tell the agent to ask before it breaks an accepted rule or decision that the user did not address.
+8a. The managed block MUST tell the agent to correct, without a question, a document that the ordered change makes wrong.
+8b. The managed block MUST tell the agent to fix the code, not the document, when the user did not order the new behavior.
+8c. The managed block MUST tell the agent to record, without a question, what the user settles in the task.
 9. WHEN the `archcore` CLI is absent, the plugin launcher MUST tell the agent to inform the user once and to read `.archcore/` as files.
 10. The session-start recap MUST NOT end with a pointer to the MCP server instructions as its only usage guidance.
 11. The writer MUST put the block-format version in the block header as `block vN`.
