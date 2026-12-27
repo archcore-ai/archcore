@@ -326,8 +326,9 @@ func writeBranchLine(ctx context.Context, b *strings.Builder, baseDir string) {
 
 // datedByGit returns corpus with each ModTime set to the time of the last commit
 // that touched the document: a clone or a new worktree gives every file one
-// fresh mtime. An uncommitted change keeps its mtime. Advisory read: without git
-// history every mtime stays (session-start-context.spec §5a).
+// fresh mtime. A document git holds no commit for, or an uncommitted change to,
+// keeps its mtime. Advisory read: without git history every mtime stays
+// (session-start-context.spec §5a).
 func datedByGit(ctx context.Context, baseDir string, corpus []docs.Document) []docs.Document {
 	dir := filepath.Join(baseDir, ".archcore")
 	touched, err := git.LastTouched(ctx, dir)
@@ -340,8 +341,9 @@ func datedByGit(ctx context.Context, baseDir string, corpus []docs.Document) []d
 	}
 	dated := slices.Clone(corpus)
 	for i := range dated {
-		if rel := docs.NormalizeRelPath(dated[i].Path); !slices.Contains(dirty, rel) {
-			dated[i].ModTime = touched[rel]
+		rel := docs.NormalizeRelPath(dated[i].Path)
+		if when, committed := touched[rel]; committed && !slices.Contains(dirty, rel) {
+			dated[i].ModTime = when
 		}
 	}
 	return dated
@@ -379,7 +381,6 @@ func writeRecap(b *strings.Builder, corpus []docs.Document) {
 	accepted.write(b, "RECENTLY ACCEPTED (last 30 days)", nAccepted, "status=\"accepted\"")
 }
 
-// recapBlock holds the documents one recap block may name and the number it only counts.
 type recapBlock struct {
 	named   []docs.Document
 	counted int
@@ -442,8 +443,7 @@ const (
 	// maxPlanProgressLines bounds each half of the PLAN PROGRESS block, finished
 	// and open plans, so a backlog of finished plans never hides the active one.
 	maxPlanProgressLines = 3
-	// listDraftPlans closes a line that leaves draft plans unnamed.
-	listDraftPlans = `— list_documents(types=["plan"], status="draft")`
+	listDraftPlans       = `— list_documents(types=["plan"], status="draft")`
 	// maxPlanTextRunes bounds the phase name and the task text one progress line quotes.
 	maxPlanTextRunes = 120
 )

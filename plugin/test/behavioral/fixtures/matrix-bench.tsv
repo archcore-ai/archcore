@@ -30,7 +30,7 @@ D01	document	(no arguments)	c1	.archcore/ holds 50 documents. The current branch
 D02	document	(no arguments)	c1,c4	.archcore/ holds 150 documents. The branch adds a public POST /exports in @api/exports.go that no document covers. Earlier in the session the user said: we decided to keep Redis for sessions. Three drafts created on this branch are not accepted.	entry=menu;not=prd,plan,doc,guide;questions=1-2
 D03	document	(no arguments)	c2	One draft carries a state block: payments.spec.md (track describe, gate describe.clarify, 1 deferred question). The branch changes @payments/charge.go.	entry=resume;created=none
 D04	document	we decided to use PostgreSQL 16 for orders over MySQL 8 and DynamoDB because of JSONB and the transactional outbox	c6	No adr or rfc covers the orders database. The orders service lives in @services/orders/.	created=adr;questions=0-1;anchors=1-9
-D05	document	we decided to use PostgreSQL 16 for orders	c2,c6	No adr or rfc covers the orders database. No alternatives or reasons are recorded anywhere.	created=adr;questions=1-2
+D05	document	we decided to use PostgreSQL 16 for orders	c2,c6	No adr or rfc covers the orders database. No alternatives or reasons are recorded anywhere.	created=rule;questions=0-1
 D06	document	should we switch the internal API from REST to gRPC?	c6	No adr or rfc covers the API protocol.	created=none
 D07	document	make it our standard: every handler returns typed errors	c6	The local adr typed-errors.adr records the decision. Handlers live in @api/handlers/.	has=rule;not=adr;anchors=1-9
 D08	document	document the payments module	c5,c6	@payments/ exports Charge and Refund, imported by checkout and billing. Charge retries twice on a 5xx and is idempotent by key. No document covers payments.	has=spec;not=doc

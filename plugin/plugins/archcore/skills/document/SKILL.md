@@ -62,7 +62,7 @@ carries no Declared Delta).
 - "We decided to go with microservices" — settled decision
 - "Record the decision to use PostgreSQL"
 - "Document why we chose JWT over sessions"
-- "From now on every handler returns typed errors" — one `rule`; with a rejected alternative ("pnpm, not npm, because…"), one `adr`
+- "We decided to use PostgreSQL", "from now on every handler returns typed errors" — one `rule`; with a rejected alternative ("pnpm, not npm, because…"), one `adr`
 - "Draft an RFC for switching from REST to gRPC"
 - "Should we switch to Kubernetes?" — open choice: one question offers an `adr`, an `rfc` (resolved into an `adr` later), or investigating first
 - "We accepted the proposal — resolve the RFC" — proposal resolution

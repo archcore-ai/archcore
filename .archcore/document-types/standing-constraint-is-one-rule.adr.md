@@ -1,5 +1,5 @@
 ---
-title: "A Standing Constraint Becomes One Rule, and an ADR Needs a Rejected Alternative"
+title: "A Settled Statement Becomes One Rule, and an ADR Needs a Rejected Alternative"
 status: accepted
 tags:
   - "component:cli"
@@ -14,16 +14,18 @@ Field corpora on 2026-12-26 held 272 `adr` documents against 112 `rule` document
 
 ## Decision
 
-Adopted one document per statement: a constraint on future work becomes one `rule` that carries its reason, and an `adr` records a settled choice over an alternative the user or the evidence names (user choice, 2026-12-26). The gate `decision.rule` in `@plugin/plugins/archcore/skills/_shared/tracks/decision.md` creates the `rule` with no `adr` beside it. The `create_document` description in `@cli/internal/mcp/tools/create_document.go` states the same choice and separates the types an agent creates only when the user or a skill asks.
+Adopted one document per settled statement (user choice, 2026-12-26). When the user or the evidence names a rejected alternative, the document is an `adr`. Otherwise the document is a `rule` that carries its reason, for a constraint and for a bare choice ("we decided to use X") alike. The gate `decision.rule` in `@plugin/plugins/archcore/skills/_shared/tracks/decision.md` creates the `rule` with no `adr` beside it. The `create_document` description in `@cli/internal/mcp/tools/create_document.go` states the same choice and separates the types an agent creates only when the user or a skill asks.
 
 ## Alternatives Considered
 
 1. Keep the `adr` first and offer the `rule` as its cascade — rejected because the pair costs a confirmation and two documents for one statement, and the obligation reached the reader only through the second one.
 2. Remove the rarely created types — rejected because a type in a separate list costs a description line, while removal breaks the documents that exist.
-3. A target share for each type — rejected because a share says nothing about whether one document answers a reader's question.
+3. Ask for the alternative when a stated choice names none — rejected because the question costs an exchange for a fact the user left out, and a headless run cannot answer it.
+4. A target share for each type — rejected because a share says nothing about whether one document answers a reader's question.
 
 ## Consequences
 
+- A standard over an existing local `adr` creates the `rule` that `implements` that `adr`.
 - A decision that both rejects an alternative and binds future work stays one `adr`; the standard cascade still offers its `rule` after confirmation.
 - The CLI no longer reports an `adr` with one alternative. An alternative without a stated reason is still reported.
 - The measured effect is in `delta-routing-bench.doc`, section Record bench.

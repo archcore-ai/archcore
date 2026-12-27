@@ -98,7 +98,7 @@ gate_of() {
 @test "decision.classify routes an existing adr or open rfc instead of failing its entry condition" {
   local classify
   classify=$(gate_of "$TRACKS/decision.md" decision.classify)
-  [[ "$classify" == *'a local `adr` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced decision'* ]] \
+  [[ "$classify" == *'a local `adr` or `rule` the request would replace ("switch to", "replace", "we moved to") → record it as the replaced document'* ]] \
     || fail "\"should we switch to Y\" over an existing adr has no route"
   [[ "$classify" == *'a local `adr` that already records the same choice → report it and exit without a write'* ]] \
     || fail "a duplicate decision has no defined outcome"
@@ -106,6 +106,8 @@ gate_of() {
     || fail "an open rfc on the topic blocks classification"
   [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local `adr` that `decision.classify` recorded as replaced'* ]] \
     || fail "a replacing adr does not link the replaced one"
+  [[ "$(gate_of "$TRACKS/decision.md" decision.rule)" == *'`supersedes` → the replaced local `rule`'* ]] \
+    || fail "a replacing rule does not link the replaced one"
   [[ "$(gate_of "$TRACKS/decision.md" decision.cascade)" == *'the spec passes the user-owned choice check of `sdd.design`'* ]] \
     || fail "the architecture cascade creates a spec past an open user-owned choice"
 }

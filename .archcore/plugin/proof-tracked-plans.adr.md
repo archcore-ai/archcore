@@ -15,7 +15,7 @@ A field audit of 94 plans across 19 repositories found that about 70% of the liv
 
 ## Decision
 
-Adopted the proof-tracked plan form of `@plugin/plugins/archcore/skills/_shared/plan-contract.md`: a plan whose `## Tasks` holds a `[ ] T<n>` task details only the frontier phase, each task names its files, covered spec clauses, and one check, a checked task counts as done only with a `proof: <check> @ <commit sha>` line, a spec specified ahead of code carries a check map that names checks only, and a plan without a `[ ] T<n>` task keeps the legacy behavior in every skill and hook.
+Adopted the proof-tracked plan form of `@plugin/plugins/archcore/skills/_shared/plan-contract.md`: a plan whose `## Tasks` holds a `[ ] T<n>` task details only the frontier phase, each task names its files, covered spec clauses, and one check, a checked task counts as done only with a `proof: <check> @ <commit sha>` line, a spec specified ahead of code carries a check map that names checks only, and a plan without a `[ ] T<n>` task keeps the legacy behavior in every skill; the session start counts it as not tracked while it is a `draft`.
 
 ## Alternatives Considered
 
@@ -27,14 +27,14 @@ Adopted the proof-tracked plan form of `@plugin/plugins/archcore/skills/_shared/
 
 ## Consequences
 
-- A plan with a `[ ] T<n>` task in Tasks shows its frontier and next task in the session-start context; a legacy plan shows nothing new. [expected]
+- A plan with a `[ ] T<n>` task in Tasks shows its frontier and next task in the session-start context; a legacy draft plan only adds to the `not tracked` count.
 - `closeout.verify` judges a checked task without a valid proof as unfulfilled, so `closeout.discharge` keeps that plan in the corpus.
 - Recognition needs `T<n>` after the checkbox, so an existing plan with `1. [x] …` tasks stays legacy.
 - The precision scan is unchanged and counts `[`, `]`, and `T<n>` as words; the contract caps a task line at 17 words after `T<n>`, and the blank line after each task line keeps its detail list out of the count on every CLI version.
 - A task is checked only after its change is committed; the closeout track still neither stages files nor creates commits.
 - The proof commit lives only in the plan; the spec check map names the check, so the sha has one owner.
 - A CLI older than this change renders no progress line; every rule still holds through the skills, so the plugin needs no version gate.
-- A plan created through `create_document` with empty content still receives the legacy template and stays a legacy plan.
+- A plan created through `create_document` with empty content receives a template in the proof-tracked form.
 - The revert probe stays an opt-in step in a temporary copy of the repository, a clone or a worktree, after the user confirms it.
 - The proof form is pinned: `proof: <check> @ <commit sha>`, with nothing after the sha. The session-start `PLAN PROGRESS` header names the form, and the CLI counts a proof in another form as a claim. The CLI also reads that form at the end of the task line, because agents without the skill wrote it there: 38 checked tasks of a field corpus did not count for that reason on 2026-12-26. In trial runs without the skill, the implementing agent wrote `<sha>; <note>`.
 - Leaving this form costs a plugin revert and a CLI release that drops `PLAN PROGRESS`. No corpus migration is needed: a proof-tracked plan reads as a numbered task list to a legacy skill, and a released CLI keeps the header only for plans with a `[ ] T<n>` task.

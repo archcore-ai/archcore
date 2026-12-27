@@ -150,6 +150,9 @@ func TestBuildSessionContext_TruncationIsNamed(t *testing.T) {
 func TestBuildSessionContext_OrdersByCommitTime(t *testing.T) {
 	t.Parallel()
 	base := testsupport.NewGitRepo(t, setupArchcoreDir(t))
+	if err := os.WriteFile(filepath.Join(base, ".gitignore"), []byte(".archcore/private/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	writeRecapDoc(t, base, "z-old.spec.md", "Old", "draft", 0)
 	writeRecapDoc(t, base, "z-old-accepted.adr.md", "Old Accepted", "accepted", 0)
 	writeRecapDoc(t, base, "z-edited.adr.md", "Edited", "accepted", 0)
@@ -158,6 +161,7 @@ func TestBuildSessionContext_OrdersByCommitTime(t *testing.T) {
 	testsupport.GitCommit(t, base, "second")
 	writeRecapDoc(t, base, "m-uncommitted.rule.md", "Uncommitted", "draft", 2*time.Hour)
 	writeRecapDoc(t, base, "z-edited.adr.md", "Edited Now", "accepted", 0)
+	writeRecapDoc(t, base, "private/ignored.adr.md", "Ignored", "accepted", time.Hour)
 
 	ctx, _ := buildSessionContext(bg(), base)
 
@@ -169,6 +173,7 @@ IN PROGRESS (draft, newest first):
 
 RECENTLY ACCEPTED (last 30 days):
   - .archcore/z-edited.adr.md — "Edited Now"
+  - .archcore/private/ignored.adr.md — "Ignored"
 `
 	if !strings.Contains(ctx, want) {
 		t.Errorf("recap order differs, want %s\nctx=%s", want, ctx)

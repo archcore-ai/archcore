@@ -189,7 +189,7 @@ investigation. Failure recovery and edge ordering belong to
 
 ### State lifecycle
 
-1. The draft artifact is the only carrier of track state.
+1. The draft artifact is the only carrier of track state; a document created `accepted` carries no state block.
 2. The executing skill MUST NOT hold track state in session memory or in a side file.
 3. WHEN a gate closes, the executing skill MUST persist accepted answers and the state block in one `update_document` call.
 4. WHEN all blocking exit checks pass, the executing skill MUST advance the `gate` field to the next stage.

@@ -9,9 +9,10 @@ Runs real model calls and costs money; nothing runs it automatically.
 Each run copies fixtures/context-bench/ and gives one headless Claude Code agent one row of
 fixtures/record-bench.tsv. The CLI and the plugin come from this checkout, or from REF for a
 baseline. --entry plain sends the row as written, so the tool descriptions decide; --entry command
-puts /archcore:document in front of it, so the skill decides. A row passes when the agent created
-exactly one document and its type, status, and form match the row. The document files are scored,
-not the reply. RECORD_BENCH_OUTPUT_DIR keeps the runs (default: $TMPDIR/record-bench).
+puts /archcore:document in front of it, so the skill decides, and leaves out the plan row, which
+belongs to /archcore:plan. A row passes when the agent created exactly one document and its type,
+status, and form match the row. The document files are scored, not the reply.
+RECORD_BENCH_OUTPUT_DIR keeps the runs (default: $TMPDIR/record-bench).
 """
 import argparse, collections, concurrent.futures as cf, contextlib, glob, json, os, re, shutil, subprocess, sys, time
 
@@ -94,7 +95,7 @@ def main():
     a = ap.parse_args()
     if a.action == "report":
         return report(a.dirs)
-    cases = load_cases(a.only)
+    cases = [c for c in load_cases(a.only) if a.entry == "plain" or c["form"] != "tracked"]
     if not cases or a.reps < 1:
         sys.exit("no case selected; check --only and --reps")
     run_dir = os.path.join(OUT, f"{a.ref or 'checkout'}-{a.entry}-{a.model}-{time.strftime('%m%d-%H%M%S')}".replace("/", "_"))

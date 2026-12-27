@@ -37,6 +37,6 @@ gate: decision.cascade
 skip_when: the track produced an rfc, or the ADR content matches neither signal set below
 budget: 1
 taxonomy: Constraints & Tradeoffs, Integration & External Dependencies, Completion Signals
-produces: rule and guide (standard cascade), or spec and plan (architecture cascade); when the decision describes a before/after code-pattern shift, the executing skill MAY create a cpat before the rule accepted or draft
+produces: rule and guide (standard cascade), or spec and plan (architecture cascade); when the decision describes a before/after code-pattern shift, the executing skill MAY create a cpat before the rule accepted or draft for a rule or cpat; draft for a guide, spec, or plan
 next: end
 

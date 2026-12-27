@@ -27,15 +27,15 @@ func NewCreateDocumentTool() mcp.Tool {
 	return mcp.NewTool("create_document",
 		mcp.WithDescription(`Create a document in the .archcore/ knowledge base.
 
-Search first to avoid a duplicate. Capture durable knowledge, not notes, chat logs, or speculation.
+Search first for a duplicate. Capture durable knowledge, not notes, chat logs, or speculation.
 
 Document types (core sections; omit content for the full template):
-  rule — Constraint on future work, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
-  adr — Settled choice over a named alternative; never invent one · sections: Context, Decision, Alternatives, Consequences
+  rule — Settled constraint or choice, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
+  adr — Settled choice over an alternative the user named; none named: write a rule · sections: Context, Decision, Alternatives, Consequences
   rfc — Open choice · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
   spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature · sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
   plan — Two or more dependent tasks · sections: Goal, Tasks, Acceptance Criteria, Dependencies · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
-  guide — Step-by-step howto · sections: Prerequisites, Steps, Verification, Common Issues
+  guide — How-to · sections: Prerequisites, Steps, Verification, Common Issues
   doc — Reference material (tables, glossaries) · sections: Overview, Content, Examples
 Types to create only when the user or a skill asks:
   prd — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification

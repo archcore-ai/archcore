@@ -40,8 +40,9 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
    report their count in `CORPUS`.
 5. The builder MUST limit `RECENTLY ACCEPTED` to documents modified within the
    last 30 days.
-5a. The builder MUST date a document by the last commit that touched it, and an
-    uncommitted change by its modification time.
+5a. The builder MUST date a document by the last commit that touched it, except
+    that an uncommitted change or a document git does not track keeps its
+    modification time.
 5b. The builder MUST count an `idea` and a `research` in the omitted number of
     their block and MUST NOT name them there.
 6. WHEN the staleness advisory has fired for a project within 24 hours, the
@@ -94,9 +95,9 @@ the managed-block advisory when due; `EXISTING TAGS`; `DOCUMENT RELATIONS`.
   change to the wrapper would break that splice with no error anywhere.
 - Constraint: behaviors 21 and 21a hold separate caps, so a backlog of finished
   plans never hides the active plan.
-- Constraint: the commit walk of clause 5a reads the newest 500 commits that
+- Constraint: the commit walk of clause 5a reads the newest 2000 commits that
   touched `.archcore/` (`maxTouchCommits` in @cli/internal/git/git.go). A document
-  last touched earlier sorts last. A field repository with 660 such commits
+  last touched earlier keeps its modification time. A field repository with 660 such commits
   answered in 70 ms on 2026-12-26.
 - Invariant: clause 5a exists because a clone or a new worktree gives every file
   one modification time, and the order then followed the path: in a fresh clone of

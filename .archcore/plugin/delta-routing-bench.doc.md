@@ -53,20 +53,22 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 
 ### Record bench
 
-`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:document`, and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with the revision before it.
+`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:document`, and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with `8dc9ed65`, the revision before it, at three repetitions per case. The commands are `record-bench.py run --entry <entry>` and the same command with `--ref 8dc9ed65`.
 
 | Entry | Case | Before | After |
 | --- | --- | --- | --- |
 | plain | standing constraint (2 cases) | 1 of 6 | 6 of 6 |
-| plain | stated choice with alternatives | 1 of 3 | 3 of 3 |
+| plain | choice over named alternatives | 1 of 3 | 3 of 3 |
+| plain | choice with no alternative named | 0 of 3 | 3 of 3 |
 | plain | plan in the tracked form | 0 of 3 | 3 of 3 |
-| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 11 of 12 |
-| command | standing constraint and stated choice (3 cases) | 0 of 6 | 6 of 6 |
-| command | trial and doubt | 4 of 4 | 4 of 4 |
+| plain | trial, doubt, inference, spec ahead of code | 11 of 12 | 12 of 12 |
+| command | standing constraint (2 cases) | 0 of 6 | 6 of 6 |
+| command | choice, with and without a named alternative | 0 of 6 | 6 of 6 |
+| command | trial, doubt, inference, spec ahead of code | 12 of 12 | 12 of 12 |
 
-- The one failure after the change recorded "let's try" as an `accepted` `adr`. The baseline made the same error once.
-- A stated choice with no alternative ("we decided to use X") through the command gave an `adr` in 2 of 4 runs and a `rule` in 2 of 4. Neither invented an alternative. The set does not hold this case.
-- The matrix bench over D05, D06, D16, and D28, ten repetitions each, passed 13 of 40 before and 28 of 40 after. Every D05 and D06 failure after the change was a reply without reasoning (about 60 output tokens), and such replies failed both cases on both revisions. Compare output tokens before reading a drop as a regression.
+- An earlier run of the same wording recorded "let's try" as an `accepted` `adr` once in 3. The baseline made the same error once in 3.
+- The matrix bench over D02, D04 to D07, D14, D16, D19, and D28, eight repetitions each, passed 35 of 72 calls before and 58 of 72 after. The expected type of D05 changed with the decision.
+- A reply without reasoning (about 60 output tokens) failed D06 in every run on both revisions. Compare output tokens before reading a drop as a regression.
 
 ## Examples
 

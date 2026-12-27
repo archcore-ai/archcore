@@ -246,7 +246,6 @@ func compareMatched(a, b ContextRow) int {
 	return strings.Compare(a.Doc.Path, b.Doc.Path)
 }
 
-// compareStatus orders an accepted document before one that is not.
 func compareStatus(a, b docs.Document) int {
 	aAcc, bAcc := a.Status == templates.StatusAccepted, b.Status == templates.StatusAccepted
 	switch {

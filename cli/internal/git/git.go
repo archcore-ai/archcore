@@ -219,8 +219,8 @@ func DirtyFiles(ctx context.Context, dir string) ([]string, error) {
 }
 
 // maxTouchCommits bounds the walk of LastTouched. A field repository with 660
-// documentation commits answered in 70 ms, inside callTimeout.
-const maxTouchCommits = 500
+// documentation commits answered in 70 ms, so 2000 fit in callTimeout.
+const maxTouchCommits = 2000
 
 // LastTouched returns the commit time of the newest commit that touched each
 // file under dir, keyed by the path relative to dir. A file last touched before

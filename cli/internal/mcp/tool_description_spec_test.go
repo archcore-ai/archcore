@@ -111,8 +111,8 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 	visible := hostVisible(registeredTools(t)["create_document"])
 	last := -1
 	for _, phrase := range []string{
-		"rule — Constraint on future work, its reason inside, no adr beside it",
-		"adr — Settled choice over a named alternative; never invent one",
+		"rule — Settled constraint or choice, its reason inside, no adr beside it",
+		"adr — Settled choice over an alternative the user named; none named: write a rule",
 		"plan — Two or more dependent tasks",
 		`"1. [ ] T1 <action>"`,
 		`"- proof: <check> @ <commit sha>"`,

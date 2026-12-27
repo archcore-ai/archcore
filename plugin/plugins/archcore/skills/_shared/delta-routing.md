@@ -75,7 +75,7 @@ Run after context resolution, before any question and any document creation:
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
 | User path before a covering contract | `journey`; a confirmed example after the contract is a `scenario` |
 | Settled choice with alternatives and reasons named in the request or evidence | `adr` |
-| Constraint on future work, with no rejected alternative named | `rule` |
+| Settled choice or constraint, with no rejected alternative named | `rule` |
 | Open choice the team still debates | `rfc`, or a bounded `rnd` when evidence is missing |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
 | A market fact about the outside world | `research` through the research instrument |

@@ -22,9 +22,8 @@ type PlanProgress struct {
 }
 
 var (
-	planTaskRe  = regexp.MustCompile(`^\s*[0-9]+[a-z]?\.\s+\[([ xX])\]\s+(T[0-9]+[a-z]?\b.*)$`)
-	planProofRe = regexp.MustCompile(`^\s*-\s*proof:\s*(.*)$`)
-	// planInlineProofRe splits a proof written on the task line itself.
+	planTaskRe        = regexp.MustCompile(`^\s*[0-9]+[a-z]?\.\s+\[([ xX])\]\s+(T[0-9]+[a-z]?\b.*)$`)
+	planProofRe       = regexp.MustCompile(`^\s*-\s*proof:\s*(.*)$`)
 	planInlineProofRe = regexp.MustCompile(`^(.*)\s+proof:\s*(.*)$`)
 	planPhaseRe       = regexp.MustCompile(`^###\s+(.+?)\s*$`)
 	planSectionRe     = regexp.MustCompile(`^##\s+(.+?)\s*$`)
@@ -110,8 +109,8 @@ func readTaskLine(phases []planPhase, line string) []planPhase {
 			phases = append(phases, planPhase{name: "Tasks"})
 		}
 		task := planTask{checked: m[1] != " ", text: m[2]}
-		if inline := planInlineProofRe.FindStringSubmatch(task.text); inline != nil {
-			task.text, task.proven = inline[1], isProof(inline[2])
+		if m := planInlineProofRe.FindStringSubmatch(task.text); m != nil && (m[2] == "—" || isProof(m[2])) {
+			task.text, task.proven = m[1], m[2] != "—"
 		}
 		last := &phases[len(phases)-1]
 		last.tasks = append(last.tasks, task)
