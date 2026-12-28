@@ -124,6 +124,7 @@ The task coordinator reported on 2026-12-04 that a released v0.8.7 darwin_arm64 
 
 - The GitHub Release page shows 6 archives (4 `.tar.gz` for darwin and linux on amd64 and arm64, 2 `.zip` for windows on amd64 and arm64), `checksums.txt`, `install.sh`, and `install.ps1`.
 - `archcore --version` on the installed binary prints the tag, for example `v0.10.2`.
+- `gh attestation verify "$(command -v archcore)" -R archcore-ai/archcore` succeeds on the installed binary.
 - `main` carries only the exported plugin layout, and its four manifests carry the tag's version.
 - The install script succeeds on a clean macOS or Linux machine.
 - `install.ps1` succeeds on a clean Windows machine.
@@ -143,6 +144,7 @@ The related reference document on release infrastructure carries the full build 
 - A test job fails: nothing was published. Fix on `dev`, delete the tag as above, and tag the fixed commit.
 - `publish-opencode` fails: `main` already carries the new tree and `publish-cli` has not run. Fix the cause and re-run the tag's run. A version that npm already has is skipped, so the re-run does not fail on it.
 - `publish-cli` fails after `publish-opencode`: `main` already carries the new tree and npm already has the package. Fix the cause, delete the partial GitHub Release if one exists while keeping the tag, and re-run the failed job. GoReleaser replaces conflicting assets on a re-run (`release.replace_existing_artifacts` in @cli/.goreleaser.yaml).
+- Only the attestation step of `publish-cli` fails: the release is already public without an attestation. Re-run the failed job. It rebuilds the archives, replaces the assets, and attests the new files.
 - GoReleaser fails: check the syntax of @cli/.goreleaser.yaml, and run `goreleaser check` locally when the binary is available.
 - `install.sh` or `install.ps1` cannot find the release: confirm that the tag follows the `v*` pattern, for example `v1.0.0` rather than `1.0.0`.
 - The Windows zips are missing from the release: confirm that `format_overrides` in @cli/.goreleaser.yaml still maps `windows` to `zip`.
