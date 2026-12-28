@@ -137,6 +137,8 @@ The related reference document on release infrastructure carries the full build 
 
   Warning: deleting a pushed tag rewrites published state. Do it only while no GitHub Release exists for the tag.
 
+  The repository ruleset `Protect release tags` blocks the deletion of every `v*` tag. Disable the ruleset in the repository settings before the command, and enable it again after the command.
+
   ```bash
   git push origin :vX.Y.Z && git tag -d vX.Y.Z
   ```
