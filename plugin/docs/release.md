@@ -168,6 +168,10 @@ rules.
 
 ## Recovery
 
+The repository ruleset `Protect release tags` blocks the deletion and the move of
+every `v*` tag. To delete a tag, disable the ruleset in the repository settings,
+delete the tag, and enable the ruleset again.
+
 The workflow has no manual dispatch: the generated default branch carries no
 workflow files, so GitHub cannot offer one.
 
