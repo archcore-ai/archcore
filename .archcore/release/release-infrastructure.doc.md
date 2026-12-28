@@ -18,6 +18,10 @@ Two former names remain in circulation. `archcore-ai/cli` published CLI releases
 
 Builds target darwin, linux, and windows on amd64 and arm64, with `CGO_ENABLED=0` and the `-s -w` ldflags. Archives are `archcore_<os>_<arch>.tar.gz` for darwin and linux and `.zip` for windows. Every release also carries `checksums.txt`, `install.sh`, and `install.ps1`. The pipeline needs no signing keys and no notarization credentials.
 
+After GoReleaser publishes the release, `publish-cli` attests the six archives and the six bare binaries with `actions/attest`. The attestation is keyless: the job's `id-token: write` permission obtains a short-lived Sigstore certificate. The bare binaries are included so that `gh attestation verify` accepts an installed file. The installers and `archcore update` check only `checksums.txt`, not the attestation. @SECURITY.md states the user-facing procedure and the limits.
+
+Third-party actions are pinned to a commit SHA with the version in a comment, and GoReleaser is pinned to an exact version, because a release job can publish to every installed machine. The pins move by hand: Dependabot reads its configuration from the default branch, and the generated `main` carries no `.github/`. For the same reason the `govulncheck` job in @.github/workflows/cli-test.yml runs on pull requests and on `dev`, not on a schedule.
+
 Both installers and `archcore update` download `checksums.txt` on every run. Its download count is therefore a denoised proxy for real installer runs, while the archive count is the raw figure; see the install analytics ADR. `archcore --version` prints the version with a `v` prefix. A build without an injected version starts from `dev` and takes the module version from Go build info when one is recorded (`resolveVersion` in `@cli/main.go`).
 
 ### Version resolution

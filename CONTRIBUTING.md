@@ -64,4 +64,6 @@ Details and recovery steps: [`plugin/docs/release.md`](plugin/docs/release.md).
 
 ## Reporting problems
 
-Open an [issue](https://github.com/archcore-ai/archcore/issues) with the host, the output of `archcore --version`, and the plugin version from the host's plugin list.
+Report a vulnerability as [SECURITY.md](SECURITY.md) describes, not in a public issue.
+
+For any other problem, open an [issue](https://github.com/archcore-ai/archcore/issues) with the host, the output of `archcore --version`, and the plugin version from the host's plugin list.

@@ -2,3 +2,6 @@ archcore
 .claude/settings.local.json
 reference-materials/
 .claude/agents/
+
+# GoReleaser output. Untracked files make Go stamp the binary vcs.modified=true.
+/dist/

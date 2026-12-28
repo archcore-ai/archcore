@@ -37,7 +37,7 @@ done
 cp "$repo_root/README.md" "$output/README.md"
 # docs/promo.gif stays out: hosts clone this tree on every plugin update, and
 # README.md loads the GIF from the dev branch instead.
-for file in LICENSE NOTICE; do
+for file in LICENSE NOTICE SECURITY.md; do
   cp "$repo_root/$file" "$output/$file"
 done
 
