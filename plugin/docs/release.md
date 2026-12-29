@@ -42,9 +42,11 @@ lives under `cli/`.
    `dist/` with Bun.
 6. `publish-cli` runs after `publish-plugin` and `publish-opencode`, so a CLI
    release never installs an npm package that npm does not have. It runs
-   GoReleaser from `cli/`: six archives, `checksums.txt`, and the GitHub Release
-   for the tag with those assets plus `install.sh` and `install.ps1`. It then
-   attests the archives and the bare binaries with `actions/attest`.
+   GoReleaser from `cli/`: six archives, `checksums.txt`, and a draft GitHub
+   Release for the tag with those assets plus `install.sh` and `install.ps1`. It
+   then attests the archives and the bare binaries with `actions/attest`. The
+   last step publishes the draft. The repository setting for immutable releases
+   then locks the assets and the tag.
 
 Every GitHub Release therefore carries the CLI assets, and
 `https://github.com/archcore-ai/archcore/releases/latest` resolves to a release
@@ -143,6 +145,8 @@ release notes. Include this note in the release that adds Cursor project validat
   `-ldflags` line and the release commit in the `vcs.revision` line.
 - `gh attestation verify "$(command -v archcore)" -R archcore-ai/archcore`
   succeeds for the installed tag.
+- `gh release verify vX.Y.Z -R archcore-ai/archcore` succeeds. The command fails
+  for v0.18.1 and older releases, which are not immutable.
 
 ## Local verification
 
@@ -182,8 +186,11 @@ workflow files, so GitHub cannot offer one.
 - IF a test job fails, THEN nothing was published. Fix on `dev`, delete the tag
   the same way, and tag the fixed commit.
 - IF `publish-cli` fails after `publish-plugin`, THEN `main` already carries the
-  new tree. Fix the cause, delete the partial GitHub Release if one exists while
-  keeping the tag, and re-run the failed job from the Actions page.
-- IF only the attestation step fails, THEN the release is already public without
-  an attestation. Re-run the failed job: it rebuilds the archives, replaces the
-  assets, and attests the new files.
+  new tree, and the GitHub Release is absent or a draft that users cannot see.
+  If the cause is outside the tagged commit, re-run the failed job from the
+  Actions page: it deletes the draft and starts again. If the cause is in the
+  tagged commit, fix it on `dev` and release the next version.
+- IF a published release is wrong, THEN release the next version. The assets and
+  the tag of a published release cannot change. A re-run of `publish-cli` for
+  that tag fails with `already exists and is immutable` and changes nothing. The
+  title and the release notes stay editable.

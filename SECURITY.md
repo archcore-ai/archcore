@@ -41,6 +41,8 @@ The same command accepts an archive from the [Releases page](https://github.com/
 
 Expected result: `Verification succeeded!`. If the verification of a release after v0.18.0 fails, do not run the file, and report it.
 
+Releases after v0.18.1 are [immutable](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases): after publication, nobody can replace their files or move their tag. To check a release, run `gh release verify vX.Y.Z -R archcore-ai/archcore`.
+
 ## What the binary does
 
 **Network.** The binary connects to these hosts:

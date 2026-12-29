@@ -205,8 +205,8 @@ jobs:
           cache-dependency-path: cli/go.sum
 
       # GoReleaser builds the six archives and checksums.txt from cli/, then
-      # creates the GitHub Release for this tag with those assets and both
-      # installers (cli/.goreleaser.yaml, release.extra_files).
+      # creates a draft GitHub Release for this tag with those assets and both
+      # installers (cli/.goreleaser.yaml, release).
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
@@ -239,3 +239,11 @@ jobs:
             cli/dist/archcore_*.zip
             cli/dist/*/archcore
             cli/dist/*/archcore.exe
+
+      # Keep this step last: publication makes the release immutable, so nothing
+      # can add or replace a file after it.
+      - name: Publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
