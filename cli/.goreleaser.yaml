@@ -52,10 +52,11 @@ release:
   # archives they download, and `releases/latest/download/install.sh` serves
   # the installer that matches the published binaries.
   #
-  # A re-run of the publish job after a partial upload must converge rather
-  # than fail on the assets that already landed, so conflicting files are
-  # replaced instead of rejected with 422.
-  replace_existing_artifacts: true
+  # A published release is immutable, so GoReleaser leaves a draft and the
+  # workflow publishes it after the attestation. A re-run of the job deletes the
+  # draft of the failed attempt and starts again.
+  draft: true
+  replace_existing_draft: true
   extra_files:
     - glob: ./install.sh
     - glob: ./install.ps1

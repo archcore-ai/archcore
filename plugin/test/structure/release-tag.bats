@@ -91,3 +91,10 @@ tag() {
   [ "$(git --git-dir="$remote" rev-parse refs/heads/main)" = "$first" ]
   [ "$(git --git-dir="$remote" rev-parse refs/tags/plugin-v0.10.5)" = "$first" ]
 }
+
+@test "the release stays a draft until the last step publishes it" {
+  local last
+  grep -qx '  draft: true' "$WORKSPACE_ROOT/cli/.goreleaser.yaml"
+  last=$(grep -E '^      - (name|uses):' "$WORKSPACE_ROOT/.github/workflows/release.yml" | tail -1)
+  [ "$last" = '      - name: Publish the release' ]
+}
