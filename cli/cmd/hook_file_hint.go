@@ -115,7 +115,7 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 	stamp.Mark(sessionMarkDir(), mark, now, fileHintWindow)
 
 	roots := newHookRoots(root, root)
-	var notes []string
+	var notes, generalNotes []string
 	rest := 0
 	docsChanged := false
 	for _, rel := range spreadAcrossAreas(slices.Sorted(slices.Values(dirty))) {
@@ -136,15 +136,16 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 			rest++
 			continue
 		}
-		general := newFileHint(r, owner, "") // each project has general rules of its own
-		withGeneral := !general.shown()
-		if note := advisory.ChangedFileAlignment(owner, file, withGeneral); note != "" && hint.claim() {
+		note, general := advisory.ChangedFileAlignment(owner, file)
+		if note != "" && hint.claim() {
 			notes = append(notes, note)
-			if withGeneral {
-				general.claim()
-			}
+		}
+		// Each project has general rules of its own, shown once.
+		if general != "" && newFileHint(r, owner, "").claim() {
+			generalNotes = append(generalNotes, general)
 		}
 	}
+	notes = append(notes, generalNotes...)
 	if rest > 0 {
 		notes = append(notes, fmt.Sprintf("[Archcore Context] %d more changed files not checked — call search_documents with for_path for the ones you will keep.", rest))
 	}

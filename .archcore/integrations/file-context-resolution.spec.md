@@ -19,8 +19,8 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 - Input: one file path, relative to the project root or absolute. An absolute path outside the session root selects the nearest ancestor holding `.archcore/` as the project, per @.archcore/mcp/call-root-resolution.spec.md.
 - Row fields: `path` (with the `.archcore/` prefix), `type`, `title`, `status`, `source_kind`, `reason`. The `for_path` envelope adds `size` (body bytes without frontmatter), `outline` (H2 headings), and `outline_more` (headings past the outline cap); the hook text does not render them.
 - `reason` values: `file` (the body names the file), `kind` (a `rule` or `cpat` names the file's compound extension, such as `.test.tsx`, or a glob such as `Apps/**/*.swift` that matches the file; or an accepted one names a base name several tracked files share), `directory` (the body names a directory of the file), `general` (a pathless `rule` or `cpat`, or an accepted pathless `adr`). A `rejected` document gives no row.
-- Result parts, in order: matched rows (`file`, `kind`, then `directory`), the rules part (`rule` and `cpat` rows whose own scope covers the file, then general rows), one remainder line per part. The general remainder names `adr` in its `list_documents` call only when the cut removed an `adr` row, and `status="accepted"` only when every cut row is accepted. The hook opens the rules part with the line `Rules that apply to this file:`.
-- Renderings: the pre-edit hook text, opened by the marker line `[Archcore Context] Read these before editing <file>:`; the shell-change hook text, opened by `[Archcore Context] <file> changed. Read these and check the change against them:`; and the JSON envelope of `search_documents` under `for_path`.
+- Result parts, in order: matched rows (`file`, `kind`, then `directory`), the rules part (`rule` and `cpat` rows whose own scope covers the file, then general rows), one remainder line per part. The general remainder names `adr` in its `list_documents` call only when the cut removed an `adr` row, and `status="accepted"` only when every cut row is accepted. The hook opens the rules part with the line `Rules that apply to this file:`. The shell-change hook renders the general rows apart from the parts of one file.
+- Renderings: the pre-edit hook text, opened by the marker line `[Archcore Context] Read these before editing <file>:`; the shell-change hook text, opened by `[Archcore Context] <file> changed. Read these and check the change against them:`, with the general rows in one last block opened by `[Archcore Context] These documents name no path. Check the change against each one that fits it:`; and the JSON envelope of `search_documents` under `for_path`.
 - Compaction signal: the host starts a session with source `compact` or `clear` after it drops context. Claude Code and Codex CLI give the signal.
 - Conversation: the main thread of a session, or one subagent of it, told apart by `agent_id`.
 - Ranked types: `rule`, `cpat`, `adr`, `spec`, `scenario`, `guide`, `doc`, in that priority.
@@ -59,6 +59,7 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 29. IF the host gives no compaction signal or the payload names no session, THEN the pre-edit hook MUST emit the hint on every edit.
 30. WHEN the changed files lie under more than one top-level directory, the shell-change hook MUST take one file from each directory before it takes a second file from any directory.
 31. WHEN a `Bash` call changed a `.archcore/` Markdown file, the shell-change hook MUST add the validation failures of the store to its output.
+32. The shell-change hook MUST place the general rows of a project after the hints of all changed files. A file that only general rows cover takes none of the 3 hints.
 
 ## Constraints & Invariants
 
@@ -67,6 +68,8 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 - Constraint: the hint of one file MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
 - Constraint: the shell-change hook emits at most 3 hints per call and starts no hint after 1 second. Without a previous `Bash` call, its window is the reported `duration_ms` plus 2 seconds.
 - Constraint: behavior 30 replaces plain path order. In plain path order a change to server code and to web code spent the 3 hints on the first directory, and no hint named the web files in 2 of 4 two-area tasks measured on 2026-12-30.
+- Constraint: behavior 32 exists because general rows under the header of the first changed file read as rules of that file and hid the row that names it. On a two-area task Haiku 5.5 kept both area rules in 21 of 24 runs with behavior 32 and in 18 of 24 runs of v0.19.0 (2026-12-30, p = 0.46), so the gain is not proven.
+- Constraint: the general block of one project MUST NOT exceed 2 048 runes. It adds to the 3 hints.
 - Constraint: behavior 31 covers the write the pre-write guard cannot see. The guard matches the edit tools of a host, and a shell redirect or `sed -i` on a document passes it.
 - Constraint: the shell-change hook does not see a change the same command committed, a deleted file, a file inside a submodule or a nested repository, or a file whose modification time the command kept. A change by another process inside the window is named too.
 - Constraint: on 2026-12-23 the shell-change hook took a median of 86 ms in a field repository of about 17 000 tracked files and 16 to 26 ms in three smaller ones, without the plugin launcher, which took 53 ms.
@@ -95,4 +98,4 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–31, holds every constraint and invariant, and degrades per the failure rules. @cli/cmd/hook_file_hint_test.go pins behaviors 15 and 25–31.
+An implementation is conformant when it satisfies behaviors 1–32, holds every constraint and invariant, and degrades per the failure rules. @cli/cmd/hook_file_hint_test.go pins behaviors 15 and 25–32.

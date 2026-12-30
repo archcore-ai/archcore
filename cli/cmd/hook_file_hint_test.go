@@ -150,6 +150,9 @@ func TestShellHint_NamesTheFilesTheCommandChanged(t *testing.T) {
 	if n := strings.Count(got, "Pathless Rule"); n != 1 {
 		t.Errorf("the general rules appear %d times, want 1:\n%s", n, got)
 	}
+	if strings.Index(got, "Pathless Rule") < strings.LastIndex(got, "API Rule") {
+		t.Errorf("a general rule stands before the rules of a changed file:\n%s", got)
+	}
 
 	s.write("src/api/old.go", 0)
 	if got := s.bash() + s.edit("src/api/old.go"); got != "" {
@@ -264,6 +267,22 @@ func TestShellHint_GeneralRulesOfANestedProject(t *testing.T) {
 	s.write("pkg/x/src/b.go", 0)
 	if got := s.bash(); !strings.Contains(got, "Nested Rule") {
 		t.Errorf("the general rule of the nested project was lost:\n%s", got)
+	}
+}
+
+// TestShellHint_GeneralRulesTakeNoFileSlot: files that only general rules cover
+// show those rules once and leave the three hints to files a rule names.
+func TestShellHint_GeneralRulesTakeNoFileSlot(t *testing.T) {
+	s := newHintSession(t)
+	for _, rel := range []string{"a/x.txt", "b/x.txt", "c/x.txt", "d/x.txt", "src/api/old.go"} {
+		s.write(rel, 0)
+	}
+	got := s.bash()
+	if !strings.Contains(got, "src/api/old.go changed.") || strings.Contains(got, "a/x.txt changed.") {
+		t.Errorf("the hint must name only the file a rule names:\n%s", got)
+	}
+	if n := strings.Count(got, "Pathless Rule"); n != 1 {
+		t.Errorf("the general rules appear %d times, want 1:\n%s", n, got)
 	}
 }
 

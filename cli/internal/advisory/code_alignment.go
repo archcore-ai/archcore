@@ -109,6 +109,9 @@ var genericFileStems = map[string]bool{
 	"setup": true, "readme": true, "init": true, "__init__": true,
 }
 
+// scopedRulesHeading opens the rules part of the hint of one file.
+const scopedRulesHeading = "Rules that apply to this file:\n"
+
 // ContextRow is one document that constrains an edit to a file.
 type ContextRow struct {
 	Doc    docs.Document
@@ -465,33 +468,38 @@ func CodeAlignment(baseDir, filePath string) string {
 	if err != nil {
 		return ""
 	}
-	return renderFileContext(fc, "Read these before editing "+fc.Rel+":")
+	return renderFileContext(fc, scopedRulesHeading, "Read these before editing "+fc.Rel+":")
 }
 
 // ChangedFileAlignment is CodeAlignment for a file a command already changed,
-// so the edit cannot wait for the reader. withGeneral false leaves out the
-// documents that apply to every file, for a caller that has shown them.
-func ChangedFileAlignment(baseDir, filePath string, withGeneral bool) string {
+// so the edit cannot wait for the reader. The documents that name no path come
+// back apart: under one file's header they read as that file's rules and buried
+// the row that names it — file-context-resolution.spec §32.
+func ChangedFileAlignment(baseDir, filePath string) (scoped, general string) {
 	fc, err := ResolveFileContext(baseDir, filePath)
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	if !withGeneral {
-		fc.General = slices.DeleteFunc(fc.General, func(row ContextRow) bool { return row.Reason == ReasonGeneral })
+	first := slices.IndexFunc(fc.General, func(row ContextRow) bool { return row.Reason == ReasonGeneral })
+	if first == -1 {
+		first = len(fc.General)
 	}
-	return renderFileContext(fc, fc.Rel+" changed. Read these and check the change against them:")
+	pathless := FileContext{Rel: fc.Rel, General: fc.General[first:]}
+	fc.General = fc.General[:first]
+	return renderFileContext(fc, scopedRulesHeading, fc.Rel+" changed. Read these and check the change against them:"),
+		renderFileContext(pathless, "", "These documents name no path. Check the change against each one that fits it:")
 }
 
 // renderFileContext writes the hook text. It drops rows from the tail — general
 // rows first — until the text fits the rune budget, and states every remainder.
-func renderFileContext(fc FileContext, lead string) string {
+func renderFileContext(fc FileContext, rulesHeading, lead string) string {
 	matched := min(len(fc.Matched), MaxContextMatched)
 	general := min(len(fc.General), MaxContextGeneral)
 	if matched+general == 0 {
 		return ""
 	}
 	for {
-		text := writeFileContext(fc, lead, matched, general)
+		text := writeFileContext(fc, rulesHeading, lead, matched, general)
 		if len([]rune(text)) <= maxAlignmentRunes || matched+general <= 1 {
 			return truncateRunes(text, maxAlignmentRunes)
 		}
@@ -503,7 +511,7 @@ func renderFileContext(fc FileContext, lead string) string {
 	}
 }
 
-func writeFileContext(fc FileContext, lead string, matched, general int) string {
+func writeFileContext(fc FileContext, rulesHeading, lead string, matched, general int) string {
 	var b strings.Builder
 	b.WriteString("[Archcore Context] " + lead + "\n")
 	for _, row := range fc.Matched[:matched] {
@@ -513,7 +521,7 @@ func writeFileContext(fc FileContext, lead string, matched, general int) string 
 		fmt.Fprintf(&b, "  … and %d more — search_documents(path_ref=%q)\n", rest, fc.Rel)
 	}
 	if len(fc.General) > 0 {
-		b.WriteString("Rules that apply to this file:\n")
+		b.WriteString(rulesHeading)
 	}
 	for _, row := range fc.General[:general] {
 		writeContextRow(&b, row)
