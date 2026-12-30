@@ -214,6 +214,12 @@ func checkFrontmatter(raw, relPath string) *statusReport {
 		}
 	}
 
+	// A warning, not a failure: the tools refuse such a value, so it comes from a
+	// hand edit, and a corpus that already holds one must keep passing its gate.
+	if status, ok := fm["status"].(string); ok && status != "" && !templates.IsValidStatus(templates.DocStatus(status)) {
+		r.warnf("%s: status %q is read as draft (valid: %s)", relPath, status, strings.Join(templates.ValidStatusStrings(), ", "))
+	}
+
 	return r
 }
 

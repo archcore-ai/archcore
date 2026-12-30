@@ -232,7 +232,7 @@ There are 18 packages under `internal/`. Keep this list complete.
 - `internal/update/` implements self-update and the unattended update policy.
 - `internal/plugin/` plans and executes plugin actions per host.
 - `internal/telemetry/` sends the update events.
-- `internal/stamp/` records cross-process claims in the shared state directory.
+- `internal/stamp/` records cross-process claims and holds the cross-process write locks in the shared state directory.
 - `internal/xdg/` resolves the shared state directory.
 - `internal/git/` detects repository metadata.
 - `internal/jsonfile/` performs order-preserving atomic surgery on JSON config files archcore does not own.

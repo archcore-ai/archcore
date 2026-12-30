@@ -57,6 +57,8 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 27. WHEN more than 3 changed files await a hint, the shell-change hook MUST state the count of the files it did not check.
 28. WHEN a conversation already received the general rows of a project from the shell-change hook, the hook MUST omit the general rows of that project.
 29. IF the host gives no compaction signal or the payload names no session, THEN the pre-edit hook MUST emit the hint on every edit.
+30. WHEN the changed files lie under more than one top-level directory, the shell-change hook MUST take one file from each directory before it takes a second file from any directory.
+31. WHEN a `Bash` call changed a `.archcore/` Markdown file, the shell-change hook MUST add the validation failures of the store to its output.
 
 ## Constraints & Invariants
 
@@ -64,6 +66,8 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 - Constraint: general rows MUST NOT exceed 10.
 - Constraint: the hint of one file MUST NOT exceed 2 048 runes. Codex caps hook context at 2 500 tokens per handler.
 - Constraint: the shell-change hook emits at most 3 hints per call and starts no hint after 1 second. Without a previous `Bash` call, its window is the reported `duration_ms` plus 2 seconds.
+- Constraint: behavior 30 replaces plain path order. In plain path order a change to server code and to web code spent the 3 hints on the first directory, and no hint named the web files in 2 of 4 two-area tasks measured on 2026-12-30.
+- Constraint: behavior 31 covers the write the pre-write guard cannot see. The guard matches the edit tools of a host, and a shell redirect or `sed -i` on a document passes it.
 - Constraint: the shell-change hook does not see a change the same command committed, a deleted file, a file inside a submodule or a nested repository, or a file whose modification time the command kept. A change by another process inside the window is named too.
 - Constraint: on 2026-12-23 the shell-change hook took a median of 86 ms in a field repository of about 17 000 tracked files and 16 to 26 ms in three smaller ones, without the plugin launcher, which took 53 ms.
 - Constraint: a row `outline` holds at most 8 H2 headings of at most 40 runes each, so outlines cannot spend the response budget.
@@ -91,4 +95,4 @@ Out of scope: the write guard; the other `search_documents` modes; the context a
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–29, holds every constraint and invariant, and degrades per the failure rules. @cli/cmd/hook_file_hint_test.go pins behaviors 15 and 25–29.
+An implementation is conformant when it satisfies behaviors 1–31, holds every constraint and invariant, and degrades per the failure rules. @cli/cmd/hook_file_hint_test.go pins behaviors 15 and 25–31.

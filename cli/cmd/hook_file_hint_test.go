@@ -266,3 +266,29 @@ func TestShellHint_GeneralRulesOfANestedProject(t *testing.T) {
 		t.Errorf("the general rule of the nested project was lost:\n%s", got)
 	}
 }
+
+// TestShellHint_NamesEveryChangedArea: in plain path order the three hints went
+// to the first directory, and a change in a second one was never named.
+func TestShellHint_NamesEveryChangedArea(t *testing.T) {
+	s := newHintSession(t)
+	writeAlignmentHandlerDoc(t, s.base, "knowledge/web.rule.md", "Web Rule", "Applies to web/ code.")
+	for _, rel := range []string{"src/api/a.go", "src/api/b.go", "src/api/c.go", "web/panel.ts"} {
+		s.write(rel, 0)
+	}
+	if got := s.bash(); !strings.Contains(got, "web/panel.ts changed.") || !strings.Contains(got, "Web Rule") {
+		t.Errorf("the second area is not named:\n%s", got)
+	}
+}
+
+// TestShellHint_ChecksADocumentTheShellWrote: the write guard does not see a
+// shell write, so a broken document is reported after it.
+func TestShellHint_ChecksADocumentTheShellWrote(t *testing.T) {
+	s := newHintSession(t)
+	s.write(".archcore/knowledge/broken.adr.md", 0)
+	if got := s.bash(); !strings.Contains(got, "[Archcore Validation]") || !strings.Contains(got, "broken.adr.md") {
+		t.Errorf("a document written through the shell was not checked:\n%s", got)
+	}
+	if got := s.bash(); got != "" {
+		t.Errorf("an unchanged document was reported again:\n%s", got)
+	}
+}

@@ -117,9 +117,14 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 	roots := newHookRoots(root, root)
 	var notes []string
 	rest := 0
-	for _, rel := range slices.Sorted(slices.Values(dirty)) {
+	docsChanged := false
+	for _, rel := range spreadAcrossAreas(slices.Sorted(slices.Values(dirty))) {
 		file := filepath.Join(root, filepath.FromSlash(rel))
-		if strings.HasPrefix(rel, ".archcore/") || !changedSince(file, since) {
+		if !changedSince(file, since) {
+			continue
+		}
+		if strings.HasPrefix(rel, ".archcore/") {
+			docsChanged = docsChanged || strings.HasSuffix(rel, ".md")
 			continue
 		}
 		owner := roots.rootOf(file)
@@ -143,10 +148,41 @@ func changedFilesHandler(ctx context.Context, r hookRequest) hookDecision {
 	if rest > 0 {
 		notes = append(notes, fmt.Sprintf("[Archcore Context] %d more changed files not checked — call search_documents with for_path for the ones you will keep.", rest))
 	}
+	// The write guard sees no shell write, so a document the shell changed is
+	// checked here, after the fact.
+	if docsChanged {
+		if note := validationAdvisory(root); note != "" {
+			notes = append(notes, note)
+		}
+	}
 	if len(notes) == 0 {
 		return allowHook()
 	}
 	return adviseHook(strings.Join(notes, "\n"))
+}
+
+// spreadAcrossAreas reorders sorted paths so that each top-level directory
+// gives one path before any gives a second. The hint names few files, and in
+// plain path order a change in two areas named only the first one.
+func spreadAcrossAreas(sorted []string) []string {
+	var areas []string
+	byArea := map[string][]string{}
+	for _, rel := range sorted {
+		area, _, _ := strings.Cut(rel, "/")
+		if _, seen := byArea[area]; !seen {
+			areas = append(areas, area)
+		}
+		byArea[area] = append(byArea[area], rel)
+	}
+	out := make([]string, 0, len(sorted))
+	for round := 0; len(out) < len(sorted); round++ {
+		for _, area := range areas {
+			if round < len(byArea[area]) {
+				out = append(out, byArea[area][round])
+			}
+		}
+	}
+	return out
 }
 
 // changedSince reports whether a regular file was written at or after since. A
