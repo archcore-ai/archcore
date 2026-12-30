@@ -2717,6 +2717,11 @@
       "source": "integrations/requested-change-approves-its-corrections.adr.md",
       "target": "plugin/actualize-system.adr.md",
       "type": "extends"
+    },
+    {
+      "source": "plugin/remove-the-assistant-agent.adr.md",
+      "target": "plugin/add-read-only-auditor-agent.adr.md",
+      "type": "supersedes"
     }
   ]
 }

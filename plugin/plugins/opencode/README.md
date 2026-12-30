@@ -35,7 +35,7 @@ Restart OpenCode after the install.
 
    Expected result: the agent calls `list_documents`. An empty list is valid for a new project.
 
-The commands start with `archcore-` because OpenCode has its own `/init` and `/review`. The subagents are `@archcore-assistant` and `@archcore-auditor`.
+The commands start with `archcore-` because OpenCode has its own `/init` and `/review`. The subagent is `@archcore-auditor`.
 
 ## MCP server
 

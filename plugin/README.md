@@ -1,6 +1,6 @@
 # Archcore Plugin
 
-The agent half of [Archcore](../README.md): one plugin tree that Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI load, with four commands, the skills behind them, two agents, and the hook launchers that hand events to the CLI. OpenCode loads the same skills, agents, and launchers through the npm package `@archcore/opencode-plugin`, built from `plugins/opencode/`. Product overview and installation: the [repository README](../README.md). This file is for people and agents who change the plugin.
+The agent half of [Archcore](../README.md): one plugin tree that Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI load, with four commands, the skills behind them, one agent, and the hook launchers that hand events to the CLI. OpenCode loads the same skills, agent, and launchers through the npm package `@archcore/opencode-plugin`, built from `plugins/opencode/`. Product overview and installation: the [repository README](../README.md). This file is for people and agents who change the plugin.
 
 The plugin needs the Archcore CLI on `PATH` (`archcore --version`). The hook launchers require CLI v0.7.0 or later and fail open on anything older; `make verify` requires v0.8.3 or later.
 
@@ -12,7 +12,7 @@ The plugin needs the Archcore CLI on `PATH` (`archcore --version`). The hook lau
 | `plugins/archcore/.claude-plugin/`, `.cursor-plugin/`, `.codex-plugin/`, `.plugin/` | One manifest per host; `version` is equal in all four and equals the release tag |
 | `plugins/archcore/skills/` | `init`, `plan`, `document`, `review`, and `_shared/`: content contracts, precision rules, tracks, grounding |
 | `plugins/archcore/commands/` | Slash-command wrappers for Codex CLI and Copilot; each points at its skill |
-| `plugins/archcore/agents/`, `plugins/archcore/copilot-agents/` | `archcore-assistant` and the read-only `archcore-auditor`: Markdown, a TOML twin for Codex, and a byte-identical `.agent.md` copy for Copilot |
+| `plugins/archcore/agents/`, `plugins/archcore/copilot-agents/` | The read-only `archcore-auditor`: Markdown, a TOML twin for Codex, and a byte-identical `.agent.md` copy for Copilot |
 | `plugins/archcore/hooks/` | `hooks.json` for Claude Code, `cursor.hooks.json`, `codex.hooks.json`, `copilot.hooks.json` |
 | `plugins/archcore/bin/` | POSIX sh launchers `session-start`, `pre-tool-use`, `post-tool-use`, plus `detect-host`, `cli-gte`, and `lib/` |
 | `plugins/archcore/rules/`, `plugins/archcore/assets/` | Cursor rules; the icon and logo |
