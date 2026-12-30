@@ -179,6 +179,21 @@ func TestStatus_MissingStatus(t *testing.T) {
 	}
 }
 
+// TestStatus_UnknownStatusValueWarns: no command named such a value, and every
+// reader took the document for a draft.
+func TestStatus_UnknownStatusValueWarns(t *testing.T) {
+	dir := initValidDir(t)
+	writeDoc(t, dir, "knowledge", "my-doc.adr.md", "---\ntitle: Hello\nstatus: done\n---\n")
+
+	out, err := runCmdInDir(t, dir, "status")
+	if err != nil {
+		t.Fatalf("an unknown status value must not fail the gate: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `status "done" is read as draft`) {
+		t.Errorf("the unknown status value is not reported:\n%s", out)
+	}
+}
+
 func TestStatus_NoManifestFile(t *testing.T) {
 	dir := initValidDir(t)
 	out, err := runCmdInDir(t, dir, "status")

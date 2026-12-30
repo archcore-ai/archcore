@@ -47,7 +47,7 @@ func HandleRemoveDocument(root RootProvider) func(ctx context.Context, request m
 		}
 		relPath = cleaned
 
-		defer lockDocument(filepath.Join(baseDir, relPath))()
+		defer lockDocument(baseDir, filepath.Join(baseDir, relPath))()
 		doc, err := readDocumentContent(baseDir, relPath)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {

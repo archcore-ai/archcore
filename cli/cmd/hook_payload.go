@@ -265,14 +265,19 @@ func (p *hookPayload) patchPaths() []string {
 	return out
 }
 
-// docPath returns the .archcore/ document an MCP tool acted on.
+// docPath returns the .archcore/ document an MCP tool acted on. A create call
+// carries no path argument: the server chooses the path and names it in its
+// response, so the response is read when the arguments have none.
 func (p *hookPayload) docPath() string {
-	return p.firstStr(
+	if path := p.firstStr(
 		[]string{"tool_input", "path"},
 		[]string{"toolArgs", "path"},
 		[]string{"tool_args", "path"},
 		[]string{"path"},
-	)
+	); path != "" {
+		return path
+	}
+	return p.served("path")
 }
 
 // toolProject returns the project argument an MCP tool call carried, or "".
@@ -288,27 +293,29 @@ func (p *hookPayload) toolProject() string {
 // field of its response (call-root-resolution.spec §10), or "". Each host
 // echoes the result in its own shape: Claude Code sends the content array,
 // Codex the result object, Copilot the text alone, Cursor a JSON string.
-func (p *hookPayload) servedProject() string {
+func (p *hookPayload) servedProject() string { return p.served("project") }
+
+// served returns one string field of the archcore server's response, or "".
+func (p *hookPayload) served(field string) string {
 	for _, result := range []any{
 		p.node("tool_response"),
 		p.node("toolResult", "textResultForLlm"),
 		p.node("result_json"),
 	} {
-		if project := resultProject(result); project != "" {
-			return project
+		if value := resultField(result, field); value != "" {
+			return value
 		}
 	}
 	return ""
 }
 
-// resultProject reads "project" from an MCP tool result given as its text
-// payload, as the result object, or as its content array. The server appends
-// the field only to a response of one JSON text block, so any other shape
-// carries no project.
-func resultProject(result any) string {
+// resultField reads one string field from an MCP tool result given as its text
+// payload, as the result object, or as its content array. The server answers
+// with one JSON text block, so any other shape carries no field.
+func resultField(result any, field string) string {
 	if obj, ok := asObject(result); ok {
-		if project, ok := obj["project"].(string); ok {
-			return project
+		if value, ok := obj[field].(string); ok {
+			return value
 		}
 		result = obj["content"]
 	}
@@ -324,8 +331,8 @@ func resultProject(result any) string {
 	if !ok {
 		return ""
 	}
-	project, _ := text["project"].(string)
-	return project
+	value, _ := text[field].(string)
+	return value
 }
 
 // MCP tool-name prefixes. One server reaches the CLI under five names,

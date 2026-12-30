@@ -32,6 +32,7 @@ update trigger (`mcp-background-update.spec`), and the manifest schema (`sync-en
 | `sharedManifestStore` | @cli/internal/mcp/tools/manifest_store.go | process, keyed by `baseDir` |
 | `mainCheckoutCache` | @cli/internal/config/globals.go | process, keyed by project root |
 | claim stamp | `internal/stamp` under the XDG state directory | machine, across processes |
+| write lock | `stamp.Lock` under the XDG state directory | machine, across processes, keyed by project root |
 
 ## Normative Behavior
 
@@ -45,10 +46,14 @@ update trigger (`mcp-background-update.spec`), and the manifest schema (`sync-en
 6. A goroutine started by the MCP server MUST NOT write to stdout, and MUST report to stderr instead.
 7. WHEN two processes on one machine must not both act, the developer MUST establish exclusivity
    through an `internal/stamp` claim.
-8. `sync.SaveManifest` MUST remain the only cross-process atomicity boundary for the manifest.
+8. `manifestStore.mutate` MUST hold the `manifest` write lock of `stamp.Lock` across its load-modify-save.
 9. A hook leaf MUST stay cheap on a cold cache, because a short-lived process never warms one.
 10. A lock that every handler contends for MUST NOT be held across a subprocess, a client round trip,
     or a filesystem walk.
+11. `update_document` and `remove_document` MUST hold the `documents` write lock of `stamp.Lock`
+    across their read-modify-write of a document.
+12. `sync.SaveManifest` MUST remain the atomicity boundary of the manifest for a reader in another
+    process.
 
 ## Constraints & Invariants
 
@@ -79,6 +84,8 @@ update trigger (`mcp-background-update.spec`), and the manifest schema (`sync-en
 3. IF a background update fails, THEN the MCP session continues and the failure reaches stderr only.
 4. IF the git query behind `mainCheckoutCache` fails, THEN the anchor is empty.
 5. WHEN the anchor is empty, an escaping relative global source resolves against the project root.
+6. IF the state directory is unresolved or a write lock cannot be taken, THEN the write proceeds
+   without the lock.
 
 ## Conformance
 
@@ -87,6 +94,8 @@ update trigger (`mcp-background-update.spec`), and the manifest schema (`sync-en
 - Clause 10 is verified for the root provider by
   `TestSessionRootProvider_ConcurrentCallsIssueOneQuery`, and for the anchor memo by
   `TestResolveGlobalPath_LookupMemoized`.
-- Clauses 1, 2, 4, 5, 7, 8, and 9 carry no automated check. Review holds them.
+- Clause 8 is verified by `TestManifestStore_TwoServersKeepEachOthersRelations`, and the lock itself
+  by `TestLock_SerializesHoldersOfOneStore`.
+- Clauses 1, 2, 4, 5, 7, 9, 11, and 12 carry no automated check. Review holds them.
 - Invariant 3 is a known gap. [assumption] An LRU bound of a few roots would close it at the cost of
   one JSON re-read per eviction.

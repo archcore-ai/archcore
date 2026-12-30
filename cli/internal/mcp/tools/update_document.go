@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"archcore-cli/internal/stamp"
 	"archcore-cli/templates"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -74,10 +75,16 @@ Returns: JSON with document fields and warnings (never blocking).`),
 // other (process-and-concurrency-model.spec clause 5).
 var documentWriteMus sync.Map
 
-func lockDocument(absPath string) func() {
+// The file lock orders this process against another server on the same store,
+// which holds a mutex of its own and would drop this edit with its rename.
+func lockDocument(baseDir, absPath string) func() {
 	mu, _ := documentWriteMus.LoadOrStore(absPath, &sync.Mutex{})
 	mu.(*sync.Mutex).Lock()
-	return mu.(*sync.Mutex).Unlock
+	release := stamp.Lock("documents", baseDir)
+	return func() {
+		release()
+		mu.(*sync.Mutex).Unlock()
+	}
 }
 
 // HandleUpdateDocument handles the update_document tool call.
@@ -134,7 +141,7 @@ func HandleUpdateDocument(root RootProvider) func(ctx context.Context, request m
 		}
 
 		absPath := filepath.Join(baseDir, relPath)
-		defer lockDocument(absPath)()
+		defer lockDocument(baseDir, absPath)()
 		data, err := os.ReadFile(absPath)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {

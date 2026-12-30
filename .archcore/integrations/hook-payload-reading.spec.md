@@ -15,7 +15,7 @@ Out of scope, each owned by its own spec: which guard blocks and how the command
 
 ## Surface
 
-One JSON object on stdin, bounded at 4 MiB, read through explicit key paths. Six hosts send six shapes for the same event, and two nest a JSON document inside a string field. The reader yields a tool name in canonical form, an edited file path, a document path, the targets of an apply-patch document, and the `project` field of an echoed tool result.
+One JSON object on stdin, bounded at 4 MiB, read through explicit key paths. Six hosts send six shapes for the same event, and two nest a JSON document inside a string field. The reader yields a tool name in canonical form, an edited file path, a document path, the targets of an apply-patch document, and the `project` and `path` fields of an echoed tool result.
 
 ## Normative Behavior
 
@@ -25,6 +25,7 @@ One JSON object on stdin, bounded at 4 MiB, read through explicit key paths. Six
 4. WHEN a tool call carries an apply-patch document instead of a file path, the reader MUST yield every file the patch names, including a rename destination.
 5. The reader MUST stop scanning a patch document after a fixed number of lines.
 6. WHEN a payload echoes a tool result, the reader MUST yield the `project` field of that result from `tool_response`, `toolResult.textResultForLlm`, or `result_json`.
+7. WHEN an archcore tool call carries no `path` argument, the reader MUST take the document path from the `path` field of the tool result.
 
 ## Constraints & Invariants
 
@@ -34,6 +35,7 @@ One JSON object on stdin, bounded at 4 MiB, read through explicit key paths. Six
 - Constraint: behavior 4 is not an edge case. `opencode` enables `apply_patch` and disables `write` and `edit` for `gpt-` models, and `codex-cli` and `copilot` both name `apply_patch` in the matchers `@cli/internal/wiring/hooks_agents.go` installs. A rename is an update of the source plus a destination line, so only the destination line names where the bytes go.
 - Constraint: the bound of behavior 5 is part of the contract, because a target past that line is not guarded. It exists because the pre-write guard blocks the user while it runs.
 - Constraint: behavior 6 reads three shapes of one result. Claude Code sends the content array in `tool_response`, with `project` in the text, captured on 2026-11-05 as @plugin/test/fixtures/stdin/claude-code/posttooluse-mcp-list-documents.json. Codex sends the result object in `tool_response` (@plugin/test/fixtures/stdin/codex/mcp-list-documents.json) and Copilot the text in `toolResult.textResultForLlm` (@plugin/test/fixtures/stdin/copilot/posttooluse-mcp-update.json); both captures predate the `project` field, so they show the shape and not the field. Cursor sends `result_json`, composed from its hooks reference and not captured. No Gemini CLI payload with a result was observed. The OpenCode bridge @plugin/plugins/opencode/src/bridge.ts does not forward the result it holds. On these two hosts the hook resolves the root from the working directory.
+- Constraint: behavior 7 exists because `create_document` takes no `path` argument: the server composes the path and names it in the result. Before it, the post-write hook found no document after a create and printed nothing: 0 outputs after 144 `create_document` calls in the Claude Code transcripts of one machine, counted on 2026-12-29. `TestPostToolUse_AdvisesAfterCreate` in @cli/cmd/hook_post_tool_use_test.go pins it.
 - Constraint: directive matching is looser than the patch format in case and in spacing. This reader cannot see the parser that will apply the patch, and matching one host's exact strictness would make coverage a bet on someone else's code.
 
 ## Failure Behavior
@@ -42,8 +44,8 @@ One JSON object on stdin, bounded at 4 MiB, read through explicit key paths. Six
 2. IF bytes follow the leading JSON object, THEN the reader MUST ignore them rather than reject the payload.
 3. IF a patch document is empty or unparsable, THEN the reader MUST yield no targets.
 4. IF a patch line quotes a directive rather than stating one, THEN the reader MAY yield it as a target.
-5. IF a tool result holds more than one content block, or its text is not a JSON object, THEN the reader MUST yield no project.
+5. IF a tool result holds more than one content block, or its text is not a JSON object, THEN the reader MUST yield no project and no path.
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–6, holds every constraint, and degrades per the failure rules. Behavior 3 is verified against the MCP server's own tool registration rather than a copied list. Failure rule 2 is what keeps a padded payload from becoming an empty one, and an empty payload lets every guard allow.
+An implementation is conformant when it satisfies behaviors 1–7, holds every constraint, and degrades per the failure rules. Behavior 3 is verified against the MCP server's own tool registration rather than a copied list. Failure rule 2 is what keeps a padded payload from becoming an empty one, and an empty payload lets every guard allow.

@@ -1,8 +1,10 @@
 package tools
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	gosync "sync"
 	"testing"
 	"time"
 
@@ -81,5 +83,41 @@ func TestManifestStore_MutatePublishesSavedClone(t *testing.T) {
 	}
 	if got != published {
 		t.Error("load after mutate did not serve the published clone")
+	}
+}
+
+// TestManifestStore_TwoServersKeepEachOthersRelations: two stores stand in for
+// two MCP processes on one checkout. Each has its own mutex, so before the file
+// lock the later save dropped what the other had added.
+func TestManifestStore_TwoServersKeepEachOthersRelations(t *testing.T) {
+	t.Parallel()
+	base := setupTestArchcore(t)
+	if err := sync.SaveManifest(base, sync.NewManifest()); err != nil {
+		t.Fatal(err)
+	}
+
+	const perServer = 40
+	var wg gosync.WaitGroup
+	for server := range 2 {
+		store := manifestStore{entries: map[string]manifestEntry{}}
+		wg.Go(func() {
+			for i := range perServer {
+				source := fmt.Sprintf("s%d-%d.adr.md", server, i)
+				if err := store.mutate(base, func(m *sync.Manifest) bool {
+					return m.AddRelation(source, "target.adr.md", sync.RelRelated)
+				}); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+
+	saved, err := sync.LoadManifest(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(saved.Relations); got != 2*perServer {
+		t.Errorf("%d relations saved, want %d", got, 2*perServer)
 	}
 }

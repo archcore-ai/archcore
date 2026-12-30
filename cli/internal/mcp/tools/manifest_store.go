@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"archcore-cli/internal/stamp"
 	archsync "archcore-cli/internal/sync"
 )
 
@@ -24,10 +25,10 @@ type manifestEntry struct {
 // mcp-go's stdio server dispatches tools/call on a worker pool, so two
 // concurrent handlers doing load-modify-save directly would lose updates
 // (last SaveManifest rename wins). All handler-side mutations go through
-// mutate, all handler-side reads through load. Cross-process safety is
-// unchanged: sync.SaveManifest's tmp+rename remains the on-disk atomicity
-// boundary, and CLI commands in other processes keep calling
-// sync.LoadManifest directly.
+// mutate, all handler-side reads through load. Across processes mutate holds
+// a file lock, so two servers on one store do not drop each other's
+// relations; CLI commands in other processes keep calling sync.LoadManifest
+// directly, and sync.SaveManifest's tmp+rename keeps every read whole.
 type manifestStore struct {
 	mu      sync.Mutex
 	entries map[string]manifestEntry
@@ -79,6 +80,9 @@ func (m *manifestStore) loadLocked(baseDir string) (*archsync.Manifest, error) {
 func (m *manifestStore) mutate(baseDir string, fn func(*archsync.Manifest) bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Another server on this store runs the same load-modify-save; its save
+	// changes (mtime, size), so the load below reads it once the lock is held.
+	defer stamp.Lock("manifest", baseDir)()
 
 	current, err := m.loadLocked(baseDir)
 	if err != nil {

@@ -216,3 +216,19 @@ func TestCursorPostToolUseProjectAndPlugin(t *testing.T) {
 		}
 	}
 }
+
+// TestPostToolUse_AdvisesAfterCreate: a create call names no path, the server
+// answers with it. Without the response the advice after a create never printed.
+func TestPostToolUse_AdvisesAfterCreate(t *testing.T) {
+	t.Parallel()
+	base := setupArchcoreDir(t)
+	writeArchcoreDoc(t, base, "knowledge/a.adr.md", "---\ntitle: \"A\"\nstatus: draft\n---\n\nShort.\n")
+
+	raw := `{"tool_name":"mcp__archcore__create_document","tool_input":{"type":"adr","filename":"a","title":"A"},` +
+		`"tool_response":[{"type":"text","text":"{\"path\":\".archcore/knowledge/a.adr.md\"}"}]}`
+	req := hookRequest{baseDir: base, dialect: hookDialects[0], event: eventPostToolUse, payload: decodeHookPayload(strings.NewReader(raw))}
+
+	if dec := postToolUseHandler(bg(), req); !strings.Contains(dec.context, "missing section") {
+		t.Errorf("context = %q, want the missing sections of the created document", dec.context)
+	}
+}
