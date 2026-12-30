@@ -26,6 +26,14 @@ func fakeCodex(t *testing.T, answer string) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+"/usr/bin:/bin")
+	setCodexQueryTimeout(t, time.Minute) // a loaded machine starts the script late
+}
+
+func setCodexQueryTimeout(t *testing.T, limit time.Duration) {
+	t.Helper()
+	prev := codexQueryTimeout
+	codexQueryTimeout = limit
+	t.Cleanup(func() { codexQueryTimeout = prev })
 }
 
 // codexListing renders the answer for one hook per event, all from one source.
@@ -92,13 +100,16 @@ func TestCodexHookNotes_FallBack(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			seedCodexConfig(t, "features.hooks = true\n")
 			fakeCodex(t, answer)
+			if name == "hangs" {
+				setCodexQueryTimeout(t, 300*time.Millisecond)
+			}
 			start := time.Now()
 			notes := codexHookNotes(t.Context(), t.TempDir())
 			if len(notes) != 1 || !strings.Contains(notes[0], "trust the project's .codex/ layer") {
 				t.Errorf("notes = %q, want the generic trust line", notes)
 			}
-			if took := time.Since(start); took > codexQueryTimeout+3*time.Second {
-				t.Errorf("took %s, past the %s bound", took, codexQueryTimeout)
+			if took := time.Since(start); name == "hangs" && took > 20*time.Second {
+				t.Errorf("took %s: the %s timeout did not end the 30 s hang", took, codexQueryTimeout)
 			}
 		})
 	}

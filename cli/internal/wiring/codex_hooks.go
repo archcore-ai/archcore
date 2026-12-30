@@ -19,7 +19,8 @@ import (
 
 // codexQueryTimeout bounds one exchange with the Codex app server. It protects
 // the wait of `doctor` and `hooks install`; codex 0.180.0 answered in 0.1–0.3 s.
-const codexQueryTimeout = 3 * time.Second
+// A variable only so tests outwait a loaded machine; production never reassigns it.
+var codexQueryTimeout = 3 * time.Second
 
 // codexQueryWaitDelay bounds how long Wait blocks on pipes a grandchild of the
 // codex launcher still holds, so the timeout above stays a bound.
