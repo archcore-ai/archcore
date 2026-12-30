@@ -6,10 +6,6 @@ setup() {
   common_setup
 }
 
-@test "archcore-assistant.md exists" {
-  [ -f "$PLUGIN_ROOT/agents/archcore-assistant.md" ]
-}
-
 @test "archcore-auditor.md exists" {
   [ -f "$PLUGIN_ROOT/agents/archcore-auditor.md" ]
 }
@@ -28,13 +24,12 @@ setup() {
 # a live Copilot session where a stale copy just behaves subtly differently.
 
 @test "Copilot agent copies exist with the .agent.md extension" {
-  [ -f "$PLUGIN_ROOT/copilot-agents/archcore-assistant.agent.md" ]
   [ -f "$PLUGIN_ROOT/copilot-agents/archcore-auditor.agent.md" ]
 }
 
 @test "Copilot agent copies are byte-identical to the originals" {
   local agent
-  for agent in archcore-assistant archcore-auditor; do
+  for agent in archcore-auditor; do
     cmp -s "$PLUGIN_ROOT/agents/$agent.md" \
            "$PLUGIN_ROOT/copilot-agents/$agent.agent.md" \
       || fail "copilot-agents/$agent.agent.md has drifted from agents/$agent.md"
@@ -49,15 +44,6 @@ setup() {
     [ -f "$PLUGIN_ROOT/copilot-agents/$name.agent.md" ] \
       || fail "agents/$name.md has no copilot-agents/$name.agent.md copy"
   done < <(find "$PLUGIN_ROOT/agents" -maxdepth 1 -name '*.md' -exec basename {} .md \;)
-}
-
-@test "assistant has required frontmatter fields" {
-  local file="$PLUGIN_ROOT/agents/archcore-assistant.md"
-  head -20 "$file" | grep -q '^name:'
-  head -20 "$file" | grep -q '^description:'
-  head -20 "$file" | grep -q '^model:'
-  head -20 "$file" | grep -q '^maxTurns:'
-  head -20 "$file" | grep -q '^tools:'
 }
 
 @test "auditor has required frontmatter fields" {
@@ -81,21 +67,6 @@ setup() {
   fi
 }
 
-@test "assistant has write MCP tools" {
-  local file="$PLUGIN_ROOT/agents/archcore-assistant.md"
-  grep -q 'mcp__archcore__create_document' "$file"
-  grep -q 'mcp__archcore__update_document' "$file"
-}
-
-@test "assistant has knowledge tree bootstrap preamble" {
-  local file="$PLUGIN_ROOT/agents/archcore-assistant.md"
-  grep -q 'First Step — Bootstrap Knowledge Tree' "$file"
-  grep -q 'list_documents' "$file"
-  grep -q 'list_relations' "$file"
-  grep -q 'subagent-knowledge-tree-bootstrap.adr' "$file"
-  grep -q 'recent accepted decisions' "$file"
-}
-
 @test "auditor has knowledge tree bootstrap preamble" {
   local file="$PLUGIN_ROOT/agents/archcore-auditor.md"
   grep -q 'First Step — Bootstrap Knowledge Tree' "$file"
@@ -106,10 +77,6 @@ setup() {
 }
 
 # --- Codex TOML subagents ---
-
-@test "archcore-assistant.toml exists (Codex format)" {
-  [ -f "$PLUGIN_ROOT/agents/archcore-assistant.toml" ]
-}
 
 @test "archcore-auditor.toml exists (Codex format)" {
   [ -f "$PLUGIN_ROOT/agents/archcore-auditor.toml" ]
@@ -146,8 +113,7 @@ setup() {
   # a twin fail OPEN — the read-only auditor could mutate. Every archcore
   # tool mentioned in an agent tool list must appear under both namings.
   local file tool suffix
-  for file in "$PLUGIN_ROOT/agents/archcore-assistant.md" \
-              "$PLUGIN_ROOT/agents/archcore-auditor.md" \
+  for file in "$PLUGIN_ROOT/agents/archcore-auditor.md" \
               "$PLUGIN_ROOT/agents/archcore-auditor.toml"; do
     while IFS= read -r tool; do
       case "$tool" in
@@ -180,8 +146,7 @@ setup() {
 # reads it. Codex's deny-list keeps its own two-naming guard above.
 @test "agent .md tool lists carry the Copilot flat naming too" {
   local file tool suffix
-  for file in "$PLUGIN_ROOT/agents/archcore-assistant.md" \
-              "$PLUGIN_ROOT/agents/archcore-auditor.md"; do
+  for file in "$PLUGIN_ROOT/agents/archcore-auditor.md"; do
     while IFS= read -r tool; do
       suffix="${tool#mcp__archcore__}"
       grep -qE "^[[:space:]]*-[[:space:]]+archcore-${suffix}\$" "$file" \
@@ -194,8 +159,7 @@ setup() {
 # a tool for one host only — the allow-lists must stay a single set across hosts.
 @test "no Copilot-only tool entry without its canonical twin" {
   local file tool suffix
-  for file in "$PLUGIN_ROOT/agents/archcore-assistant.md" \
-              "$PLUGIN_ROOT/agents/archcore-auditor.md"; do
+  for file in "$PLUGIN_ROOT/agents/archcore-auditor.md"; do
     while IFS= read -r tool; do
       suffix="${tool#archcore-}"
       grep -qF "mcp__archcore__${suffix}" "$file" \
@@ -205,12 +169,8 @@ setup() {
   done
 }
 
-@test "assistant.toml uses workspace-write sandbox" {
-  grep -qE '^sandbox_mode = "workspace-write"' "$PLUGIN_ROOT/agents/archcore-assistant.toml"
-}
-
 @test "TOML agents have required top-level fields" {
-  for f in archcore-assistant.toml archcore-auditor.toml; do
+  for f in archcore-auditor.toml; do
     local file="$PLUGIN_ROOT/agents/$f"
     grep -qE '^name = ' "$file" || fail "$f: missing name"
     grep -qE '^description = ' "$file" || fail "$f: missing description"
@@ -220,7 +180,7 @@ setup() {
 }
 
 @test "TOML agents preserve knowledge tree bootstrap preamble" {
-  for f in archcore-assistant.toml archcore-auditor.toml; do
+  for f in archcore-auditor.toml; do
     local file="$PLUGIN_ROOT/agents/$f"
     grep -q 'First Step — Bootstrap Knowledge Tree' "$file" || fail "$f: missing bootstrap preamble"
     grep -q 'subagent-knowledge-tree-bootstrap.adr' "$file" || fail "$f: missing ADR reference"
@@ -233,7 +193,7 @@ setup() {
   # the user how to recover: install the CLI and run `archcore init` in the
   # terminal. This must be present in every agent surface across hosts —
   # .md (Claude/Cursor) and .toml (Codex) — or the fallback drifts silently.
-  for f in archcore-assistant.md archcore-auditor.md archcore-assistant.toml archcore-auditor.toml; do
+  for f in archcore-auditor.md archcore-auditor.toml; do
     local file="$PLUGIN_ROOT/agents/$f"
     grep -q 'archcore init' "$file" \
       || fail "$f: missing 'archcore init' recovery instruction for MCP-unavailable case"
@@ -245,14 +205,11 @@ setup() {
   # source fields writes to another repository's document or hangs a relation
   # off one. The guidance shipped to .md (Claude/Cursor) and .agent.md
   # (Copilot) but not to .toml (Codex) in the v0.8.0 globals change, so pin
-  # all six surfaces — the paragraph is normative on every host, and the
+  # all three surfaces — the paragraph is normative on every host, and the
   # detection fields are what makes it actionable.
   local file
-  for file in "$PLUGIN_ROOT/agents/archcore-assistant.md" \
-              "$PLUGIN_ROOT/agents/archcore-auditor.md" \
-              "$PLUGIN_ROOT/agents/archcore-assistant.toml" \
+  for file in "$PLUGIN_ROOT/agents/archcore-auditor.md" \
               "$PLUGIN_ROOT/agents/archcore-auditor.toml" \
-              "$PLUGIN_ROOT/copilot-agents/archcore-assistant.agent.md" \
               "$PLUGIN_ROOT/copilot-agents/archcore-auditor.agent.md"; do
     grep -qF '**Global sources.**' "$file" \
       || fail "$(basename "$file"): missing the Global sources paragraph"

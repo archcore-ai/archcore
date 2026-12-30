@@ -37,7 +37,7 @@ The corollary is that the plugin must surface a missing CLI somewhere. That resp
 
 ## Sub-agent preambles are not this pattern
 
-Both the `archcore-assistant` and `archcore-auditor` definitions retain a `# First Step — Bootstrap Knowledge Tree` preamble. That block runs no MCP availability check; it loads the recent-decisions index into the sub-agent's context, for the reasons recorded in `subagent-knowledge-tree-bootstrap.adr`. Do not remove that preamble by analogy with this pattern.
+The `archcore-auditor` definition retains a `# First Step — Bootstrap Knowledge Tree` preamble. That block runs no MCP availability check; it loads the recent-decisions index into the sub-agent's context, for the reasons recorded in `subagent-knowledge-tree-bootstrap.adr`. Do not remove that preamble by analogy with this pattern.
 
 ## Enforcement going forward
 

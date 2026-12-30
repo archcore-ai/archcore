@@ -17,7 +17,7 @@ Every host fact below comes from antigravity.google/docs (`/build-plugins`, `/ho
 
 ## Surface
 
-- Plugin root `plugin/plugins/antigravity/`: tracked `plugin.json`, `hooks.json`, `mcp_config.json`, `agents/archcore-assistant.md`, `agents/archcore-auditor.md`; packed `skills/` and `bin/` from `@plugin/plugins/archcore/` (`antigravity-plugin-layout.adr`).
+- Plugin root `plugin/plugins/antigravity/`: tracked `plugin.json`, `hooks.json`, `mcp_config.json`, `agents/archcore-auditor.md`; packed `skills/` and `bin/` from `@plugin/plugins/archcore/` (`antigravity-plugin-layout.adr`).
 - `plugin.json`: schema `https://antigravity.google/schemas/v1/plugin.json`, `additionalProperties: false`; fields `name: "archcore"`, `displayName`, `description`, `version`, `logo`, `author`, `homepage`, `repository`, `license`.
 - `hooks.json`: one named group `archcore` with `SessionStart` (flat handler array) and `PreToolUse` (matcher `write_to_file|replace_file_content|multi_replace_file_content`). Commands run with the plugin root as cwd; timeout unit is seconds.
 - Hook stdin (camelCase): `conversationId`, `workspacePaths[]`, `toolCall.name`, `toolCall.args`, `stepIdx`. Write tools carry the path in `toolCall.args.TargetFile`.

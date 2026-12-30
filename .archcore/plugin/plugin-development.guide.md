@@ -105,7 +105,7 @@ On Codex CLI 0.153.4, `codex features list` reports `hooks` as stable and enable
 
 ### 6. Modify an agent
 
-1. Edit `agents/archcore-assistant.md` or `agents/archcore-auditor.md`. The frontmatter carries `name`, `description`, `model`, `maxTurns`, and `tools`. Keep the auditor read-only, allowing `list_documents`, `search_documents`, `get_document`, and `list_relations`. List every MCP naming: `mcp__archcore__*`, `mcp__plugin_archcore_archcore__*`, and Copilot's flat `archcore-<tool>`.
+1. Edit `agents/archcore-auditor.md`. The frontmatter carries `name`, `description`, `model`, `maxTurns`, and `tools`. Keep the auditor read-only, allowing `list_documents`, `search_documents`, `get_document`, and `list_relations`. List every MCP naming: `mcp__archcore__*`, `mcp__plugin_archcore_archcore__*`, and Copilot's flat `archcore-<tool>`.
 2. Keep the Codex TOML and the Copilot copy in step with the MD file. `test/structure/agents.bats` fails on drift. The copy stays in `copilot-agents/`, never beside the original (`component-registry.doc`).
 
 ### 7. Run the tests

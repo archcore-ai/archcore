@@ -136,13 +136,6 @@ Only the first unproven phase holds tasks. A later phase holds one line:
 `Covers: <clause references>; expand when Phase <n-1> is proven.` A condition
 outside the repository goes to `## Waiting on`, one bullet with `(owner: <who>)`.
 
-Before delegating research or evidence work, pass the current vocabulary probe
-result and absolute plugin root to the assistant. If the assistant returns
-`needs-vocabulary-probe`, run the helper and resume the same task.
-Before delegating any other document write or relation work, pass the absolute
-plugin root to the assistant. The assistant reads
-`skills/_shared/relation-authoring.md` under that root.
-
 ### 5. Map tasks to files
 
 WHEN the selection produced a `plan` document:

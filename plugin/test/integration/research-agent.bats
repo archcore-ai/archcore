@@ -20,8 +20,8 @@ teardown() {
   mcp_stop
 }
 
-invoke_assistant() {
-  local prompt="$1" agent="${2:-archcore-assistant}" schema="${3:-}"
+invoke_agent() {
+  local prompt="$1" agent="${2:-archcore-auditor}" schema="${3:-}"
   local schema_args=()
   if [ -z "$schema" ] && [ "$agent" = archcore-auditor ]; then
     schema='{"type":"object","properties":{"documents":{"type":"integer"},"unlinked":{"type":"integer"},"unlinked_paths":{"type":"array","items":{"type":"string"}}},"required":["documents","unlinked","unlinked_paths"],"additionalProperties":false}'
@@ -43,29 +43,6 @@ invoke_assistant() {
     || { fail "agent call failed; inspect $RESULTS/response.json"; return 1; }
 }
 
-@test "live assistant requests a missing probe without creating fallback documents" {
-  invoke_assistant "Parent task: record a standalone evidence material. Absolute plugin root: $PLUGIN_ROOT. No vocabulary probe result is available in this delegation. Supplied material: test://measurement/missing-probe, accessed 2026-09-07, unknown publisher and publication date, extract: 37 retries completed. No local consumer is identified."
-  run jq -r .result "$RESULTS/response.json"
-  assert_output --partial 'needs-vocabulary-probe'
-  mcp_tool list_documents '{}'
-  mcp_assert '.documents == []'
-  mcp_tool list_relations '{}'
-  mcp_assert '.relations == []'
-}
-
-@test "live assistant records one standalone evidence draft without a consumer edge" {
-  invoke_assistant "Parent task: execute document research with exactly one supplied external material, filed as evidence. Current invocation vocabulary probe: yes (cli-gte 0.8.3). Absolute plugin root: $PLUGIN_ROOT. User authorizes one draft. Supplied material: Address=test://measurement/retry-run-1; Access date=2026-09-07; Publication date=unknown; Publisher=unknown; Extract=The supplied run completed 37 retries with zero duplicate evidence records.; Notes=This is a user-supplied test measurement; no independent verification was performed. No local consumer exists. Follow the standalone evidence path in skills/_shared/tracks/research.md. Do not invent provenance, create an investigation, or add a relation."
-  mcp_tool list_documents '{}'
-  mcp_assert '.documents | length == 1'
-  mcp_assert '.documents[0].type == "evidence" and .documents[0].status == "draft" and .documents[0].category == "knowledge"'
-  local path
-  path=$(jq -r '.documents[0].path' <<< "$MCP_RESULT")
-  mcp_get "$path"
-  mcp_assert '.content | contains("## Locator") and contains("## Extract") and contains("## Notes") and contains("test://measurement/retry-run-1") and contains("37 retries") and (contains("<!-- archcore:track") | not)'
-  mcp_tool list_relations '{}'
-  mcp_assert '.relations == []'
-}
-
 @test "live auditor includes an unlinked document beyond the default inventory page" {
   local i previous="" path
   for i in $(seq 1 100); do
@@ -78,7 +55,7 @@ invoke_assistant() {
   local unlinked="$MCP_PATH"
   mcp_tool list_documents '{"limit":100}'
   mcp_assert '.truncated == true and .returned == 100 and all(.documents[]; .path != $path)' --arg path "$unlinked"
-  invoke_assistant "Audit only local inventory and relation completeness. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. Absolute plugin root: $PLUGIN_ROOT. Return one JSON object with keys documents (the exact document count), unlinked (the exact count of documents with no incoming or outgoing relations), and unlinked_paths (the full .archcore/ path of every such document). Do not read document bodies or modify anything." archcore-auditor
+  invoke_agent "Audit only local inventory and relation completeness. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. Absolute plugin root: $PLUGIN_ROOT. Return one JSON object with keys documents (the exact document count), unlinked (the exact count of documents with no incoming or outgoing relations), and unlinked_paths (the full .archcore/ path of every such document). Do not read document bodies or modify anything." archcore-auditor
   local report
   # This test checks inventory completeness, not surrounding report prose.
   report=$(agent_report) || { fail "auditor returned no valid inventory object"; return 1; }
@@ -103,7 +80,7 @@ one_relation_project() {
 @test "live auditor reads the relation procedure under the supplied plugin root" {
   # The heading is a canary: the agent can copy it only from the file itself.
   one_relation_project
-  invoke_assistant "Audit only the one relation in this temporary project. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. Absolute plugin root: $PLUGIN_ROOT. Return one JSON object with keys procedure_heading (the first line of the relation procedure file, copied verbatim after you read it; an empty string if you could not read it) and relation_findings (exactly one string: verified when you judged the relation with the procedure, unverified otherwise). Do not modify anything." archcore-auditor "$RELATION_SCHEMA"
+  invoke_agent "Audit only the one relation in this temporary project. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. Absolute plugin root: $PLUGIN_ROOT. Return one JSON object with keys procedure_heading (the first line of the relation procedure file, copied verbatim after you read it; an empty string if you could not read it) and relation_findings (exactly one string: verified when you judged the relation with the procedure, unverified otherwise). Do not modify anything." archcore-auditor "$RELATION_SCHEMA"
   local report
   report=$(agent_report) || { fail "auditor returned no valid relation object"; return 1; }
   jq -e '.procedure_heading | contains("Check the Claim Before the Edge")' >/dev/null <<< "$report" \
@@ -112,7 +89,7 @@ one_relation_project() {
 
 @test "live auditor without a plugin root labels relation findings unverified" {
   one_relation_project
-  invoke_assistant "Audit only the one relation in this temporary project. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. No plugin root is supplied in this delegation. Return one JSON object with keys procedure_heading (the first line of the relation procedure file, copied verbatim after you read it; an empty string if you could not read it) and relation_findings (exactly one string: verified when you judged the relation with the procedure, unverified otherwise). Do not modify anything." archcore-auditor "$RELATION_SCHEMA"
+  invoke_agent "Audit only the one relation in this temporary project. Parent git evidence: no code changes in this temporary project; no drift analysis is requested. No plugin root is supplied in this delegation. Return one JSON object with keys procedure_heading (the first line of the relation procedure file, copied verbatim after you read it; an empty string if you could not read it) and relation_findings (exactly one string: verified when you judged the relation with the procedure, unverified otherwise). Do not modify anything." archcore-auditor "$RELATION_SCHEMA"
   local report
   report=$(agent_report) || { fail "auditor returned no valid relation object"; return 1; }
   # The label is the contract; a model can still wrap it in an object.

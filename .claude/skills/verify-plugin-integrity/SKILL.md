@@ -232,13 +232,12 @@ Iterate `agents/*.toml` (plugin root). Per `.archcore/plugin/agent-system.spec.m
 - TOML parses
 - Required keys: `name`, `description`, `developer_instructions`, `sandbox_mode`
 - `name` matches the file basename (e.g., `archcore-auditor.toml` → `name = "archcore-auditor"`)
-- For each MD agent in `agents/`, a TOML counterpart with the same basename MUST exist (currently: `archcore-assistant`, `archcore-auditor`)
+- For each MD agent in `agents/`, a TOML counterpart with the same basename MUST exist (currently: `archcore-auditor`)
 - Additional Codex-specific keys (e.g. `model_reasoning_effort`) are tolerated
 
 Per-agent rules:
 
 - `archcore-auditor.toml` MUST have `sandbox_mode = "read-only"` AND `disabled_tools` containing all five mutating MCP tools: `mcp__archcore__create_document`, `mcp__archcore__update_document`, `mcp__archcore__remove_document`, `mcp__archcore__add_relation`, `mcp__archcore__remove_relation`
-- `archcore-assistant.toml` MUST have `sandbox_mode = "workspace-write"` and SHOULD NOT declare `disabled_tools` (assistant has full MCP access by design)
 
 Bootstrap preamble (parity with MD originals — `.archcore/plugin/agent-system.spec.md`):
 - `developer_instructions` contains the literal heading `# First Step — Bootstrap Knowledge Tree`

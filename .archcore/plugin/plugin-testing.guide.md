@@ -126,7 +126,7 @@ A change to a command's argument hint, the retired mode words, or a description 
 
 A change to how `plan`, `document`, or `review` leaves a stopped gate, an open track, or an unfinished draft is pinned by `test/structure/loop-integrity.bats`; update that file together with the skill and the shared contract it changes.
 
-A change to the large-or-partial-result guidance is pinned by `test/structure/partial-results.bats`; update that file together with the three assistant surfaces and `skills/_shared/globals.md`.
+A change to the large-or-partial-result guidance is pinned by `test/structure/partial-results.bats`; update that file together with `skills/_shared/globals.md`.
 
 ### 9. Add a stdin fixture
 

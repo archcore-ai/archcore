@@ -7,13 +7,6 @@ const SOURCE = path.resolve(import.meta.dir, "../../archcore/agents")
 const defined = agents(SOURCE)
 
 const READ = ["archcore_get_document", "archcore_list_documents", "archcore_list_relations", "archcore_search_documents"]
-const WRITE = [
-  "archcore_add_relation",
-  "archcore_create_document",
-  "archcore_remove_document",
-  "archcore_remove_relation",
-  "archcore_update_document",
-]
 
 function allowed(name: string): string[] {
   return Object.entries(defined[name].permission)
@@ -22,13 +15,12 @@ function allowed(name: string): string[] {
     .sort()
 }
 
-test("both source agents become OpenCode subagents", () => {
-  expect(Object.keys(defined).sort()).toEqual(["archcore-assistant", "archcore-auditor"])
+test("the source agent becomes an OpenCode subagent", () => {
+  expect(Object.keys(defined)).toEqual(["archcore-auditor"])
   for (const agent of Object.values(defined)) expect(agent.mode).toBe("subagent")
 })
 
 test("steps come from maxTurns", () => {
-  expect(defined["archcore-assistant"].steps).toBe(20)
   expect(defined["archcore-auditor"].steps).toBe(40)
 })
 
@@ -58,8 +50,4 @@ test("reading env files still asks, as OpenCode's default rules do", () => {
 
 test("the auditor gets only the read tools", () => {
   expect(allowed("archcore-auditor")).toEqual([...READ, "glob", "grep", "read"].sort())
-})
-
-test("the assistant gets the read and write document tools, and no edit or bash", () => {
-  expect(allowed("archcore-assistant")).toEqual([...READ, ...WRITE, "glob", "grep", "read"].sort())
 })

@@ -29,18 +29,6 @@ setup() {
     || fail "research-compatibility.md mentions scenario; the vocabularies stay in separate files"
 }
 
-@test "every agent instruction file names both types and the compatibility file" {
-  local f
-  for f in "$PLUGIN_ROOT/agents/archcore-assistant.md" \
-           "$PLUGIN_ROOT/agents/archcore-assistant.toml" \
-           "$PLUGIN_ROOT/copilot-agents/archcore-assistant.agent.md"; do
-    grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$f" \
-      || fail "no actor-subject-compatibility.md reference in ${f#"$PLUGIN_ROOT"/}"
-    grep -F -q '`scenario` belongs to knowledge; `journey` belongs to vision' "$f" \
-      || fail "no category sentence for scenario and journey in ${f#"$PLUGIN_ROOT"/}"
-  done
-}
-
 @test "every skills/_shared/actor-subject-compatibility.md reference resolves" {
   local refs
   refs=$(grep -rlF 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/copilot-agents" 2>/dev/null || true)
@@ -110,10 +98,5 @@ setup() {
   [[ "$flat_skill" == *'— `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`, `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs` — THEN compose it directly'* ]] \
     || fail "the direct-composition list changed"
   [[ "$flat_skill" == *'a leading type slug takes the Named type path.'* ]] || fail "a leading slug is still sent to classification"
-  local f
-  for f in agents/archcore-assistant.md agents/archcore-assistant.toml copilot-agents/archcore-assistant.agent.md; do
-    grep -F -q 'or several for a cross-spec flow, with one' "$PLUGIN_ROOT/$f" \
-      || { fail "$f still limits a scenario to one spec"; return 1; }
-  done
 }
 

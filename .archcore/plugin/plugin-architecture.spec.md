@@ -36,7 +36,7 @@ That asymmetry propagates into how hooks are wired. Where a non-zero exit is the
 - Copilot's commands reach `bin/` through a chain of candidate plugin roots, because GitHub documents no plugin-root variable for hook processes. Reachability is tested by execution.
 - Every launcher fails OPEN. A missing CLI, a CLI below 0.7.0, or a plugin-cache working directory yields a silent exit 0, so a deny can originate only in the CLI's own verdict.
 
-Agents are an escalation path, not the primary interface. Both are restricted to MCP plus Read, Grep, and Glob. The assistant holds every MCP tool, the auditor only the read tools. Every entry appears under all three MCP namings, because a deny-list that misses one fails open.
+Agents are an escalation path, not the primary interface. The plugin ships one agent, `archcore-auditor`, restricted to the MCP read tools plus Read, Grep, and Glob. Every entry appears under all three MCP namings, because a deny-list that misses one fails open.
 
 ## Normative Behavior
 

@@ -51,7 +51,7 @@ Reader: a developer wiring an OpenCode project that carries `.archcore/`; task: 
 
 8. Type `@archcore-` in the prompt.
 
-   Expected result: the subagent list shows `archcore-assistant` and `archcore-auditor`.
+   Expected result: the subagent list shows `archcore-auditor`.
 
 ## Verification
 

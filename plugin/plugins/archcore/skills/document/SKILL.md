@@ -107,12 +107,6 @@ request or type naming `research` or `evidence`, the research track, or a
 grounding result of either type. If this skill has no shell tool and no probe
 result was supplied, report `needs-vocabulary-probe` with the helper path and
 stop before the first MCP call that names either type.
-Before delegating research or evidence work, pass the current vocabulary probe
-result and absolute plugin root to the assistant. If the assistant returns
-`needs-vocabulary-probe`, run the helper and resume the same task.
-Before delegating any other document write or relation work, pass the absolute
-plugin root to the assistant. The assistant reads
-`skills/_shared/relation-authoring.md` under that root.
 Apply `skills/_shared/actor-subject-compatibility.md` under its own condition 1 —
 a request whose subject names `scenario` or `journey`, or a grounding result of
 either type. When that probe returns `yes`, add `scenario` and `journey` to the
