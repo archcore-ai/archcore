@@ -200,6 +200,17 @@ gate_of() {
     || fail "describe does not sort facts into what the code says and what it cannot"
 }
 
+@test "a branch review reads the actualize check definitions before it runs them" {
+  # Steps 2 and 3 name checks 4, 6, 7, and 8 by number on every branch review,
+  # and the track file is otherwise loaded only on a drift signal.
+  local review
+  review=$(flat "$REVIEW_SKILL")
+  [[ "$review" == *'Before this step, read the Detection procedure section of `skills/_shared/tracks/actualize.md`.'* ]] \
+    || fail "a plain branch review runs numbered checks it was never told to read"
+  grep -qx '## Detection procedure' "$TRACKS/actualize.md" \
+    || fail "the section the review skill names is gone from the actualize track"
+}
+
 @test "every branch review offers the drafts that already match the changed code" {
   local review
   review=$(flat "$PLUGIN_ROOT/skills/review/SKILL.md")

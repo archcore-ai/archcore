@@ -86,6 +86,8 @@ truncated page returns zero documents, report an incomplete inventory.
 
 ### Step 2: Bidirectional check
 
+Before this step, read the Detection procedure section of `skills/_shared/tracks/actualize.md`. Steps 2 and 3 run its checks 4, 6, 7, and 8 on every branch review, and only that section defines them.
+
 Over the branch scope, check both directions:
 
 1. Changed code versus the documents that claim it — search for documents that reference the changed paths, modules, or names; read each match with `mcp__archcore__get_document`; compare its claims against the changed code.
