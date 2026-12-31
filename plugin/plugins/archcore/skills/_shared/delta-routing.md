@@ -234,7 +234,7 @@ finding of the branch. Outside a command, the agent writes the document with
 | Signal | Route |
 |---|---|
 | Resolution signals: "resolve the RFC", "we accepted the proposal", "reject the RFC" — an `rfc` draft exists on the topic | decision track — `skills/_shared/tracks/decision.md`, entry at `decision.resolve` |
-| Path signals: how a user will move through the product, wanted or agreed ("the team agreed on a new path", "customers will get the invoice by email"), and no `spec` covers that path | path instrument, status per the Path chain |
+| Path signals, with no request to plan or build the path: how a user will move through the product, wanted or agreed ("the team agreed on a new path", "customers will get the invoice by email"), and no `spec` covers that path | path instrument, status per the Path chain |
 | Decision signals: "we decided", "record this decision", "document why we chose X", "from now on", "make it our standard", "draft an RFC", a "should we switch to Y" question | decision track — `skills/_shared/tracks/decision.md`, entry at `decision.classify`, which selects `rule`, `adr`, or `rfc` |
 | Code-doc signals: "document the auth module", "capture how the payment system works", reference material (registry, glossary, lookup), how-to instructions, a repeated agent procedure, a user flow with examples over an existing `spec` | describe track — `skills/_shared/tracks/describe.md`, entry at `describe.read` |
 | Research-material signals: a supplied investigation report, benchmark, transcript, or vendor document to file as is | research track — `skills/_shared/tracks/research.md`, entry at `research.frame` |

@@ -17,7 +17,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 
 - Palette: `/archcore:init` (unchanged), `/archcore:plan`, `/archcore:review`. `plan` opens a document: future work, or a present fact the request states. `review` closes what is open. Between the two commands the agent writes with `create_document`.
 - Removed commands: `context` (now CLI hook injection), `capture`, `decide`, and `document` (now the Present-state entry that `plan` reads in @plugin/plugins/archcore/skills/_shared/delta-routing.md), `audit` (now a `review` gate), `help` (now command descriptions and CLI `archcore help`). `four-command-palette.adr` and `plan-opens-review-closes.adr` record the rationale.
-- Write affinity: `plan` → vision types for future work, and knowledge types for a present fact the request states, with explicit `research` filing in vision; `review` → knowledge types through the durable-context selection, and experience types under capture wording or a named type.
+- Write affinity: `plan` → vision types for future work, and knowledge types for a present fact the request states, with explicit `research` filing and a recorded user path (`journey`) in vision; `review` → knowledge types through the durable-context selection, and experience types under capture wording or a named type.
 - Read scope: all three categories for every command — vision supplies intent and resumption targets, knowledge supplies constraints, experience supplies precedent.
 - Entry grammar: `/archcore:plan [topic]`, `/archcore:review [free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']` — one optional free-text argument; shared context resolution (@plugin/plugins/archcore/skills/_shared/gate-contract.md) selects the track, and a gate inside the track selects the document type. `/archcore:init [mode] [subject]` keeps the modes `import` and `refresh`.
 - Retired mode words: `sdd`, `sources`, `iso`, `decision`, `code`, `drift`, `deep`, `closeout`, `experience`. At the head of a `plan` or `review` request each is topic text with no handling of its own; the `research` slug at the head is a type request. The list exists for the release notes and the retired-form guard, not for runtime routing.
@@ -28,7 +28,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 1. Before asking a question, the plan skill MUST ground the request in `.archcore/` search, git state, and code.
 2. WHEN a `plan` request plans future work, the plan skill MUST produce vision types as the primary output.
 3. WHEN a plan gate surfaces a decision, the plan skill MUST record it through the decision track.
-4. WHEN a `plan` request states a present fact, the plan skill MUST classify the target as decision, code-doc, research material, or unclear before composing.
+4. WHEN a `plan` request states a present fact, the plan skill MUST classify the target as decision, user path, code-doc, research material, or unclear before composing.
 5. WHEN the classification is unclear, the plan skill MUST inspect git state and the working tree before asking one classifying question.
 6. WHEN the user invokes `review` without arguments on a feature branch, the review skill MUST resolve the merge base with the default branch and review the changes since divergence.
 6a. WHEN the user invokes `review` without arguments on the default branch, the review skill MUST review the commits the upstream does not hold plus the uncommitted changes; without an upstream, the uncommitted changes alone.

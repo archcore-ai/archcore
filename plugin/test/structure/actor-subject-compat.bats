@@ -84,6 +84,8 @@ setup() {
   [[ "$routing" == *'An agreed path is never recorded as an `accepted` `spec`'* ]] || { fail "an agreed path can become canon behavior"; return 1; }
   grep -F -q 'an `accepted` `journey` that no `spec` `implements`' "$SHARED/tracks/actualize.md" || { fail "an uncovered agreed path is not reported"; return 1; }
   grep -F -q 'neither does a covered `journey`' "$SHARED/tracks/closeout.md" || { fail "closeout asks to accept a journey it removes"; return 1; }
+  [[ "$skill" == *'a listed type counts as `yes`'*'The same no-shell rule applies.'* ]] || { fail "the actor-subject probe has no no-shell rule"; return 1; }
+  [[ "$(tr '\n' ' ' < "$SHARED/prd-contract.md")" == *'`status: accepted` when the user said the team agreed'* ]] || { fail "an agreed prd is not accepted"; return 1; }
   local f
   for f in journey prd; do
     [[ "$(tr '\n' ' ' < "$SHARED/$f-contract.md")" == *'when the user said the team agreed'* ]] || { fail "$f-contract.md disagrees with rule 3a"; return 1; }
