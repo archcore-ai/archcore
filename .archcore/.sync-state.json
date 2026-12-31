@@ -2722,6 +2722,11 @@
       "source": "plugin/remove-the-assistant-agent.adr.md",
       "target": "plugin/add-read-only-auditor-agent.adr.md",
       "type": "supersedes"
+    },
+    {
+      "source": "document-types/situation-selects-the-document-type.adr.md",
+      "target": "document-types/standing-constraint-is-one-rule.adr.md",
+      "type": "extends"
     }
   ]
 }

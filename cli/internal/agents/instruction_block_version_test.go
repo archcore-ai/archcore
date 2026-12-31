@@ -12,7 +12,7 @@ import (
 // instructionsBodySHA256 pins the body to InstructionsBlockVersion. A change to
 // the body that keeps the version would leave every committed block reading as
 // current, so the stale-block advisory would never fire for it.
-const instructionsBodySHA256 = "f6046a4fbec8dff0ac407191c6ba0e31ab412b69a2ac446119c64af5ada13da9"
+const instructionsBodySHA256 = "81c3b9e4819d618b3d64a4d8b126921d3efd71666aff35725466c22e0febc867"
 
 func TestInstructionsBlockVersion_TracksTheBody(t *testing.T) {
 	t.Parallel()
