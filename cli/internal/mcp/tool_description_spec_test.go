@@ -120,7 +120,7 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 		"rnd — A choice waits for a fact that no source holds yet",
 		"evidence — One external material a claim rests on, when the claim falls if the material is wrong",
 		"journey — A user path no spec covers yet, wanted or agreed; needs no prd",
-		"scenario — Flows and examples of one linked spec, when a user sees the behavior",
+		"scenario — Flows and examples of one linked spec, when a user sees the behavior; the spec itself holds no examples",
 		"prd — Product outcome wider than one spec",
 		"plan — Two or more dependent tasks",
 		`"1. [ ] T1 <action>"`,

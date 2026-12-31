@@ -34,7 +34,7 @@ Positive:
 - [expected] An open choice is recorded as an `rfc` instead of a draft `adr`; the baseline is 19 of 57 draft `adr` documents with open-choice wording on 2026-12-31.
 - [expected] A choice that waits for a missing fact is recorded as an `rnd` instead of a task inside a `plan`; the baseline is 2 of 46 `plan` documents related to an `rnd` or a `research`.
 - [expected] A `journey` no longer waits for a `prd`; the baseline is 4 `journey` documents against 132 `spec` documents.
-- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,232), per `tool-descriptions-fit-the-host-cap.adr`.
+- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,227), per `tool-descriptions-fit-the-host-cap.adr`.
 
 Negative:
 
