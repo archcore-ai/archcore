@@ -8,17 +8,17 @@ setup() {
   export SKILL_BENCH_OUTPUT_DIR="$BATS_TEST_TMPDIR/results"
   export BENCH_ARGS="$BATS_TEST_TMPDIR/args"
   unset SKILL_BENCH_LIMIT SKILL_BENCH_MODEL BENCH_REPLY_MODE
-  printf '1\tWe decided to use Postgres\tdocument\t-\n2\tFix the README typo\tnone\t-\n3\tAre docs stale?\treview\tdrift\n' > "$SKILL_BENCH_FIXTURES"
+  printf '1\tWe decided to use Postgres\tplan\t-\n2\tFix the README typo\tnone\t-\n3\tAre docs stale?\treview\tdrift\n' > "$SKILL_BENCH_FIXTURES"
   cat > "$MOCK_BIN/claude" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$@" >> "$BENCH_ARGS"
 printf -- '--- call ---\n' >> "$BENCH_ARGS"
 msg=$(cat)
 [ "${BENCH_REPLY_MODE:-}" = error ] && { echo 'host unavailable' >&2; exit 7; }
-echo '{"type":"system","subtype":"init","skills":["archcore:document"]}'
+echo '{"type":"system","subtype":"init","skills":["archcore:plan"]}'
 case "${BENCH_REPLY_MODE:-}:$msg" in
-  wrong:*) skill='archcore:plan'; args='x' ;;
-  *Postgres*) skill='archcore:document'; args='decision we chose Postgres' ;;
+  wrong:*) skill='archcore:init'; args='x' ;;
+  *Postgres*) skill='archcore:plan'; args='decision we chose Postgres' ;;
   *README*) skill='simplify'; args='' ;;
   *) skill='archcore:review'; args='drift' ;;
 esac

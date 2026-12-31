@@ -243,15 +243,14 @@ async function nextStep($: EngineInterface, t: Turn, s: Session): Promise<Step |
   // No .archcore/ (or no answer): only the session-start /archcore:init hint speaks.
   if ((await hasArchcore($)) !== true) return null
 
-  // A plan approved or proposed and not yet implemented; once edits follow,
-  // /archcore:plan no longer fits ("not for documenting existing code").
+  // A plan approved or proposed and not yet implemented.
   if (t.plan && t.editsAfterPlan === 0) {
     const state = t.plan.isProposed ? 'proposed' : 'approved'
     return { reason: `The ${state} plan is outside .archcore/. Record it?`, command: `/archcore:plan ${t.plan.title}` }
   }
 
   if (t.isDecision) {
-    return { reason: 'This sounds like a decision. Record it?', command: '/archcore:document record the decision ' }
+    return { reason: 'This sounds like a decision. Record it?', command: '/archcore:plan record the decision ' }
   }
 
   // Drift, coverage and closeout need the engine's code alignment and staleness
@@ -275,24 +274,21 @@ async function nextStep($: EngineInterface, t: Turn, s: Session): Promise<Step |
     return { reason: `${t.editCount} file(s) edited without reading any Archcore document this session.`, command: '/archcore:review' }
   }
   if (t.emptySearch) {
-    return { reason: `Nothing in Archcore matches "${t.emptySearch}".`, command: `/archcore:document ${t.emptySearch}` }
+    return { reason: `Nothing in Archcore matches "${t.emptySearch}".`, command: `/archcore:plan ${t.emptySearch}` }
   }
   return null
 }
 
 // The command that resumes a track, by its id (skills/_shared/tracks/<id>.md and the
 // argument hints of skills/*/SKILL.md). A title resumes its draft through context resolution.
-function resumeOf(track: string, title: string, type: string): string | undefined {
+function resumeOf(track: string, title: string): string | undefined {
   switch (track) {
     case 'research':
-      return type === 'evidence' ? `/archcore:document ${title}` : `/archcore:plan ${title}`
     case 'sdd':
     case 'requirements-cascade':
-      return `/archcore:plan ${title}`
     case 'decision':
-      return `/archcore:document ${title}`
     case 'describe':
-      return `/archcore:document ${title}`
+      return `/archcore:plan ${title}`
     case 'actualize':
     case 'closeout':
       return '/archcore:review'
@@ -326,7 +322,7 @@ async function stoppedTrack($: EngineInterface): Promise<Step | null | undefined
     const gate = gateOf(str((await callArchcore($, 'get_document', { path: row.path }))?.content))
     const [track = '', stage = ''] = gate?.split('.') ?? []
     const title = titleOf(str(row.title), str(row.path))
-    const command = resumeOf(track, title, str(row.type))
+    const command = resumeOf(track, title)
     if (command) return { reason: `Draft "${title}" stopped at the ${stage.replace(/-/g, ' ')} step.`, command }
   }
   return null

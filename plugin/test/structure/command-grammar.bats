@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Structure test: the command entry grammar from
 # context-driven-routing-beneath-command-grammar.adr and command-surface-v2.spec.
-# plan, document, and review take one optional free-text argument and give a
+# plan and review take one optional free-text argument and give a
 # retired form no handling of its own; init keeps its closed mode list, which
 # names no document type or route. No hint carries a flag (init settings are
 # preview toggles per init-import-mode.adr), and no skill Result section tells the
@@ -25,7 +25,6 @@ hint_of() {
   done <<'HINTS'
 init|"[import|refresh] [path or domain]"
 plan|"[topic]"
-document|"[subject]"
 review|"[free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']"
 HINTS
 }
@@ -43,7 +42,7 @@ HINTS
 
 @test "no argument hint carries a flag" {
   local skill hint
-  for skill in init plan document review; do
+  for skill in init plan review; do
     hint=$(hint_of "$PLUGIN_ROOT/skills/$skill/SKILL.md")
     [[ "$hint" != *--* ]] || { fail "$skill hint carries a flag: $hint"; return 1; }
   done
@@ -51,7 +50,7 @@ HINTS
 
 @test "every hint is byte-identical in the skill and the command wrapper" {
   local skill
-  for skill in init plan document review; do
+  for skill in init plan review; do
     [ "$(hint_of "$PLUGIN_ROOT/skills/$skill/SKILL.md")" = "$(hint_of "$PLUGIN_ROOT/commands/$skill.md")" ] \
       || fail "$skill argument-hint differs between skills/$skill/SKILL.md and commands/$skill.md"
   done
@@ -59,15 +58,15 @@ HINTS
 
 @test "no shipped skill or command text uses a retired entry form" {
   local hits
-  hits=$(grep -rn -E '/archcore:(review --(drift|deep)|init (--(refresh|domain|depth|scale)|domain ))|document (adr|rfc|rule|evidence|scenario|journey)`|/archcore:(plan (sdd|sources|iso)|document (decision|code)|review (drift|deep|closeout|experience))\b' \
-    "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/commands" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/copilot-agents" "$REPO_ROOT/README.md" | grep -v 'README.md:[0-9]*:| `/archcore:' || true)
+  hits=$(grep -rn -E '/archcore:(review --(drift|deep)|init (--(refresh|domain|depth|scale)|domain ))|document (adr|rfc|rule|evidence|scenario|journey)`|/archcore:(plan (sdd|sources|iso)|document (decision|code)|review (drift|deep|closeout|experience))\b|/archcore:document\b' \
+    "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/commands" "$REPO_ROOT/README.md" | grep -v 'README.md:[0-9]*:| `/archcore:' || true)
   [ -z "$hits" ] || fail "retired entry forms remain:
 $hits"
 }
 
 @test "every track-running skill Result section forbids printing a gate address" {
   local skill result
-  for skill in plan document review; do
+  for skill in plan review; do
     result=$(sed -n '/^## Result/,$p' "$PLUGIN_ROOT/skills/$skill/SKILL.md")
     [[ "$result" == *'do not print a gate address of the form `<track>.<stage>`'* ]] \
       || { fail "$skill Result section lacks the gate-address rule"; return 1; }
@@ -77,11 +76,16 @@ $hits"
   done
 }
 
-@test "document classification table maps each classification to its track entry" {
-  local skill="$PLUGIN_ROOT/skills/document/SKILL.md"
-  grep -F -q '| decision | `skills/_shared/tracks/decision.md`, `decision.classify` |' "$skill" || { fail "decision row"; return 1; }
-  grep -F -q '| code-doc | `skills/_shared/tracks/describe.md`, `describe.read` |' "$skill" || { fail "code-doc row"; return 1; }
-  grep -F -q '| research material | `skills/_shared/tracks/research.md`, `research.frame` |' "$skill" || { fail "research material row"; return 1; }
+@test "the present-state entry maps each signal to its track entry, and plan and review both reach it" {
+  local routing="$PLUGIN_ROOT/skills/_shared/delta-routing.md"
+  grep -F -q '| decision track — `skills/_shared/tracks/decision.md`, entry at `decision.resolve` |' "$routing" || { fail "resolution row"; return 1; }
+  grep -F -q '| decision track — `skills/_shared/tracks/decision.md`, entry at `decision.classify`, which selects `rule`, `adr`, or `rfc` |' "$routing" || { fail "decision row"; return 1; }
+  grep -F -q '| describe track — `skills/_shared/tracks/describe.md`, entry at `describe.read` |' "$routing" || { fail "code-doc row"; return 1; }
+  grep -F -q '| research track — `skills/_shared/tracks/research.md`, entry at `research.frame` |' "$routing" || { fail "research material row"; return 1; }
+  grep -F -q 'Context resolution, then the Present-state entry of `skills/_shared/delta-routing.md`' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan does not reach the present-state entry"; return 1; }
+  grep -F -q 'Present-state entry: `skills/_shared/delta-routing.md`' "$PLUGIN_ROOT/skills/review/SKILL.md" || { fail "review does not name the present-state entry"; return 1; }
+  [ ! -e "$PLUGIN_ROOT/skills/document" ] || { fail "the document skill is back"; return 1; }
+  [ ! -e "$PLUGIN_ROOT/commands/document.md" ] || { fail "the document command is back"; return 1; }
 }
 
 @test "review routes plain-language signals to each track" {
@@ -96,7 +100,7 @@ $hits"
 @test "no skill gives a retired form handling of its own" {
   local hits
   hits=$(grep -n -i -E 'no longer a mode|retired (mode word|form)|name the current form' \
-    "$PLUGIN_ROOT/skills/init/SKILL.md" "$PLUGIN_ROOT/skills/plan/SKILL.md" "$PLUGIN_ROOT/skills/document/SKILL.md" \
+    "$PLUGIN_ROOT/skills/init/SKILL.md" "$PLUGIN_ROOT/skills/plan/SKILL.md" \
     "$PLUGIN_ROOT/skills/review/SKILL.md" "$PLUGIN_ROOT/skills/_shared/gate-contract.md" || true)
   [ -z "$hits" ] || fail "a former mode word still has its own handling:
 $hits"
@@ -137,12 +141,12 @@ $hits"
     || { fail "an answered open choice skips the rule and adr split"; return 1; }
   grep -F -q 'binds future work ("make it our standard") goes to `decision.rule` when only the `adr` exists, and a request that names a type goes to its gate when no document of that type exists' "$track" \
     || { fail "a standard or a named type over an existing document exits without its own"; return 1; }
-  grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/document/SKILL.md" \
-    || { fail "the document skill does not show the rule over an existing adr"; return 1; }
-  grep -F -q 'even beside a `rule` with the same choice; with no alternative named, it says so and invents none' "$PLUGIN_ROOT/skills/document/SKILL.md" \
-    || { fail "the document skill does not show the requested adr with no alternative"; return 1; }
-  grep -F -q 'one `adr` that `supersedes` it; a replaced `rule` gets the same edge' "$PLUGIN_ROOT/skills/document/SKILL.md" \
-    || { fail "the document skill does not link a new choice to the one it replaces"; return 1; }
+  grep -F -q 'when only an `adr` records the choice — one `rule` that `implements` it' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || { fail "the plan skill does not show the rule over an existing adr"; return 1; }
+  grep -F -q 'even beside a `rule` with the same choice; with no alternative named, it says so and invents none' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || { fail "the plan skill does not show the requested adr with no alternative"; return 1; }
+  grep -F -q 'one `adr` that `supersedes` it; a replaced `rule` gets the same edge' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || { fail "the plan skill does not link a new choice to the one it replaces"; return 1; }
   grep -F -q 'and no `adr` was created beside it' "$track" \
     || { fail "decision.rule may leave an adr beside the rule"; return 1; }
   grep -F -q 'MUST NOT list an alternative nobody considered' "$PLUGIN_ROOT/skills/_shared/adr-contract.md" \
@@ -164,7 +168,7 @@ $hits"
 
 @test "no command or skill description lists a mode" {
   local skill f desc
-  for skill in plan document review; do
+  for skill in plan review; do
     for f in "$PLUGIN_ROOT/commands/$skill.md" "$PLUGIN_ROOT/skills/$skill/SKILL.md"; do
       desc=$(awk '/^---$/ { if (++d == 2) exit; next } d == 1 && /^description:/ { print; exit }' "$f")
       ! printf '%s' "$desc" | grep -E -q 'Modes?[,:]|named as the first word|by mode' \
@@ -177,23 +181,21 @@ $hits"
   grep -F -q '| No arguments, one draft with a state block this command resumes | Resume it' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan has no resume row"; return 1; }
   grep -F -q 'Offer a start menu of at most four items' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan has no start menu"; return 1; }
   grep -F -q '| No arguments and no reliable signal | Ask one question — what outcome to plan; a dirty branch alone is not a target |' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan has no one-question row"; return 1; }
-  grep -F -q '| No arguments, one draft with a state block this command resumes | → resume it |' "$PLUGIN_ROOT/skills/document/SKILL.md" || { fail "document has no resume row"; return 1; }
-  grep -F -q 'a start menu of at most four owners' "$PLUGIN_ROOT/skills/document/SKILL.md" || { fail "document has no start menu"; return 1; }
   grep -F -q '| No arguments, branch with changes | → branch review' "$PLUGIN_ROOT/skills/review/SKILL.md" || { fail "review has no no-arguments row"; return 1; }
   grep -F -q 'No arguments, or any other first word' "$PLUGIN_ROOT/skills/init/SKILL.md" || { fail "init does not state the plain run"; return 1; }
 }
 
 # call-root-resolution.spec and command-surface-v2.spec Failure Behavior 2: a
 # skill asks before init_project and passes project for another project.
-@test "plan, document, and review never call init_project unasked" {
+@test "plan and review never call init_project unasked" {
   local skill
-  for skill in plan document review; do
+  for skill in plan review; do
     if grep -n 'init_project` without asking' "$PLUGIN_ROOT/skills/$skill/SKILL.md"; then
       fail "$skill calls init_project without asking"; return 1
     fi
     grep -q 'skills/_shared/target-project.md' "$PLUGIN_ROOT/skills/$skill/SKILL.md" \
       || { fail "$skill does not route a missing .archcore/ to the target-project contract"; return 1; }
-    # The rule wraps across lines in document/SKILL.md, so join lines before the match.
+    # The rule can wrap across lines, so join lines before the match.
     tr '\n' ' ' < "$PLUGIN_ROOT/skills/$skill/SKILL.md" | tr -s ' ' \
       | grep -q 'ask which project to use or whether to initialize the session root, and do not call `mcp__archcore__init_project` before the answer' \
       || { fail "$skill does not ask before init_project"; return 1; }

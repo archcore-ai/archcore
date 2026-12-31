@@ -43,8 +43,8 @@ The actor-subject vocabulary (`scenario`, `journey`) raises the registry to 23 t
 
 | Actor-subject surface | Current containment |
 |---|---|
-| New type filters and writes | Probe before the first MCP call naming either type; only `yes` enables the names, the `sdd.illustrate` gate, and a `scenario` named in the subject of a `document` request that describes code. |
-| Old or unrecognized CLI | A `document` request that describes code and whose subject names `scenario` reports the required version and writes nothing; the illustrate instrument is dropped from the package with one report. Existing artifacts of either type are never converted. |
+| New type filters and writes | Probe before the first MCP call naming either type; only `yes` enables the names, the `sdd.illustrate` gate, and a `scenario` named in the subject of a request that describes code. |
+| Old or unrecognized CLI | A request that describes code and whose subject names `scenario` reports the required version and writes nothing; the illustrate instrument is dropped from the package with one report. Existing artifacts of either type are never converted. |
 | Shared corpus, older reader | No relation value changes, so old readers keep reading; they skip `.scenario.md` and `.journey.md` files in the scan and report an invalid type in `status`. |
 | Two compatibility files | Research at 0.8.3 and actor-subject at 0.8.4 run independently; a request engaging both runs both probes. |
 | Restart | The PATH probe identifies the binary a new server would run; a server started before an upgrade keeps the old engine until restarted. Observed on 2026-09-16: an MCP server started on 0.8.3 rejected `scenario` while `archcore --version` on PATH reported 0.8.4. |

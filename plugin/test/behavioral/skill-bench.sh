@@ -21,7 +21,7 @@ case "$LIMIT" in ''|*[!0-9]*) echo "SKILL_BENCH_LIMIT must be a nonnegative inte
 if ! awk -F '\t' '
   /^#/ || /^[[:space:]]*$/ {next}
   NF != 4 || $1 == "" || $2 == "" || seen[$1]++ {bad=1}
-  $3 !~ /^(init|plan|document|review|none)$/ {bad=1}
+  $3 !~ /^(init|plan|review|none)$/ {bad=1}
   $4 !~ /^(-|none|refresh|domain|sdd|sources|iso|research|decision|code|drift|deep|closeout|experience)$/ {bad=1}
   {n++}
   END {exit (bad || !n)}

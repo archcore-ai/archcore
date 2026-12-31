@@ -325,7 +325,7 @@ host's plugin install cache. Two surfaces resolve differently, and both matter w
   `archcore plugin install` deliver it machine-level, not per project, into the global OpenCode
   config (`~/.config/opencode/opencode.json`). No delivery needs a project: `opencode plugin -g
   @archcore/opencode-plugin` on 1.x, `opencode plugin add @archcore/opencode-plugin` on 2.x. It adds
-  the `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review` commands.
+  the `/archcore-init`, `/archcore-plan`, and `/archcore-review` commands.
   Removal runs `opencode plugin remove` on 2.x and is a printed note on 1.x. `archcore update` runs
   `opencode plugin update` on 2.x and nothing on 1.x (`plugin-delivery.spec`)
 - Source: `@cli/internal/agents/opencode.go`, `@cli/cmd/hook_dialect.go`, `@cli/cmd/hook_payload.go`

@@ -39,7 +39,7 @@ Positive:
 Negative:
 
 - Second grammar change in one month, after the 2026-09-16 grammar: `/archcore:plan sources …` and `/archcore:review drift` become topic text on the day of the release, an ambiguous former mode word (`sources`) can cost one question, and host wrappers that embed a mode word change with the release.
-- `/archcore:plan research <candidates>` and `/archcore:document research <report that ends in a recommendation>` produce `research`, not `rnd`; a user who wants `rnd` names it or words the request as a choice. [expected]
+- `/archcore:plan research <candidates>` and `/archcore:plan research <report that ends in a recommendation>` produce `research`, not `rnd`; a user who wants `rnd` names it or words the request as a choice. [expected]
 - A large initiative asks at most 5 questions per invocation, where the `sdd` per-gate maxima allowed up to 14 across its six gates (@plugin/plugins/archcore/skills/_shared/tracks/sdd.md); the remaining questions wait in `deferred` for the next invocation.
 - @plugin/test/structure/command-grammar.bats, the eleven mode rows of @plugin/test/behavioral/fixtures/skill-bench.tsv, @plugin/test/structure/delta-routing.bats, @plugin/test/structure/loop-integrity.bats, `command-surface-v2.spec`, `track-layer.spec`, and `@plugin/plugins/archcore/skills/_shared/delta-routing.md` change; alternative 7 of `durable-context-selection-by-reader-task.adr` reverses; the test changes land in the same commit as the routing contract, or `make test` fails on `dev`.
 - Context resolution adds MCP reads and tokens to every invocation; the amount is unmeasured before the rollout plan's Phase 2 [assumption].

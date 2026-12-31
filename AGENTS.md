@@ -23,7 +23,7 @@ This repository opts in to the experimental Archcore + Superpowers recipe.
 Applies when both plugins are loaded. An instruction naming only Archcore tools applies in any session with those tools.
 
 1. When the user names a skill or `/archcore:*` command, load that skill's own instructions and follow them rather than a summary.
-2. After `/archcore:plan`, `/archcore:document`, `/archcore:review`, or `/archcore:init` is invoked, let that command finish before invoking `superpowers:brainstorming`.
+2. After `/archcore:plan`, `/archcore:review`, or `/archcore:init` is invoked, let that command finish before invoking `superpowers:brainstorming`.
 3. When an `/archcore:*` command reports missing design or execution work, you may invoke the matching Superpowers skill with the command's prepared inputs.
 4. When the user starts through a Superpowers skill, keep to that skill's steps instead of an `/archcore:*` command.
 5. At the start of `superpowers:brainstorming`, call `search_documents` on the task topic before reading any repository file.
@@ -50,8 +50,6 @@ Apply this policy when creating or updating:
 
 - `.archcore/**/*.md`;
 - `plugin/plugins/archcore/skills/**/*.md`;
-- `plugin/plugins/archcore/agents/**/*.md`;
-- `plugin/plugins/archcore/copilot-agents/**/*.md`;
 - `plugin/plugins/archcore/rules/**/*.md`;
 - `docs/**/*.md`;
 - `README.md`;

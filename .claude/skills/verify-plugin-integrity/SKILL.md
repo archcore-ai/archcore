@@ -1,6 +1,6 @@
 ---
 name: verify-plugin-integrity
-description: Validate plugin format conformance for Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI — statically audits the plugin manifests under plugins/archcore/ (.claude-plugin/, .cursor-plugin/, .codex-plugin/, .plugin/), the repo-root marketplace catalogs (incl. .agents/plugins/marketplace.json), SKILL.md frontmatter, MD + TOML agent files, the four commands/*.md wrappers, hooks JSON for all four hosts, plugin-shipped MCP wiring (.claude.mcp.json + .codex.mcp.json), Cursor rules, and bin/ scripts against the official host plugin specifications and Agent Skills specification. No test execution. Use after structural changes to manifests, skills, agents, hooks, or rules; before opening a PR touching plugin structure; or when multi-host consistency is in doubt. For the bats test suite, run `make verify` instead.
+description: Validate plugin format conformance for Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI — statically audits the plugin manifests under plugins/archcore/ (.claude-plugin/, .cursor-plugin/, .codex-plugin/, .plugin/), the repo-root marketplace catalogs (incl. .agents/plugins/marketplace.json), SKILL.md frontmatter, the four commands/*.md wrappers, hooks JSON for all four hosts, plugin-shipped MCP wiring (.claude.mcp.json + .codex.mcp.json), Cursor rules, and bin/ scripts against the official host plugin specifications and Agent Skills specification. No test execution. Use after structural changes to manifests, skills, hooks, or rules; before opening a PR touching plugin structure; or when multi-host consistency is in doubt. For the bats test suite, run `make verify` instead.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ Static format-conformance audit for the archcore multi-host plugin. Validates th
 
 ## Layout (post-relocation — read this first)
 
-The **plugin root is the `plugins/archcore/` subdirectory**, not the repo root. All host-runtime-loaded content lives there: `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.plugin/plugin.json`, `skills/`, `agents/`, `copilot-agents/`, `commands/`, `hooks/`, `bin/`, `rules/`, `assets/`, `.claude.mcp.json`, `.codex.mcp.json`.
+The **plugin root is the `plugins/archcore/` subdirectory**, not the repo root. All host-runtime-loaded content lives there: `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.plugin/plugin.json`, `skills/`, `commands/`, `hooks/`, `bin/`, `rules/`, `assets/`, `.claude.mcp.json`, `.codex.mcp.json`.
 
 The three marketplace catalogs stay at the **repo root** (`.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.agents/plugins/marketplace.json`), each pointing `source`/`path` at `./plugins/archcore`. Rationale: Codex never scans a marketplace root for a plugin — a catalog `source.path` of `./` is silently undiscoverable (issue #2). See `.archcore/plugin/subdirectory-plugin-layout.adr.md`.
 
@@ -53,14 +53,13 @@ The three marketplace catalogs stay at the **repo root** (`.claude-plugin/market
 - Plugin manifest reference — https://docs.github.com/en/copilot/reference/copilot-cli-reference/plugin-manifest
 
 ### Archcore internal conformance (normative for this repo)
-- `.archcore/plugin/plugin-architecture.spec.md` — four-command surface over gated tracks, invocation flags
-- `.archcore/plugin/four-command-palette.adr.md` — the four-command palette decision
+- `.archcore/plugin/plugin-architecture.spec.md` — command surface over gated tracks, invocation flags
+- `.archcore/plugin/plan-opens-review-closes.adr.md` — the three-command palette decision; it supersedes `four-command-palette.adr.md`
 - `.archcore/plugin/subdirectory-plugin-layout.adr.md` — `plugins/archcore/` layout, catalog `source` rules (issue #2)
 - `.archcore/plugin/hooks-validation-system.spec.md` — launcher contract, hook entries, events, anti-regression
 - `.archcore/plugin/cli-owns-layers-4-5.adr.md` — hook policy lives in the CLI; the plugin ships launchers only
 - `.archcore/plugin/copilot-mcp-architecture.adr.md` — Copilot MCP isolation: project-level only, enforced by filename and an empty manifest key
 - `.archcore/plugin/codex-local-plugin-testing.guide.md` — live Codex packaging contract (manifest pointers, `${PLUGIN_ROOT}` hook commands, MCP shape, marketplace discovery)
-- `.archcore/plugin/agent-system.spec.md` — agent frontmatter + bootstrap preamble
 - `.archcore/plugin/skill-file-structure.rule.md` — skill file binding format
 - `.archcore/plugin/component-registry.doc.md` — authoritative component counts and per-host config table
 - `test/structure/*.bats` — the enforcement layer; where prose docs lag, the bats assertions are the operative pin
@@ -72,7 +71,7 @@ If a local spec conflicts with an external official doc, the external doc is gro
 
 ## When to use
 
-- After editing any file under `plugins/archcore/` (`.claude-plugin/`, `.cursor-plugin/`, `.codex-plugin/`, `.plugin/`, `skills/`, `agents/`, `commands/`, `hooks/`, `rules/`, `bin/`)
+- After editing any file under `plugins/archcore/` (`.claude-plugin/`, `.cursor-plugin/`, `.codex-plugin/`, `.plugin/`, `skills/`, `commands/`, `hooks/`, `rules/`, `bin/`)
 - After changing the repo-root marketplace catalogs (`.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.agents/plugins/marketplace.json`)
 - After changing `.claude.mcp.json` / `.codex.mcp.json` at the plugin root, or `docs/cursor.mcp.example.json` at the repo root
 - Before opening a PR that touches plugin structure
@@ -142,8 +141,7 @@ Per the GitHub Copilot CLI plugin manifest reference, enforced by `test/structur
 
 - JSON parses and `name`, `description`, and semver `version` are present
 - `hooks` equals `./hooks/copilot.hooks.json`
-- `skills` equals `./skills/` and `commands` equals `./commands/` (Copilot gives `commands` no default path — without the pointer the four `/archcore:*` wrappers do not load)
-- `agents` equals `./copilot-agents/`, that directory exists, and every file in it ends in `.agent.md` (Copilot loads plugin agents only from that extension; the copies stay out of `agents/` because `.agent.md` also matches the `*.md` glob Claude Code and Cursor use)
+- `skills` equals `./skills/` and `commands` equals `./commands/` (Copilot gives `commands` no default path — without the pointer the three `/archcore:*` wrappers do not load)
 - **Required here**: `mcpServers` equals the EMPTY object `{}`. Copilot falls back to reading `.claude-plugin/plugin.json` when its own manifest declares no `mcpServers`, which would re-arm the Claude pointer and spawn the plugin MCP child in the install directory with no project path (github/copilot-cli#4234) — documents would land in `~/.copilot/installed-plugins/`. The explicit empty key shadows the Claude key. See `copilot-mcp-architecture.adr` ("Enforced by Filename and an Empty Manifest Key"); pinned by `plugin-mcp-isolation.bats`
 - **Forbidden here**: any non-empty `mcpServers` value
 - Every explicit relative pointer starts with `./` and resolves inside the plugin root
@@ -200,50 +198,17 @@ Iterate `skills/*/SKILL.md` (plugin root). For each, per https://agentskills.io/
 - `description` is required, ≤ 1024 chars, non-empty
 - No unknown top-level fields (allowed: `name`, `description`, `license`, `metadata`, `compatibility`, `allowed-tools`, `disable-model-invocation`, `user-invocable`, `argument-hint`, `arguments`, `model`, `effort`, `context`, `agent`, `paths`, `shell`, `hooks`)
 
-Then enforce this repo's surface rules (`.archcore/plugin/plugin-architecture.spec.md` — Four-Command Surface; `four-command-palette.adr.md`; enforced by `test/structure/skills.bats`):
+Then enforce this repo's surface rules (`.archcore/plugin/plugin-architecture.spec.md`; `plan-opens-review-closes.adr.md`; enforced by `test/structure/skills.bats`):
 
-- Exactly **4 skills** on disk (`init`, `plan`, `document`, `review`), all auto-invocable commands over the gated track layer (`track-layer.spec`)
+- Exactly **3 skills** on disk (`init`, `plan`, `review`), all auto-invocable commands over the gated track layer (`track-layer.spec`)
 - No skill may carry `disable-model-invocation` or `user-invocable: false`
 - No `description` may start with `"Advanced — "` (the track-skill tier was collapsed; its reappearance is a regression)
 - `skills/_shared/` holds runtime assets — contracts, `tracks/`, `grounding/` — has no SKILL.md, and is excluded from the count
-- A fifth top-level skill requires a new ADR (`four-command-palette.adr` Superseded-when); its silent appearance is a hard FAIL
+- A fourth top-level skill requires a new ADR that supersedes `plan-opens-review-closes.adr`; its silent appearance is a hard FAIL
 
 All SKILL.md files MUST work unchanged in Codex; non-standard frontmatter fields (e.g., `argument-hint`) are tolerated by Codex's loader. No Codex-specific skill validation is required.
 
 Total count sanity check: `ls -d plugins/archcore/skills/*/SKILL.md | wc -l` should match the registry total in `.archcore/plugin/component-registry.doc.md` (currently 4).
-
-### Section 7 — Markdown agents (Claude Code + Cursor)
-
-Iterate `agents/*.md` (plugin root). Per https://code.claude.com/docs/en/plugins-reference.md (agents section):
-
-- YAML frontmatter parses
-- Required: `name`, `description`
-- Optional (allowed): `model`, `effort`, `maxTurns`, `tools`, `disallowedTools`, `skills`, `memory`, `background`, `isolation` (only valid value: `"worktree"`), `color`
-- **Forbidden in plugin agents**: `hooks`, `mcpServers`, `permissionMode` (Claude Code security restriction — plugin agents cannot configure these)
-
-Archcore-specific (`.archcore/plugin/agent-system.spec.md`):
-- Body contains the literal heading `# First Step — Bootstrap Knowledge Tree`
-- Body grep-matches the anchor phrase `recent accepted decisions`
-
-### Section 8 — TOML agents (Codex CLI)
-
-Iterate `agents/*.toml` (plugin root). Per `.archcore/plugin/agent-system.spec.md`, enforced by `test/structure/agents.bats`:
-
-- TOML parses
-- Required keys: `name`, `description`, `developer_instructions`, `sandbox_mode`
-- `name` matches the file basename (e.g., `archcore-auditor.toml` → `name = "archcore-auditor"`)
-- For each MD agent in `agents/`, a TOML counterpart with the same basename MUST exist (currently: `archcore-auditor`)
-- Additional Codex-specific keys (e.g. `model_reasoning_effort`) are tolerated
-
-Per-agent rules:
-
-- `archcore-auditor.toml` MUST have `sandbox_mode = "read-only"` AND `disabled_tools` containing all five mutating MCP tools: `mcp__archcore__create_document`, `mcp__archcore__update_document`, `mcp__archcore__remove_document`, `mcp__archcore__add_relation`, `mcp__archcore__remove_relation`
-
-Bootstrap preamble (parity with MD originals — `.archcore/plugin/agent-system.spec.md`):
-- `developer_instructions` contains the literal heading `# First Step — Bootstrap Knowledge Tree`
-- `developer_instructions` grep-matches the anchor phrase `recent accepted decisions`
-
-Copilot copies: `copilot-agents/<name>.agent.md` MUST be byte-identical (`cmp`) to `agents/<name>.md` for both agents.
 
 ### Section 9 — Claude Code hooks
 
@@ -385,9 +350,7 @@ Required `bin/` shape (plugin root):
 Light staleness check against `.archcore/plugin/component-registry.doc.md`:
 
 - `ls -d plugins/archcore/skills/*/SKILL.md | wc -l` matches the skill total in the registry (currently 4)
-- `ls plugins/archcore/agents/*.md | wc -l` matches the MD agent total in the registry (currently 2)
-- `ls plugins/archcore/agents/*.toml | wc -l` matches the TOML agent total (Codex parity — currently 2)
-- `ls plugins/archcore/commands/*.md | wc -l` equals 4 — one slash-command wrapper per command (`init`, `plan`, `document`, `review`); each carries `description:` frontmatter and references the matching `skills/<name>/SKILL.md` (parity per the registry's wrapper table, enforced by `codex-plugin.bats` and `copilot-plugin.bats`)
+- `ls plugins/archcore/commands/*.md | wc -l` equals 3 — one slash-command wrapper per command (`init`, `plan`, `review`); each carries `description:` frontmatter and references the matching `skills/<name>/SKILL.md` (parity per the registry's wrapper table, enforced by `codex-plugin.bats` and `copilot-plugin.bats`)
 - Scripts in `bin/` match the registry's Bin Scripts table (three launchers, `bin/lib/` libraries, and the `detect-host` / `cli-gte` skill helpers)
 - Per-host config table all exists: at the plugin root — `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.plugin/plugin.json`, `.claude.mcp.json`, `.codex.mcp.json`, `hooks/hooks.json`, `hooks/cursor.hooks.json`, `hooks/codex.hooks.json`, `hooks/copilot.hooks.json`; at the repo root — `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `docs/cursor.mcp.example.json`
 
@@ -405,12 +368,10 @@ This is a spot-check, not a full audit — for full staleness detection use `/ar
 | 1  | Claude manifest                  | ✓ / ✗    | mcpServers pointer to .claude.mcp.json   |
 | 2  | Cursor manifest                  | ✓ / ✗    | brief                                    |
 | 3  | Codex manifest                   | ✓ / ✗    | interface{} block + no legacy top-level  |
-| 3a | Copilot manifest                 | ✓ / ✗    | commands + copilot-agents + EMPTY mcpServers |
+| 3a | Copilot manifest                 | ✓ / ✗    | commands + EMPTY mcpServers              |
 | 4  | Cross-host consistency           | ✓ / ✗    | name/description/version match (4 hosts) |
 | 5  | Marketplace catalogs             | ✓ / ✗    | subdirectory source guard (3 catalogs)   |
 | 6  | Skills frontmatter (N)           | ✓ / ✗    | 4-command surface + count                |
-| 7  | MD agents (N)                    | ✓ / ✗    | bootstrap preamble + forbidden fields    |
-| 8  | TOML agents (N)                  | ✓ / ✗    | sandbox_mode + disabled_tools parity     |
 | 9  | Hooks (Claude)                   | ✓ / ✗    | PascalCase + launchers + anti-regression |
 | 10 | Hooks (Cursor)                   | ✓ / ✗    | camelCase events, exact Write matcher    |
 | 11 | Hooks (Codex)                    | ✓ / ✗    | PascalCase + apply_patch + ${PLUGIN_ROOT}|

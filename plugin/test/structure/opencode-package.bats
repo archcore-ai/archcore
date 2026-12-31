@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # The packed tree of @archcore/opencode-plugin matches its sources
-# (opencode-adapter.spec, behaviors 24-26 and 29). The trees exist only after
+# (opencode-adapter.spec, behaviors 24, 25, and 29). The trees exist only after
 # plugins/opencode/scripts/pack.sh has run, so every test skips without them
 # on a developer machine. On CI, where `make test` packs first, a missing
 # output fails instead of passing as a skip.
@@ -18,15 +18,6 @@ setup() {
 @test "opencode package: bin/ is byte-identical to plugins/archcore/bin/" {
   run diff -r "$PLUGIN_ROOT/bin" "$PKG/bin"
   assert_success
-}
-
-@test "opencode package: agents/*.md are byte-identical to plugins/archcore/agents/*.md" {
-  local src
-  for src in "$PLUGIN_ROOT"/agents/*.md; do
-    cmp -s "$src" "$PKG/agents/$(basename "$src")" || fail "agents/$(basename "$src") differs from its source"
-  done
-  [ "$(ls "$PKG"/agents | wc -l)" -eq "$(ls "$PLUGIN_ROOT"/agents/*.md | wc -l)" ] \
-    || fail "agents/ holds files that have no source"
 }
 
 @test "opencode package: skills/ matches its source except the archcore- name line" {
@@ -65,7 +56,6 @@ $changed"
   echo "$files" | grep -qx 'dist/index.js' || fail "tarball misses dist/index.js"
   echo "$files" | grep -qx 'bin/pre-tool-use' || fail "tarball misses bin/pre-tool-use"
   echo "$files" | grep -qx 'skills/plan/SKILL.md' || fail "tarball misses skills/plan/SKILL.md"
-  echo "$files" | grep -qx 'agents/archcore-auditor.md' || fail "tarball misses agents/archcore-auditor.md"
   ! echo "$files" | grep -Eq '(^|/)test/' || fail "tarball contains a test directory"
   ! echo "$files" | grep -q '^src/' || fail "tarball contains src/"
 }

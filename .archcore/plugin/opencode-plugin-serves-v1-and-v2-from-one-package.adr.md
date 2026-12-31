@@ -27,7 +27,7 @@ The package keeps one default export that carries both the V1 `server` function 
 - A project wired under OpenCode 1.x keeps working after an upgrade to 2.x, because 2.x reads the same `plugin` entry and calls `setup`.
 - The guard needs no CLI change: CLI 0.13.1 denies the V2 `write` and `edit` payloads (`path` key) and the V2 `patch` payload (`patchText`), checked 2026-10-26.
 - Tradeoff: V2 runs MCP tools inside Code Mode by default, so post-mutation validation text cannot ride on the MCP tool result; the V2 half delivers it on the next model request of the same session instead.
-- Tradeoff: V2 does not turn skills into slash commands, so the V2 half registers `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review` as commands next to the skills.
+- Tradeoff: V2 does not turn skills into slash commands, so the V2 half registers `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review` as commands next to the skills (no `/archcore-document` since `plan-opens-review-closes.adr`).
 - Tradeoff: `opencode plugin add` writes only the global config on 2.x, so a 2.x install through the Archcore CLI is machine-scoped [expected].
 
 ## Superseded when

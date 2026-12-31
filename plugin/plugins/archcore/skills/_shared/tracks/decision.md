@@ -1,7 +1,7 @@
 # Decision Track — Classify, Record as Rule, ADR, or RFC, Offer a Cascade
 
-Plugin runtime asset. Loaded by the `document` skill (primary executor) and by
-the `plan` and `review` skills when their routing resolves to this track. Gate
+Plugin runtime asset. Loaded by the `plan` and `review` skills when the
+Present-state entry of `skills/_shared/delta-routing.md` resolves to this track. Gate
 records and track state follow `skills/_shared/gate-contract.md`; interview
 mechanics follow `skills/_shared/elicitation-contract.md`.
 
@@ -34,8 +34,8 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
      option the user turned down is its rejected alternative.
   2. Propose first — an `rfc` for review; a later "we accepted the proposal"
      turns it into an `adr` that extends the `rfc`, through `decision.resolve`.
-  3. Investigate first — under `/archcore:document`, write nothing and name
-     `/archcore:plan <topic>`; under `/archcore:plan`, a bounded `rnd`.
+  3. Investigate first — a bounded `rnd`, per the Choice chain of
+     `skills/_shared/delta-routing.md`.
 - Recommended exit. A named reviewer, a disagreement between people or teams,
   or proposal wording ("proposal", "RFC", "for review") recommends exit 2. No
   recorded facts and no named reviewer recommends exit 3. WHEN the user gives
@@ -66,7 +66,7 @@ mechanics follow `skills/_shared/elicitation-contract.md`.
 - Produces: none — the next gate produces the document.
 - Exit checks:
   - blocking: the recorded outcome names `decision.rule`, `decision.adr`, `decision.rfc`, `decision.resolve`, or the existing document that already records the choice or constraint.
-- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (under `/archcore:plan`, to the conductor with a bounded `rnd` need); the gate of the type the subject names; `decision.rule` when the request binds future work and only an `adr` records the same choice, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
+- Next: `decision.resolve` when an open `rfc` draft on the topic exists and a verdict is stated or chosen; exit when the entry check found the choice or constraint already recorded, or on exit 3 (to the conductor with a bounded `rnd` need); the gate of the type the subject names; `decision.rule` when the request binds future work and only an `adr` records the same choice, or the statement is settled and no rejected alternative is named; `decision.adr` when one is named; `decision.rfc` on exit 2.
 
 ### gate: decision.rule
 

@@ -9,7 +9,7 @@ tags:
 
 ## Purpose
 
-Set up a local development environment for the Archcore plugin, change a skill, hook, agent, or command wrapper, and verify the change on each supported host before opening a pull request.
+Set up a local development environment for the Archcore plugin, change a skill, hook, or command wrapper, and verify the change on each supported host before opening a pull request.
 
 ## Prerequisites
 
@@ -59,15 +59,15 @@ On Copilot, `--plugin-dir` is not equivalent to an install for hook purposes. Wh
 
 ### 3. Modify an existing skill
 
-The plugin ships four commands per `four-command-palette.adr`: `init`, `plan`, `document`, `review`, with gated track flows per `track-layer.spec`. Each lives at `skills/<name>/SKILL.md`. A fifth command requires a new ADR — prefer adding flow logic to the gated track layer (`skills/_shared/tracks/`, per `track-layer.spec`).
+The plugin ships three commands per `plan-opens-review-closes.adr`: `init`, `plan`, `review`, with gated track flows per `track-layer.spec`. Each lives at `skills/<name>/SKILL.md`. A fourth command requires a new ADR — prefer adding flow logic to the gated track layer (`skills/_shared/tracks/`, per `track-layer.spec`).
 
-1. Edit `skills/<name>/SKILL.md`. Required frontmatter: `name`, which must match the directory name, and `description`. Optional: `argument-hint`. No skill carries `disable-model-invocation`; all four auto-invoke.
+1. Edit `skills/<name>/SKILL.md`. Required frontmatter: `name`, which must match the directory name, and `description`. Optional: `argument-hint`. No skill carries `disable-model-invocation`; all three auto-invoke.
 2. Run `/reload-plugins`.
 3. Invoke `/archcore:<name>`.
 
 ### 4. Add a slash-command wrapper for a new skill
 
-Claude Code, Cursor, and Copilot surface skills directly in the `/` menu. Codex CLI does not — it discovers slash commands from `commands/<name>.md`. The plugin ships four wrappers, one per command. If you add a new top-level skill, which itself requires a new ADR, add the matching wrapper:
+Claude Code, Cursor, and Copilot surface skills directly in the `/` menu. Codex CLI does not — it discovers slash commands from `commands/<name>.md`. The plugin ships three wrappers, one per command. If you add a new top-level skill, which itself requires a new ADR, add the matching wrapper:
 
 A wrapper is a `description:` frontmatter plus one line that delegates to `skills/<name>/SKILL.md`. It carries no workflow logic, and `codex-plugin.bats` and `copilot-plugin.bats` pin the parity. Copilot loads the wrappers only because `.plugin/plugin.json` names `./commands/` explicitly. A skill outranks a command of the same name there, so the wrappers are a fallback surface.
 
@@ -105,8 +105,7 @@ On Codex CLI 0.153.4, `codex features list` reports `hooks` as stable and enable
 
 ### 6. Modify an agent
 
-1. Edit `agents/archcore-auditor.md`. The frontmatter carries `name`, `description`, `model`, `maxTurns`, and `tools`. Keep the auditor read-only, allowing `list_documents`, `search_documents`, `get_document`, and `list_relations`. List every MCP naming: `mcp__archcore__*`, `mcp__plugin_archcore_archcore__*`, and Copilot's flat `archcore-<tool>`.
-2. Keep the Codex TOML and the Copilot copy in step with the MD file. `test/structure/agents.bats` fails on drift. The copy stays in `copilot-agents/`, never beside the original (`component-registry.doc`).
+This step is removed. Since `plugin-ships-no-agent.adr` the plugin ships no agent, and `agents/` and `copilot-agents/` do not exist.
 
 ### 7. Run the tests
 
@@ -116,7 +115,6 @@ Run `make verify`. It is the canonical integrity check, and the `Makefile` lists
 
 - Skills: discuss a relevant topic and confirm the host activates the skill.
 - Commands: run each `/archcore:<name>` on every host you can reach. Codex pulls them from `commands/`; Claude Code, Cursor, and Copilot from `skills/`.
-- Agent: invoke it on a multi-document task.
 - Hooks: trigger a Write or Edit on `.archcore/` and confirm the pre-mutation guard blocks it. Requires CLI v0.7.0 or later — the launchers fail open on anything older.
 - MCP availability: confirm `archcore --version` works.
 - Codex: from a directory outside the plugin source repo, such as `cd $(mktemp -d)`, call any `mcp__archcore__*` tool and confirm the MCP starts.
@@ -138,7 +136,7 @@ For the questions no manual checklist can settle — whether a deny is honored o
 ### Plugin not loading
 
 - Confirm the manifest for your host exists and holds valid JSON: `.claude-plugin/plugin.json` for Claude Code, `.cursor-plugin/plugin.json` for Cursor, `.codex-plugin/plugin.json` for Codex CLI, `.plugin/plugin.json` for GitHub Copilot CLI.
-- Confirm `skills/`, `agents/`, `copilot-agents/`, `hooks/`, and `commands/` sit at the plugin root.
+- Confirm `skills/`, `hooks/`, and `commands/` sit at the plugin root.
 - Run `claude --debug` to see plugin loading details.
 
 ### `/archcore:<name>` missing from the Codex `/` menu
@@ -147,11 +145,6 @@ For the questions no manual checklist can settle — whether a deny is honored o
 - Confirm it references `skills/<name>/SKILL.md`; the bats parity test enforces this.
 - Run `make test-structure`; `codex-plugin.bats` flags a missing or malformed wrapper.
 - Restart Codex after adding a wrapper. The marketplace cache is read once at session start.
-
-### Agents missing in Copilot
-
-- Confirm the file is `copilot-agents/<name>.agent.md`. Copilot derives the agent id from the filename and loads only that extension, so a plain `<name>.md` is invisible to it, which is exactly why the copies exist.
-- Confirm `.plugin/plugin.json` carries `"agents": "./copilot-agents/"`. The field defaults to `agents/`, so an omitted pointer looks silently in the directory that holds no `*.agent.md` file.
 
 ### Hook not firing
 

@@ -37,7 +37,7 @@ Copilot CLI 1.0.94, measured on 2026-12-11 in an isolated `COPILOT_HOME`:
 
 - `@scripts/export-plugin.sh` builds a second folder, `plugins/archcore-copilot/`, from the stamped runtime. It holds:
   - `skills/` and `bin/` at the root;
-  - `copilot-agents/` as `com.github.copilot/agents/`;
+  - no `com.github.copilot/agents/` folder, because `plugin-ships-no-agent.adr` removed `copilot-agents/`;
   - `commands/` as `com.github.copilot/commands/`;
   - `hooks/copilot.hooks.json` as `com.github.copilot/hooks/hooks.json`;
   - a root `plugin.json` with only v1.0.0 fields and the stamped version.

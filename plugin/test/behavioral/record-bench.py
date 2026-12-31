@@ -9,8 +9,7 @@ Runs real model calls and costs money; nothing runs it automatically.
 Each run copies fixtures/context-bench/ and gives one headless Claude Code agent one row of
 fixtures/record-bench.tsv. The CLI and the plugin come from this checkout, or from REF for a
 baseline. --entry plain sends the row as written, so the tool descriptions decide; --entry command
-puts /archcore:document in front of it, so the skill decides, and leaves out the plan row, which
-belongs to /archcore:plan. A row of the form `command` runs only there. A row passes when the agent
+puts /archcore:plan in front of it, so the skill decides. A row of the form `command` runs only there. A row passes when the agent
 created exactly one document and its type, status, and form match the row. The document files are
 scored, not the reply.
 RECORD_BENCH_OUTPUT_DIR keeps the runs (default: $TMPDIR/record-bench).
@@ -72,7 +71,7 @@ def one(case, rep, run_dir, entry, model, env, plugin):
                 ["-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "commit", "-qm", "fixture"]):
         subprocess.run(["git", *cmd], cwd=proj, check=True)
     before = documents(proj)
-    prompt = ("/archcore:document " if entry == "command" else "") + case["prompt"]
+    prompt = ("/archcore:plan " if entry == "command" else "") + case["prompt"]
     m = b.agent("claude", model, prompt, proj, proj + ".jsonl", env, "Read,Grep,Glob,Skill", ["--plugin-dir", plugin])
     got, fails = score(case, {p: t for p, t in documents(proj).items() if p not in before}, superseded(proj))
     rec = dict(id=case["id"], rep=rep, got=got, fails=fails if m["exit"] == 0 else ["agent"], cost=m["cost"], wall=m["wall"],
@@ -108,7 +107,7 @@ def main():
     a = ap.parse_args()
     if a.action == "report":
         return report(a.dirs)
-    cases = [c for c in load_cases(a.only) if c["form"] != {"plain": "command", "command": "tracked"}[a.entry]]
+    cases = [c for c in load_cases(a.only) if a.entry == "command" or c["form"] != "command"]
     if not cases or a.reps < 1:
         sys.exit("no case selected; check --only and --reps")
     run_dir = os.path.join(OUT, f"{a.ref or 'checkout'}-{a.entry}-{a.model}-{time.strftime('%m%d-%H%M%S')}".replace("/", "_"))

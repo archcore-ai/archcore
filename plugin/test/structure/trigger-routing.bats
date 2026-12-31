@@ -1,24 +1,24 @@
 #!/usr/bin/env bats
 # Trigger-phrase regression suite (Stage 5).
 #
-# The v2 command surface (init, plan, document, review) is auto-invoked by the
+# The v2 command surface (init, plan, review) is auto-invoked by the
 # host from each skill's frontmatter description — the description IS the
 # routing input. test/fixtures/routing/fixtures.tsv pins trigger phrases to
 # their expected skill, track entry gate, and entry-gate question budget, so a
 # silent description or track edit that would re-route a phrase fails here.
 #
-# Scope note: cross-routing is checked ONLY among the four v2 skills. The
+# Scope note: cross-routing is checked ONLY among the three v2 skills. The
 # legacy skills (capture, decide, audit, context, help) still exist until the
 # Stage 4 cutover deletes them, and their descriptions intentionally overlap
 # the v2 surface during coexistence — they are deliberately excluded. After
-# Stage 4 the four-skill scope IS the whole surface, so the suite ratchets on
+# Stage 4 the three-skill scope IS the whole surface, so the suite ratchets on
 # its own.
 
 setup() {
   load '../helpers/common'
   common_setup
   ROUTING_TSV="$REPO_ROOT/test/fixtures/routing/fixtures.tsv"
-  V2_SKILLS="init plan document review"
+  V2_SKILLS="init plan review"
 }
 
 # Print the tsv data rows only (comment and blank lines stripped).
@@ -76,17 +76,15 @@ gate_budget() {
 }
 
 @test "fixture corpus meets minimum per-skill coverage and routes market and traceability requests" {
-  # Guards the corpus itself against erosion: plan-task 25 requires 3+ plan,
-  # 4+ document, 3+ review, 1+ init fixtures. Market research and traced
+  # Guards the corpus itself against erosion: 13+ plan (the former document
+  # phrases included), 3+ review, 1+ init fixtures. Market research and traced
   # requirements route to research and to the prd since
   # requirement-types-leave-generation.adr.
-  local n_plan n_document n_review n_init
+  local n_plan n_review n_init
   n_plan=$(tsv_rows | awk -F'\t' '$2 == "plan"' | wc -l | tr -d ' ')
-  n_document=$(tsv_rows | awk -F'\t' '$2 == "document"' | wc -l | tr -d ' ')
   n_review=$(tsv_rows | awk -F'\t' '$2 == "review"' | wc -l | tr -d ' ')
   n_init=$(tsv_rows | awk -F'\t' '$2 == "init"' | wc -l | tr -d ' ')
-  [ "$n_plan" -ge 3 ] || fail "need 3+ plan fixtures, found $n_plan"
-  [ "$n_document" -ge 4 ] || fail "need 4+ document fixtures, found $n_document"
+  [ "$n_plan" -ge 13 ] || fail "need 13+ plan fixtures, found $n_plan"
   [ "$n_review" -ge 3 ] || fail "need 3+ review fixtures, found $n_review"
   [ "$n_init" -ge 1 ] || fail "need 1+ init fixtures, found $n_init"
   tsv_rows | grep -F -q 'market research before we plan	plan	skills/_shared/tracks/research.md:research.frame' \
@@ -201,7 +199,7 @@ gate_budget() {
   [ "$ceiling" -eq 5 ] || fail "auto-mode ceiling in $contract is $ceiling, expected 5"
 }
 
-@test "all four v2 skills have non-empty descriptions and distinct names" {
+@test "all three v2 skills have non-empty descriptions and distinct names" {
   # Cheap sanity the tsv routing checks depend on: an empty description can
   # match nothing, and duplicate name: fields would break host command routing.
   local skill desc name names=""
@@ -217,5 +215,5 @@ gate_budget() {
   done
   local distinct
   distinct=$(printf '%s' "$names" | sort -u | wc -l | tr -d ' ')
-  [ "$distinct" -eq 4 ] || fail "expected 4 distinct v2 skill names, got: $(printf '%s' "$names" | tr '\n' ' ')"
+  [ "$distinct" -eq 3 ] || fail "expected 3 distinct v2 skill names, got: $(printf '%s' "$names" | tr '\n' ' ')"
 }

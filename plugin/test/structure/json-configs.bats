@@ -60,7 +60,7 @@ setup() {
   assert_success
 }
 
-@test "cursor plugin.json has skills, agents, hooks paths" {
+@test "cursor plugin.json has skills, hooks paths" {
   # NOTE: Cursor plugin manifests intentionally do NOT carry an `mcpServers`
   # field, and we do not ship an `mcp.json` (or `cursor.mcp.json`) at the
   # plugin root. Cursor 2.5+ auto-detects `mcp.json` at the plugin root and
@@ -72,7 +72,7 @@ setup() {
   # template that passes `--project ${workspaceFolder}` in `args`, and
   # never expose Cursor's plugin-MCP surface. See
   # cursor-mcp-architecture.adr.md for the full rationale.
-  run jq -e '.skills and .agents and .hooks' "$PLUGIN_ROOT/.cursor-plugin/plugin.json"
+  run jq -e '.skills and .hooks' "$PLUGIN_ROOT/.cursor-plugin/plugin.json"
   assert_success
 }
 

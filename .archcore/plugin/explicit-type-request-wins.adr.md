@@ -15,7 +15,7 @@ The kernel accepts all 23 document types through `create_document` (`@cli/intern
 
 ## Decision
 
-WHEN a user's request names one of the 23 kernel document types in the subject text, the executing skill composes that type under its content contract, reports a failed routing condition (for example a `journey` where a covering `spec` exists) as one line in the result without asking, and `/archcore:document` gains this path for every type, including a `journey` with no `prd`.
+WHEN a user's request names one of the 23 kernel document types in the subject text, the executing skill composes that type under its content contract, reports a failed routing condition (for example a `journey` where a covering `spec` exists) as one line in the result without asking, and `/archcore:document` gains this path for every type, including a `journey` with no `prd`. Since `plan-opens-review-closes.adr` (2026-12-31) this path is the Named type path of `/archcore:plan`.
 
 ## Alternatives Considered
 

@@ -9,7 +9,7 @@ tags:
 
 ## Vision
 
-Make Archcore effortless in Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI. The plugin turns a passive MCP-and-hook integration into a guided experience: intent skills route user phrasing into the right document type or flow, a universal agent assists complex documentation tasks, and hooks enforce quality by blocking a direct file write **and auto-injecting relevant context before a source edit**.
+Make Archcore effortless in Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI. The plugin turns a passive MCP-and-hook integration into a guided experience: intent skills route user phrasing into the right document type or flow, and hooks enforce quality by blocking a direct file write **and auto-injecting relevant context before a source edit**.
 
 Every interaction with the `.archcore/` knowledge base flows through MCP tools, so validation, templates, relations, and the sync manifest stay consistent. Every source-code edit carries the applicable rules, ADRs, specs, and patterns into the agent's context without the user asking for them.
 
@@ -26,12 +26,12 @@ An MCP server and a SessionStart index alone leave the model without type guidan
 1. **Type-aware assistance.** The model applies the right document type, template, and content contract from context.
 2. **Workflow acceleration.** A common documentation task reduces to a single command.
 3. **Quality enforcement.** A direct `.archcore/` file write is blocked at the hook level and redirected to an MCP tool.
-4. **Expert assistance.** A universal agent handles complex multi-document tasks.
+4. **Expert assistance.** Removed by `plugin-ships-no-agent.adr`: the plugin ships no agent, and the main agent of the host handles a multi-document task through the commands.
 5. **Applied repo alignment.** Applicable rules, ADRs, specs, and patterns reach the agent's context both on demand and automatically on a source-file edit.
 
 **Success metrics.**
 
-- All 23 document types on a supporting engine (CLI 0.8.4; 21 on CLI 0.8.3) are reachable through the four commands or directly through MCP, with no per-type skill required.
+- All 23 document types on a supporting engine (CLI 0.8.4; 21 on CLI 0.8.3) are reachable through the three commands or directly through MCP, with no per-type skill required.
 - The commands cover the common workflows: onboarding, documentation, decisions with the standard cascade, any forward-looking flow, health and drift, the on-demand pull, and help.
 - The PreToolUse guard intercepts every direct Write or Edit attempt on a `.archcore/` file.
 - Users never explain Archcore conventions to the model by hand.
@@ -41,11 +41,11 @@ An MCP server and a SessionStart index alone leave the model without type guidan
 
 ### Functional
 
-**FR-1 — the four-command palette.** The plugin ships four auto-invocable commands per `four-command-palette.adr`: `init`, `plan`, `document`, `review`. Each maps to a distinct user intent and auto-invokes from user phrasing. Gate logic lives in track files under `skills/_shared/tracks/` (`track-layer.spec`).
+**FR-1 — the three-command palette.** The plugin ships three auto-invocable commands per `plan-opens-review-closes.adr`: `init`, `plan`, `review`. Each maps to a distinct user intent and auto-invokes from user phrasing. Gate logic lives in track files under `skills/_shared/tracks/` (`track-layer.spec`).
 
-**FR-2 — slash commands.** The user-invoked surface is `/archcore:{init,plan,document,review}` per `command-surface-v2.spec`. `capture` and `decide` are absorbed by `document`; `audit` becomes `review`; `context` is removed, with CLI hooks and command grounding absorbing the pull moment; `help` is removed, with command descriptions and CLI help absorbing it. For any type, `mcp__archcore__create_document(type=<any>)` remains a direct path that bypasses skill mediation.
+**FR-2 — slash commands.** The user-invoked surface is `/archcore:{init,plan,review}` per `command-surface-v2.spec`. `capture`, `decide`, and `document` are absorbed by `plan`; `audit` becomes `review`; `context` is removed, with CLI hooks and command grounding absorbing the pull moment; `help` is removed, with command descriptions and CLI help absorbing it. For any type, `mcp__archcore__create_document(type=<any>)` remains a direct path that bypasses skill mediation.
 
-**FR-3 — the audit agent.** One subagent, `archcore-auditor`, runs read-only documentation health checks in the background with a tool set restricted to the archcore read tools plus Read, Grep, and Glob. The main agent of the host makes every document write through the four commands. The read/write subagent `archcore-assistant` shipped until 2026-12-30; `remove-the-assistant-agent.adr` records its removal.
+**FR-3 — no plugin agent.** The plugin ships no subagent (`plugin-ships-no-agent.adr`). The `review` skill runs every documentation health check in the main thread. The main agent of the host makes every document write through the three commands or through a direct `create_document` call. The read/write subagent `archcore-assistant` shipped until 2026-12-30 (`remove-the-assistant-agent.adr`). The read-only subagent `archcore-auditor` was removed after plugin 0.19.2.
 
 **FR-4 — validation hooks.** The pre-mutation block guard denies a Write or Edit whose target matches `.archcore/**/*.md` and returns a message naming the MCP tool to use. The pre-mutation injection guard, for a target outside `.archcore/` and inside a configured source root, scans for documents referencing the path and injects the top 3 by specificity and then type priority, without ever blocking. The post-mutation validator runs `archcore doctor` after each document mutation and reports issues. The cascade hook lists, after an update, the documents that reference the updated one through `implements`, `depends_on`, or `extends`. The precision hook emits soft warnings for forbidden vague words, missing mandatory sections, frontmatter gaps, and stub-length bodies, and never blocks. SessionStart loads the project context — the document index, tags, and relation count — and runs the staleness check, rate-limited to once per 24 hours.
 
@@ -66,4 +66,4 @@ The skill detects scale as small, medium, or large, and seeds the extras that sc
 
 ## Delivered capabilities
 
-The four commands, the audit agent, and the hook layer (index, empty-state nudge, write guard, context injection, validation, cascade, precision) are delivered. `plugin-architecture.spec` holds the component contract.
+The three commands and the hook layer (index, empty-state nudge, write guard, context injection, validation, cascade, precision) are delivered. `plugin-architecture.spec` holds the component contract.

@@ -2,7 +2,7 @@
 # Host-logic locality (host-adapter-contract.spec): host-conditional branching
 # may live ONLY in bin/lib/normalize-stdin.sh and bin/session-start. The check
 # scripts consume the normalized ARCHCORE_* schema and stay host-agnostic;
-# skills/agents/commands/rules must carry no host markers at all.
+# skills/commands/rules must carry no host markers at all.
 
 setup() {
   load '../helpers/common'
@@ -32,9 +32,9 @@ setup() {
   done
 }
 
-@test "skills/, agents/, commands/, rules/ contain no host-conditional markers" {
+@test "skills/, commands/, rules/ contain no host-conditional markers" {
   local hits
   hits=$(grep -rlE 'ARCHCORE_HOST|CLAUDE_PLUGIN_ROOT|CURSOR_PLUGIN_ROOT|COPILOT_PLUGIN_ROOT|PLUGIN_ROOT' \
-    "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/commands" "$PLUGIN_ROOT/rules" 2>/dev/null || true)
+    "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/commands" "$PLUGIN_ROOT/rules" 2>/dev/null || true)
   [ -z "$hits" ] || fail "host markers found in shared content: $hits"
 }

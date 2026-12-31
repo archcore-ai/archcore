@@ -9,7 +9,7 @@ tags:
 
 ## Purpose & Scope
 
-This spec defines `archcore check`: one deterministic pass over the local documents that reports every claim a lookup settles, so `/archcore:review` spends model turns only on claims that need judgment. Normative for @cli/internal/advisory/corpus_check.go, @cli/internal/advisory/code_scan.go, @cli/internal/advisory/corpus_delta.go, @cli/internal/git/base.go, and @cli/cmd/check.go. Dependents: the actualize track's check 4 (@plugin/plugins/archcore/skills/_shared/tracks/actualize.md) and the `archcore-auditor` agent.
+This spec defines `archcore check`: one deterministic pass over the local documents that reports every claim a lookup settles, so `/archcore:review` spends model turns only on claims that need judgment. Normative for @cli/internal/advisory/corpus_check.go, @cli/internal/advisory/code_scan.go, @cli/internal/advisory/corpus_delta.go, @cli/internal/git/base.go, and @cli/cmd/check.go. Dependent: the actualize track's check 4 (@plugin/plugins/archcore/skills/_shared/tracks/actualize.md).
 
 Out of scope: verdicts on old findings; semantic claims; global sources. The exit code is a gate on the findings the branch added; the review still decides each finding.
 

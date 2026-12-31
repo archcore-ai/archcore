@@ -21,7 +21,6 @@ HOOKS_REL="hooks/copilot.hooks.json"
     .name == "archcore" and
     .hooks == "./hooks/copilot.hooks.json" and
     .skills == "./skills/" and
-    .agents == "./copilot-agents/" and
     .commands == "./commands/"
   ' "$manifest" > /dev/null
 }
@@ -36,22 +35,6 @@ HOOKS_REL="hooks/copilot.hooks.json"
   local manifest="$PLUGIN_ROOT/$MANIFEST_REL"
   [ "$(jq -r '.commands' "$manifest")" = "./commands/" ]
   [ -d "$PLUGIN_ROOT/commands" ]
-}
-
-# Copilot's agent loader keys on the *.agent.md extension (plugin reference:
-# "Path(s) to agent directories (.agent.md files)"). The shared agents/ dir
-# holds plain NAME.md for Claude Code and Cursor plus NAME.toml for Codex, so
-# Copilot's copies need their own directory: .agent.md still ends in .md, and
-# a copy sitting next to the original would give Claude and Cursor two files
-# declaring the same frontmatter `name:`.
-@test "Copilot agents live in their own directory with the .agent.md extension" {
-  local manifest="$PLUGIN_ROOT/$MANIFEST_REL"
-  [ "$(jq -r '.agents' "$manifest")" = "./copilot-agents/" ]
-  [ -d "$PLUGIN_ROOT/copilot-agents" ]
-
-  local plain
-  plain=$(find "$PLUGIN_ROOT/copilot-agents" -name '*.md' ! -name '*.agent.md' -print)
-  [ -z "$plain" ] || fail "copilot-agents holds files Copilot will not load: $plain"
 }
 
 # github/copilot-cli#4234: Copilot launches a plugin's MCP children with cwd set

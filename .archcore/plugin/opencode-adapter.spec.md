@@ -1,5 +1,5 @@
 ---
-title: "OpenCode Adapter — @archcore/opencode-plugin Bridge, Bundled Skills and Agents, and Package Contract"
+title: "OpenCode Adapter — @archcore/opencode-plugin Bridge, Bundled Skills, and Package Contract"
 status: accepted
 tags:
   - "component:plugin"
@@ -11,14 +11,14 @@ tags:
 
 ## Purpose & Scope
 
-This spec is normative for the OpenCode adapter: the npm package `@archcore/opencode-plugin` developed under `@plugin/plugins/opencode/`, the hooks its `server` function returns, the spawn contract between those hooks and the launchers in `@plugin/plugins/archcore/bin/`, and the trees and agent definitions the package bundles. Depended on by OpenCode and Kilo Code sessions in a project that carries `.archcore/`, by the OpenCode row of `plugin-delivery.spec`, and by the bats and `bun test` suites that pin `@plugin/test/fixtures/stdin/opencode/`. Out of scope: the guard, validation, and context policy inside `archcore hooks opencode <leaf>` (`hook-runtime.spec`), the `archcore init` delivery (`plugin-delivery.spec`), and every other host.
+This spec is normative for the OpenCode adapter: the npm package `@archcore/opencode-plugin` developed under `@plugin/plugins/opencode/`, the hooks its `server` function returns, the spawn contract between those hooks and the launchers in `@plugin/plugins/archcore/bin/`, and the trees the package bundles. Depended on by OpenCode and Kilo Code sessions in a project that carries `.archcore/`, by the OpenCode row of `plugin-delivery.spec`, and by the bats and `bun test` suites that pin `@plugin/test/fixtures/stdin/opencode/`. Out of scope: the guard, validation, and context policy inside `archcore hooks opencode <leaf>` (`hook-runtime.spec`), the `archcore init` delivery (`plugin-delivery.spec`), and every other host.
 
 ## Surface
 
 - Package: source `@plugin/plugins/opencode/src/` (`index.ts` exports the module, `bridge.ts` holds the hooks), no runtime dependency, manifest `@plugin/plugins/opencode/package.json`, pack step `@plugin/plugins/opencode/scripts/pack.sh`. `main` and `exports["./server"]` point at `dist/index.js` (`opencode-plugin-ships-built-javascript.adr`). `engines.opencode` is a `>=` range; Kilo Code compares the same key against its own 7.x version. The default export carries `server` for OpenCode 1.x and `setup(ctx)` for OpenCode 2.x (`@plugin/plugins/opencode/src/v2.ts`, `opencode-plugin-serves-v1-and-v2-from-one-package.adr`). OpenCode 2.x calls only `setup`, reads `plugins` and still normalizes `plugin`, and installs with `opencode plugin add <package>` into the global config.
 - Module shape: default export `{ id: "@archcore/opencode-plugin", server, setup }`. OpenCode 1.x calls `server`, the v1 form `readV1Plugin` accepts in `packages/opencode/src/plugin/shared.ts` (OpenCode v1.18.34). OpenCode 2.x calls `setup`. An unpinned `plugin` entry resolves to `@latest`.
-- Bundled trees, written by the pack step and absent from git: `bin/` from `@plugin/plugins/archcore/bin/`; `skills/` from `@plugin/plugins/archcore/skills/`, each `SKILL.md` `name:` line renamed to `archcore-<name>` (`opencode-archcore-prefixed-skill-names.adr`); `agents/<name>.md` from `@plugin/plugins/archcore/agents/`.
-- Agent definitions: `@plugin/plugins/opencode/src/agents.ts` maps `archcore-auditor` to `description`, `mode: "subagent"`, `steps`, and `permission`. The prompt is the body of the bundled `agents/<name>.md` below its frontmatter.
+- Bundled trees, written by the pack step and absent from git: `bin/` from `@plugin/plugins/archcore/bin/`; `skills/` from `@plugin/plugins/archcore/skills/`, each `SKILL.md` `name:` line renamed to `archcore-<name>` (`opencode-archcore-prefixed-skill-names.adr`).
+- Skill reader: `@plugin/plugins/opencode/src/skills.ts` reads each bundled `SKILL.md` for the OpenCode 2.x registration. The package registers no agent (`plugin-ships-no-agent.adr`).
 - Hooks `server()` returns (`packages/plugin/src/index.ts`): `config`, `tool.execute.before`, `tool.execute.after`, `experimental.chat.system.transform`.
 - `tool.execute.after` output: a built-in tool passes `{title, output, metadata}`; an MCP tool passes the MCP `CallToolResult`, and OpenCode builds the model text from its `content[]` after the hook (`packages/opencode/src/session/tools.ts`).
 - Spawn contract: env `ARCHCORE_HOST=opencode`; cwd = the plugin input's `directory`; stdin = one JSON object, then closed. Tool events send `{"tool_name": <input.tool>, "tool_input": <output.args>, "session_id": <input.sessionID>}`; session start sends `{"cwd": <directory>}` with no `session_id`. A deny is exit 2 with the reason on stderr; context is plain text on stdout (`agents.OpenCode` row of `@cli/cmd/hook_dialect.go`).
@@ -32,8 +32,8 @@ This spec is normative for the OpenCode adapter: the npm package `@archcore/open
 2. IF `cfg.mcp.archcore` is present when `config` runs, THEN the bridge MUST leave that entry unchanged.
 3. WHEN OpenCode calls `config`, the bridge MUST append the bundled `skills/` path to `cfg.skills.paths`.
 4. WHEN OpenCode calls `config` and `cfg.skills` is absent, the bridge MUST create it with an empty `paths` array first.
-5. WHEN OpenCode calls `config` and `cfg.agent` lacks an Archcore agent key, the bridge MUST set that key from its agent definition.
-6. IF `cfg.agent` already holds an Archcore agent key, THEN the bridge MUST leave that entry unchanged.
+5. Removed by `plugin-ships-no-agent.adr`: the bridge registers no agent.
+6. Removed by `plugin-ships-no-agent.adr`: the bridge registers no agent.
 7. WHEN `server()` runs, the bridge MUST run the CLI gate once and hold its result.
 8. WHILE the held CLI gate result is `no`, the bridge MUST NOT spawn a launcher.
 9. WHEN `tool.execute.before` fires for a tool in the pre-mutation set, the bridge MUST spawn `bin/pre-tool-use`.
@@ -53,12 +53,12 @@ This spec is normative for the OpenCode adapter: the npm package `@archcore/open
 23. The bridge MUST NOT throw from `config`, `tool.execute.after`, or `experimental.chat.system.transform`.
 24. The package MUST ship `bin/` byte-identical to `@plugin/plugins/archcore/bin/` at the release tag.
 25. The package MUST ship every `skills/` file byte-identical to its source, except the renamed `name:` line of each `SKILL.md`.
-26. The package MUST ship every `agents/<name>.md` byte-identical to its source.
-27. The bridge MUST take each agent's `description` and `steps` from the source frontmatter `description` and `maxTurns`.
-28. The bridge MUST allow an agent exactly the read tools and `archcore_<tool>` tools its source `tools:` list names.
+26. Removed by `plugin-ships-no-agent.adr`: the package ships no `agents/` tree.
+27. Removed by `plugin-ships-no-agent.adr`: the bridge registers no agent.
+28. Removed by `plugin-ships-no-agent.adr`: the bridge registers no agent.
 29. The npm tarball MUST NOT contain a directory named `test`.
 30. WHILE the held CLI gate result is `__NO_CLI__`, the bridge MUST spawn no launcher except `bin/session-start`.
-31. WHEN the bridge allows the `read` tool, the bridge MUST keep `ask` for `*.env` and `*.env.*` paths.
+31. Removed by `plugin-ships-no-agent.adr`: the bridge sets no agent permission.
 32. WHEN OpenCode 2.x calls `setup` and no `archcore` MCP server exists, the bridge MUST add `{"type":"local","command":["archcore","mcp"]}`.
 33. WHEN OpenCode 2.x calls `setup`, the bridge MUST add each bundled skill with its `archcore-<name>` name as id.
 34. WHEN OpenCode 2.x calls `setup`, the bridge MUST add one `/archcore-<name>` command per bundled skill.
@@ -76,7 +76,7 @@ This spec is normative for the OpenCode adapter: the npm package `@archcore/open
 - Constraint: CLI releases 0.7.0–0.9.x answer the OpenCode leaves with a JSON session envelope and without the `archcore_*` fold, so the guard would deny the document tools (`plugin-cli-compatibility.rule`, requirement 9). `bin/cli-gte 0.7.0` inside the launchers cannot tell those releases apart; behaviors 7–8 can.
 - Constraint: a `config` hook that throws is logged and ignored; any other hook that throws fails the call, and the host stores `errorMessage(error)` as the tool error (`packages/opencode/src/session/processor.ts`).
 - Constraint: OpenCode gives `gpt-` models `apply_patch` instead of `edit` and `write` (`packages/opencode/src/tool/registry.ts`); the pre-mutation set covers both families. The `bash` tool is outside the set, so a shell write to `.archcore/` is not guarded.
-- Constraint: OpenCode applies the last matching permission rule (`packages/opencode/src/permission/index.ts`), and an agent's own rules follow the defaults. A plain `read: allow` after the defaults would drop their `ask` on env files; behavior 31 keeps it. Without a CLI, `bin/session-start` prints the install instructions, which is why behavior 30 still runs it.
+- Constraint: without a CLI, `bin/session-start` prints the install instructions, which is why behavior 30 still runs it.
 - Constraint: an `engines.opencode` mismatch makes OpenCode skip the plugin with a session error event (`shared.ts`); a `>=` range keeps newer OpenCode and Kilo Code releases loading it.
 - Constraint: `bin/session-start` and `bin/lib/plugin-cache-guard.sh` key on cwd; behavior 20 points them at the project, not at the package directory.
 - Constraint: behaviors 9 and 13 filter by tool name the way `hooks/*.json` matchers do on the other hosts; behavior 21 keeps that filter from becoming a guard.
@@ -98,7 +98,7 @@ This spec is normative for the OpenCode adapter: the npm package `@archcore/open
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–38, holds every invariant, degrades per the failure rules, and passes: `bun test` inside `@plugin/plugins/opencode/` driven by `@plugin/test/fixtures/stdin/opencode/` against a stub launcher (behaviors 1–23, 27–28, and 30–31); the `OpenCode 2.x setup` block of `@plugin/plugins/opencode/src/bridge.test.ts` under `bun test` (behaviors 32–38), plus the live load check of 2026-10-26 on OpenCode 2.1.4, where the npm package loaded with both agents, four `/archcore-*` commands, and four skills registered; the `opencode` rows of `@plugin/test/structure/host-coverage-matrix.bats`, `@plugin/test/structure/probe-records.bats`, and `@plugin/test/unit/hook-launchers.bats`; `@plugin/test/structure/host-logic-locality.bats` unchanged; a byte-parity structure test after the pack step (behaviors 24–26); an `npm pack --dry-run` listing check (behavior 29 and `dist/index.js`); and the `opencode` row of `host-probe-protocol.spec` with `pass` on P0, A, B, and C.
+An implementation is conformant when it satisfies behaviors 1–38, holds every invariant, degrades per the failure rules, and passes: `bun test` inside `@plugin/plugins/opencode/` driven by `@plugin/test/fixtures/stdin/opencode/` against a stub launcher (behaviors 1–4, 7–23, and 30); the `OpenCode 2.x setup` block of `@plugin/plugins/opencode/src/bridge.test.ts` under `bun test` (behaviors 32–38), plus the live load check of 2026-10-26 on OpenCode 2.1.4, where the npm package loaded with both agents, four `/archcore-*` commands, and four skills registered; the `opencode` rows of `@plugin/test/structure/host-coverage-matrix.bats`, `@plugin/test/structure/probe-records.bats`, and `@plugin/test/unit/hook-launchers.bats`; `@plugin/test/structure/host-logic-locality.bats` unchanged; a byte-parity structure test after the pack step (behaviors 24 and 25); an `npm pack --dry-run` listing check (behavior 29 and `dist/index.js`); and the `opencode` row of `host-probe-protocol.spec` with `pass` on P0, A, B, and C.
 
 Given a project with `.archcore/` and CLI 0.10.0 or newer, when the agent calls `write` on `.archcore/x.rule.md`, then `tool.execute.before` throws with the CLI's redirect-to-MCP reason and the file does not exist.
 
@@ -106,4 +106,4 @@ Given a project with `.archcore/` and CLI 0.10.0 or newer, when the agent calls 
 
 - Delivery through `archcore init` (asked 2026-10-09): yes, through `plugin-delivery.spec`.
 - `mcp.archcore` ownership (asked 2026-10-09): the bridge yields to an existing entry (`opencode-mcp-entry-ownership.adr`).
-- Command names, agents, and build (asked 2026-10-18): `/archcore-*` commands, both agents in this adapter, and a built `dist/`. `remove-the-assistant-agent.adr` later left one agent.
+- Command names, agents, and build (asked 2026-10-18): `/archcore-*` commands, both agents in this adapter, and a built `dist/`. `remove-the-assistant-agent.adr` later left one agent, and `plugin-ships-no-agent.adr` removed that agent.

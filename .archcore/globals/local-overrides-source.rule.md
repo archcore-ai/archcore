@@ -11,7 +11,7 @@ tags:
 
 ## Rule
 
-1. WHEN a local document and a source document cover one topic, the agent MUST apply the local document to the session root's project. Applies to every skill under `plugin/plugins/archcore/skills/` and every agent under `plugin/plugins/archcore/agents/`.
+1. WHEN a local document and a source document cover one topic, the agent MUST apply the local document to the session root's project. Applies to every skill under `plugin/plugins/archcore/skills/`.
 2. The agent MUST read `source_kind` on each row to tell a local document from a source document. Applies to the same paths.
 3. The agent MUST NOT infer a document's authority from its path or its title.
 4. WHEN a local document and a source document share a slug, the agent MUST present the source document as background. Applies to the same paths.

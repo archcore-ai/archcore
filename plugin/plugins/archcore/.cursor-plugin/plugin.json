@@ -30,7 +30,6 @@
     "conventions",
     "git-native",
     "skills",
-    "subagents",
     "spec-driven-development",
     "documentation",
     "specs"
@@ -50,7 +49,6 @@
     "agents-md"
   ],
   "skills": "skills/",
-  "agents": "agents/",
   "hooks": "hooks/cursor.hooks.json",
   "rules": "rules/"
 }

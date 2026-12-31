@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Structure tests: the plan → review and document → review loop has no dead end.
+# Structure tests: the plan → review loop has no dead end.
 # Each test pins one transition a user relies on to leave a stopped, open, or
 # unfinished state; phrases are matched on flattened prose so re-wrapping holds.
 
@@ -11,7 +11,7 @@ setup() {
   ELICIT="$SHARED/elicitation-contract.md"
   TRACKS="$SHARED/tracks"
   PLAN_SKILL="$PLUGIN_ROOT/skills/plan/SKILL.md"
-  DOC_SKILL="$PLUGIN_ROOT/skills/document/SKILL.md"
+  ROUTING="$SHARED/delta-routing.md"
   REVIEW_SKILL="$PLUGIN_ROOT/skills/review/SKILL.md"
 }
 
@@ -58,8 +58,10 @@ gate_of() {
     || fail "a foreign block leaves the user without a resume command"
   [[ "$gate" == *'MUST list them and ask one question, recommending the most recently modified draft.'* ]] \
     || fail "several open drafts have no selection rule"
-  [[ "$(flat "$DOC_SKILL")" == *'resume it per the resume rules in `skills/_shared/gate-contract.md` instead of opening a new track'* ]] \
-    || fail "/archcore:document never resumes its own drafts"
+  [[ "$(flat "$PLAN_SKILL")" == *'resume it per the resume rules in `skills/_shared/gate-contract.md` and `skills/_shared/delta-routing.md` instead of opening a new track'* ]] \
+    || fail "/archcore:plan never resumes its own drafts"
+  [[ "$gate" == *'Commands that resume a track: `/archcore:plan` — `sdd`, `research`, `decision`, and `describe`;'* ]] \
+    || fail "a decision or describe draft has no resume command"
 }
 
 @test "a selection keeps its state block until its last instrument ends" {
@@ -76,8 +78,14 @@ gate_of() {
     || fail "closeout can accept a draft with an open state block"
   [[ "$accept" == *'blocking: no status transition targets an `rfc`'* ]] \
     || fail "closeout can accept an rfc outside decision.resolve"
-  [[ "$(flat "$TRACKS/actualize.md")" == *'for an `rfc`, name `/archcore:document <rfc title>` to resolve it instead of a status change'* ]] \
+  [[ "$(flat "$TRACKS/actualize.md")" == *'for an `rfc`, use the verdict line of check 9 instead of a status change'* ]] \
     || fail "the temporal fix can change an rfc status"
+  [[ "$(flat "$TRACKS/actualize.md")" == *'9. **Open choices.** List every `draft` `rfc`, and every `draft` `rnd` whose Recommendation states proceed, refine, defer, or stop.'* ]] \
+    || fail "review has no check that lists the open choices"
+  [[ "$(flat "$TRACKS/actualize.md")" == *'Route an accepted or rejected answer to `decision.resolve`'* ]] \
+    || fail "an rfc verdict given at review reaches no adr"
+  [[ "$(flat "$REVIEW_SKILL")" == *'10. Run the open-choice check (actualize check 9) over every `draft` `rfc` and every `draft` `rnd` with a recorded Recommendation — on every branch review'* ]] \
+    || fail "a branch review leaves open choices unasked"
 }
 
 @test "review reports open tracks and always names a next command" {
@@ -86,12 +94,12 @@ gate_of() {
   [[ "$review" == *'List open tracks in scope'* ]] || fail "review ignores drafts with an open state block"
   [[ "$review" == *'a `code-wrong` finding: fix the code against the governing document'* ]] \
     || fail "a code-wrong finding has no next action"
-  [[ "$review" == *'a coverage gap: `/archcore:document <subject>`'* ]] || fail "a coverage gap has no next action"
+  [[ "$review" == *'a coverage gap: `/archcore:plan <subject>`'* ]] || fail "a coverage gap has no next action"
   [[ "$review" == *'drafts the branch created with no matched `plan`: `/archcore:review close out <scope>`'* ]] \
     || fail "unplanned drafts never reach an acceptance offer"
   [[ "$review" == *'On completion or capture wording under the `empty-diff` sentinel, WHEN the arguments name no plan, path, or commit range, ask one question for that scope'* ]] \
     || fail "review closeout on an empty diff does not ask for a scope"
-  [[ "$(flat "$TRACKS/actualize.md")" == *'propose a new decision through `/archcore:document <decision>` that supersedes it'* ]] \
+  [[ "$(flat "$TRACKS/actualize.md")" == *'propose a new decision through `/archcore:plan <decision>` that supersedes it'* ]] \
     || fail "drift rewrites an adr's decision in place"
 }
 
@@ -104,8 +112,8 @@ gate_of() {
     || fail "a duplicate decision has no defined outcome"
   [[ "$classify" == *'skip_when: never.'*'the check below still runs'* ]] \
     || fail "a named type skips the check for an existing document"
-  ! grep -F -q 'skip_when' "$PLUGIN_ROOT/skills/document/SKILL.md" \
-    || fail "the document skill lets a request skip a gate the track runs"
+  ! grep -F -q 'skip_when' "$ROUTING" \
+    || fail "the present-state entry lets a request skip a gate the track runs"
   [[ "$classify" == *'an open `rfc` draft → `decision.resolve` when a verdict is stated'* ]] \
     || fail "an open rfc on the topic blocks classification"
   [[ "$(gate_of "$TRACKS/decision.md" decision.adr)" == *'`supersedes` → the local document that `decision.classify` recorded as replaced'* ]] \
@@ -116,11 +124,11 @@ gate_of() {
     || fail "the architecture cascade creates a spec past an open user-owned choice"
 }
 
-@test "document asks about a spec rewrite only on an authority conflict and redirects research with no material" {
+@test "describe asks about a spec rewrite only on an authority conflict, and a question with no material goes to selection" {
   [[ "$(gate_of "$TRACKS/describe.md" describe.draft)" == *'apply a `spec-wrong` update and report it, ask the user only about an authority conflict, and report a `code-wrong` conflict without writing'* ]] \
-    || fail "document code asks about a settled update or rewrites a spec past an authority conflict"
-  [[ "$(flat "$DOC_SKILL")" == *'supplies neither a report nor a material → write nothing and name `/archcore:plan <topic>`'* ]] \
-    || fail "document research starts an investigation with nothing in hand"
+    || fail "describe asks about a settled update or rewrites a spec past an authority conflict"
+  [[ "$(flat "$ROUTING")" == *'| An unanswered question with neither a report nor a material | Selection above — the unknown table names the instrument |'* ]] \
+    || fail "a question with nothing in hand is filed as research material"
 }
 
 @test "a document the ordered change made wrong is corrected without a question, and an unordered break is not" {
@@ -178,8 +186,8 @@ gate_of() {
   [[ "$(flat "$SHARED/branch-state.md")" != *'on-default-branch'* ]] || fail "branch-state still stops on the default branch"
   [[ "$(flat "$SHARED/durable-context-selection.md")" == *'`captured: none — <reason>`'* ]] || fail "the selection report has no captured line"
   [[ "$review" == *'- Captured: one `captured:` line per invocation'* ]] || fail "review result has no Captured line"
-  [[ "$(flat "$DOC_SKILL")" == *'### Named type'* ]] || fail "document lost the Named type path"
-  [[ "$(flat "$DOC_SKILL")" == *'supplies neither a report nor a material → write nothing'* ]] || fail "document lost the no-material exit"
+  [[ "$(flat "$ROUTING")" == *'### Named type'* ]] || fail "the conductor lost the Named type path"
+  [[ "$(flat "$ROUTING")" == *'## Present-state entry'* ]] || fail "the conductor lost the common entry into the tracks"
 }
 
 @test "a plan no branch matched leaves the corpus through one batch on every review" {

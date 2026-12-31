@@ -17,7 +17,7 @@ Every host fact below comes from antigravity.google/docs (`/build-plugins`, `/ho
 
 ## Surface
 
-- Plugin root `plugin/plugins/antigravity/`: tracked `plugin.json`, `hooks.json`, `mcp_config.json`, `agents/archcore-auditor.md`; packed `skills/` and `bin/` from `@plugin/plugins/archcore/` (`antigravity-plugin-layout.adr`).
+- Plugin root `plugin/plugins/antigravity/`: tracked `plugin.json`, `hooks.json`, `mcp_config.json`; packed `skills/` and `bin/` from `@plugin/plugins/archcore/` (`antigravity-plugin-layout.adr`).
 - `plugin.json`: schema `https://antigravity.google/schemas/v1/plugin.json`, `additionalProperties: false`; fields `name: "archcore"`, `displayName`, `description`, `version`, `logo`, `author`, `homepage`, `repository`, `license`.
 - `hooks.json`: one named group `archcore` with `SessionStart` (flat handler array) and `PreToolUse` (matcher `write_to_file|replace_file_content|multi_replace_file_content`). Commands run with the plugin root as cwd; timeout unit is seconds.
 - Hook stdin (camelCase): `conversationId`, `workspacePaths[]`, `toolCall.name`, `toolCall.args`, `stepIdx`. Write tools carry the path in `toolCall.args.TargetFile`.
@@ -44,8 +44,8 @@ Every host fact below comes from antigravity.google/docs (`/build-plugins`, `/ho
 15. WHEN the session leaf has context, the `antigravity` leaf MUST print the `injectSteps` object of Surface.
 16. The `antigravity` dialect MUST set `preToolContext` to false.
 17. The pack step MUST copy `skills/` and `bin/` byte-identical from `@plugin/plugins/archcore/`.
-18. Each Antigravity agent variant MUST carry a prompt body byte-identical to its source in `@plugin/plugins/archcore/agents/`.
-19. Each Antigravity agent variant MUST list only tools that Antigravity documents.
+18. Removed by `plugin-ships-no-agent.adr`: the plugin ships no agent, so the adapter carries no agent variant.
+19. Removed by `plugin-ships-no-agent.adr`: the plugin ships no agent, so the adapter carries no agent variant.
 
 ## Constraints & Invariants
 
@@ -68,6 +68,6 @@ Every host fact below comes from antigravity.google/docs (`/build-plugins`, `/ho
 
 ## Conformance
 
-An implementation conforms when it satisfies behaviors 1–19, holds the invariants, degrades per Failure Behavior, and passes: Go table tests for the `antigravity` dialect and payload keys in `@cli/cmd/`; the `antigravity` cases of `@plugin/test/unit/hook-launchers.bats`; a structure test for `plugin.json`, `hooks.json`, `mcp_config.json`, and the pack parity of behaviors 17–18; `agy plugin validate --strict`; and the `antigravity` row of `host-probe-protocol.spec` with `pass` on P0, A, B, and C.
+An implementation conforms when it satisfies behaviors 1–19, holds the invariants, degrades per Failure Behavior, and passes: Go table tests for the `antigravity` dialect and payload keys in `@cli/cmd/`; the `antigravity` cases of `@plugin/test/unit/hook-launchers.bats`; a structure test for `plugin.json`, `hooks.json`, `mcp_config.json`, and the pack parity of behavior 17; `agy plugin validate --strict`; and the `antigravity` row of `host-probe-protocol.spec` with `pass` on P0, A, B, and C.
 
 Given a workspace with `.archcore/`, when the agent calls `write_to_file` with `TargetFile` `<ws>/.archcore/x.rule.md`, then the hook prints `{"decision":"deny",...}`, exits 0, and the file does not exist.

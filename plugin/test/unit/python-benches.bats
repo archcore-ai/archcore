@@ -104,7 +104,7 @@ matrix_run() {
 print(sorted(c for c, files in m.CONTRACTS.items() if {'_shared/gate-contract.md', '_shared/elicitation-contract.md'} <= set(files)))
 print(all(m.contract_text(c) for c in m.CONTRACTS))"
   assert_success
-  assert_output "['document', 'plan', 'review']
+  assert_output "['plan', 'review']
 True"
 }
 

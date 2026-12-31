@@ -11,7 +11,7 @@ tags:
 
 This plugin tree ships to four hosts: Claude Code, Cursor, Codex CLI, and GitHub Copilot CLI. The fifth host, OpenCode, gets the npm package under `@plugin/plugins/opencode/` (`opencode-adapter.spec`). The tree itself is the component list. This document keeps only what the tree cannot say: why two hosts get no plugin-shipped MCP server, and how the shared pieces are wired.
 
-Per `four-command-palette.adr`, the visible `/` palette is four commands (`init`, `plan`, `document`, `review`) over a non-palette gated track layer (`track-layer.spec`). The skill at `skills/<name>/SKILL.md` is the single behavioral source of truth on all four hosts. Codex discovers slash commands only from `commands/*.md` wrappers, and Copilot loads the same wrappers behind its skills. No workflow logic lives in `commands/`.
+Per `plan-opens-review-closes.adr`, the visible `/` palette is three commands (`init`, `plan`, `review`) over a non-palette gated track layer (`track-layer.spec`). The skill at `skills/<name>/SKILL.md` is the single behavioral source of truth on all four hosts. Codex discovers slash commands only from `commands/*.md` wrappers, and Copilot loads the same wrappers behind its skills. No workflow logic lives in `commands/`.
 
 The plugin root is `@plugin/plugins/archcore/`. The three marketplace catalogs live in `@plugin/` and point at `./plugins/archcore`; the Cursor MCP template is `@plugin/docs/cursor.mcp.example.json`. A catalog `source.path` of `./` is never scanned by Codex marketplace discovery (`subdirectory-plugin-layout.adr`, issue #2). Copilot CLI has no marketplace and installs by subdirectory spec.
 
@@ -21,9 +21,9 @@ The plugin root is `@plugin/plugins/archcore/`. The three marketplace catalogs l
 
 Claude Code still scans `commands/` by default and would list each wrapper beside its skill as a second `/archcore:<name>` row. `.claude-plugin/plugin.json` therefore declares `"commands": []`. Copilot does not inherit this value, because `.plugin/plugin.json` declares its own `commands`. Without that pointer the whole `/archcore:*` surface is missing on Copilot, because the field has no default path there.
 
-### Why agents ship in three formats
+### Why no agent ships
 
-Copilot loads plugin agents only from the `*.agent.md` extension. That extension still matches the `*.md` glob Claude Code and Cursor use. A sibling copy would hand both hosts two files declaring the same `name:`. The Copilot copies therefore live in `copilot-agents/`. The Codex TOML variants never had this problem, because their extension is foreign to every md-globbing host. Agent tool lists carry all three MCP namings (`mcp__archcore__*`, `mcp__plugin_archcore_archcore__*`, Copilot's flat `archcore-<tool>`). A deny-list that misses one naming fails open. `agent-system.spec` owns the turn budgets.
+The plugin ships no agent (`plugin-ships-no-agent.adr`). The `review` skill runs every check in the main thread.
 
 ### Hook launchers
 

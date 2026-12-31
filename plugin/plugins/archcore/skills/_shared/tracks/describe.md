@@ -1,15 +1,15 @@
 # Describe Track — Gates for Documenting Existing Code
 
-Plugin runtime asset. Loaded by the `document` skill when its classification
-resolves to code documentation — a module, component, API, system, or technical
-topic. Gate record shape, state block, execution and resume rules:
+Plugin runtime asset. Loaded by the `plan` and `review` skills when the
+Present-state entry of `skills/_shared/delta-routing.md` resolves to code
+documentation — a module, component, API, system, or technical topic. Gate record shape, state block, execution and resume rules:
 `skills/_shared/gate-contract.md`. Interview mechanics:
 `skills/_shared/elicitation-contract.md`. Each budget value below caps its gate
 inside the 5-question per-invocation ceiling of
 `skills/_shared/elicitation-contract.md`.
 
 Decision-shaped requests ("we chose X", standards, proposals) belong to the
-decision track (`skills/_shared/tracks/decision.md`); the `document` skill
+decision track (`skills/_shared/tracks/decision.md`); the Present-state entry
 classifies before entering this file.
 
 ## Callable mode
@@ -75,9 +75,9 @@ evidence and never copies a feature file into `.archcore/` — a copy is a secon
 canon; the scenario cites the file in its `Anchors:` line instead.
 
 This track never produces a `journey`. An intended path of a user type with no
-covering `spec` belongs to `/archcore:plan`; the executing skill names that command
-in the closing report and creates nothing. A request that names `journey`
-explicitly takes the document skill's Named type path instead of this track.
+covering `spec` belongs to the path instrument of
+`skills/_shared/delta-routing.md`. A request that names `journey`
+explicitly takes the Named type path of that file instead of this track.
 
 ### gate: describe.read
 

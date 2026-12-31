@@ -16,7 +16,7 @@ The file slug says four exits. The decision keeps three. The fourth exit is alte
 
 ## Decision
 
-`decision.classify` asks one question with three exits for an open choice — record it now, propose an `rfc` first (a later "we accepted the proposal" turns it into an `adr` that extends the `rfc` through `decision.resolve`), or investigate first through `/archcore:plan` — and recommends one from the evidence: a named reviewer, a disagreement, or proposal wording recommends `rfc`; no recorded facts and no named reviewer recommends investigation; "you decide" takes the recommendation. A request that states the chosen option creates one document and no `rfc`, with no exit question; `standing-constraint-is-one-rule.adr` selects `rule` or `adr`.
+`decision.classify` asks one question with three exits for an open choice — record it now, propose an `rfc` first (a later "we accepted the proposal" turns it into an `adr` that extends the `rfc` through `decision.resolve`), or investigate first, as a bounded `rnd` — and recommends one from the evidence: a named reviewer, a disagreement, or proposal wording recommends `rfc`; no recorded facts and no named reviewer recommends investigation; "you decide" takes the recommendation. A request that states the chosen option creates one document and no `rfc`, with no exit question; `standing-constraint-is-one-rule.adr` selects `rule` or `adr`.
 
 ## Alternatives Considered
 
@@ -34,6 +34,6 @@ Positive:
 
 Negative:
 
-- matrix own case D06 and document-bench row 2 change their expected result from `rfc` to no document.
-- Every open-choice request in `/archcore:document` costs one question, inside the 5-question ceiling.
+- matrix own case D06 and document-bench row 2 change their expected result from `rfc` to no document. Both rows were removed with the `document` command (`plan-opens-review-closes.adr`).
+- Every open-choice request costs one question, inside the 5-question ceiling.
 - The recommendation rule depends on the agent spotting a named reviewer or recorded facts in the request; a missed reviewer sends a proposal to investigation. [assumption]

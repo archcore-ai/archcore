@@ -64,7 +64,7 @@ Run the real MCP boundary separately with `make test-integration`. It starts the
 make lint
 ```
 
-Expected result: `ShellCheck: all clean`. The target runs `shellcheck -s sh -x` on every `bin/` script; `-x` follows `source` directives so the normalizer library is checked in context. The same target lints the five bench scripts under `test/behavioral/` that `TEST_SH_SCRIPTS` in @plugin/Makefile lists.
+Expected result: `ShellCheck: all clean`. The target runs `shellcheck -s sh -x` on every `bin/` script; `-x` follows `source` directives so the normalizer library is checked in context. The same target lints the four bench scripts under `test/behavioral/` that `TEST_SH_SCRIPTS` in @plugin/Makefile lists.
 
 ### 4. Run the quick structural checks
 
@@ -124,7 +124,7 @@ Prefer a table over a copy when a test is per-host. Four hosts means four near-i
 
 A change to a command's argument hint, the retired mode words, or a description is pinned by `test/structure/command-grammar.bats`; update that file together with the skill, the command wrapper, and `test/fixtures/routing/fixtures.tsv`.
 
-A change to how `plan`, `document`, or `review` leaves a stopped gate, an open track, or an unfinished draft is pinned by `test/structure/loop-integrity.bats`; update that file together with the skill and the shared contract it changes.
+A change to how `plan` or `review` leaves a stopped gate, an open track, or an unfinished draft is pinned by `test/structure/loop-integrity.bats`; update that file together with the skill and the shared contract it changes.
 
 A change to the large-or-partial-result guidance is pinned by `test/structure/partial-results.bats`; update that file together with `skills/_shared/globals.md`.
 

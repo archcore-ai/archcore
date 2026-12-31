@@ -8,7 +8,7 @@
 
 **[Website](https://archcore.ai) · [Docs](https://docs.archcore.ai) · [Quick start](https://docs.archcore.ai/start/quick-start/)**
 
-[Install](#install) · [Three commands](#three-commands) · [What you get](#what-you-get) · [How it compares](#how-it-compares) · [Go deeper](#go-deeper)
+[Install](#install) · [Two commands](#two-commands) · [What you get](#what-you-get) · [How it compares](#how-it-compares) · [Go deeper](#go-deeper)
 
 <code>curl -fsSL https://archcore.ai/install.sh | bash</code>
 
@@ -118,15 +118,15 @@ The documents stay in your repo, in `.archcore/`. Details: [privacy](https://arc
 
 ---
 
-## Three commands
+## Two commands
 
 | When | Command | What you get |
 | --- | --- | --- |
 | Before you build | `/archcore:plan [your feature]` | A spec, examples, and tasks, sized to the change |
-| As you go | `/archcore:document [subject]` | One sentence from you becomes a finished, linked document |
+| As you go | a plain sentence, no command | The agent records the decision, the open choice, or the source right then |
 | Before merge | `/archcore:review` | The branch checked against the documents, with the side that is wrong |
 
-Use the three commands together on one change, or use one alone. The slash commands run in Claude Code, Cursor, Codex CLI, and GitHub Copilot. In OpenCode, they are `/archcore-plan`, `/archcore-document`, and `/archcore-review`. In every connected agent, a plain sentence works too.
+Use the two commands together on one change, or use one alone. The slash commands run in Claude Code, Cursor, Codex CLI, and GitHub Copilot. In OpenCode, they are `/archcore-plan` and `/archcore-review`. In every connected agent, a plain sentence works too.
 
 ### Plan: the agent builds from documents, not from a chat message
 
@@ -154,21 +154,21 @@ The agent then implements from the spec, the examples, and the tasks. The open q
 
 </details>
 
-### Document: you say it once, Archcore writes the document
+### As you go: you say it once, the agent writes the document
 
 ```text
-/archcore:document why we chose [X]
-/archcore:document how [module] works
+We chose [X] over [Y] because [reason].
+/archcore:plan how [module] works
 ```
 
-`/archcore:document` records what is true now: a decision, a team standard, how a module works, or a how-to. Archcore selects the document type, reads the code, and checks that the document does not exist yet. It links the new document to the related ones.
+Between plan and review you need no command. When you settle a choice, the agent records it. When a choice is still open, or it waits for a fact nobody has yet, the agent records that too, as a draft. The situation selects the document type, not you.
+
+`/archcore:plan` also takes a present fact: a decision, a team standard, how a module works, a how-to, or a finished report. It reads the code, checks that the document does not exist yet, and links the new document to the related ones.
 
 <details>
-<summary>No subject, statuses, and follow-up documents</summary>
+<summary>Statuses and follow-up documents</summary>
 
-With no subject, `/archcore:document` reads the changes on your branch and asks one question about what to record.
-
-A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks each document against the code.
+A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks each document against the code, and asks for the verdict on each open choice.
 
 </details>
 
@@ -188,7 +188,7 @@ When documents cover the change, `/archcore:review` compares the branch with the
 
 When a plan covers the branch, review checks its tasks and closes the plan when the work is done.
 
-When no document covers the change, review still checks the branch against the decisions and rules the project has. If the branch repeats a pattern that no document records, review offers to record it. To record work that shipped without a plan, run `/archcore:document`.
+When no document covers the change, review still checks the branch against the decisions and rules the project has. For user-facing behavior that now runs, review writes the examples in Given/When/Then form. Review also offers to record what the change leaves for a later reader.
 
 </details>
 
@@ -207,8 +207,8 @@ Each command leaves plain Markdown in `.archcore/`, versioned with the code it d
 └── api/
     ├── rate-limiting.spec.md           ← /archcore:plan
     ├── rate-limiting.plan.md           ← /archcore:plan
-    ├── token-bucket-in-redis.adr.md    ← /archcore:document
-    └── error-shapes.rule.md            ← /archcore:document
+    ├── token-bucket-in-redis.adr.md    ← a plain sentence
+    └── error-shapes.rule.md            ← a plain sentence
 ```
 
 A change to a document is a diff in a pull request, like a change to code. This repository's own [`.archcore/`](https://github.com/archcore-ai/archcore/tree/dev/.archcore) is a working example.

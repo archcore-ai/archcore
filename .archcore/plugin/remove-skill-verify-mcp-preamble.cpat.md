@@ -23,7 +23,7 @@ A `### Step 0: Verify MCP` block, about 15 lines, told the model to stop when `m
 
 ## Scope
 
-Every skill under `skills/`. At the time of the change the surface held 16 skills. The surface is now four commands (`init`, `plan`, `document`, `review`), collapsed by `four-command-palette.adr`; the pattern applies unchanged to each of them and to any skill added later.
+Every skill under `skills/`. At the time of the change the surface held 16 skills. The surface is now three commands (`init`, `plan`, `review`), per `plan-opens-review-closes.adr`; the pattern applies unchanged to each of them and to any skill added later.
 
 ## Rationale
 
@@ -37,7 +37,7 @@ The corollary is that the plugin must surface a missing CLI somewhere. That resp
 
 ## Sub-agent preambles are not this pattern
 
-The `archcore-auditor` definition retains a `# First Step — Bootstrap Knowledge Tree` preamble. That block runs no MCP availability check; it loads the recent-decisions index into the sub-agent's context, for the reasons recorded in `subagent-knowledge-tree-bootstrap.adr`. Do not remove that preamble by analogy with this pattern.
+Since `plugin-ships-no-agent.adr` the plugin ships no sub-agent, so no sub-agent preamble exists. The removed `archcore-auditor` definition carried a `# First Step — Bootstrap Knowledge Tree` preamble. That block ran no MCP availability check; it loaded the recent-decisions index into the sub-agent's context, for the reasons recorded in `subagent-knowledge-tree-bootstrap.adr`.
 
 ## Enforcement going forward
 

@@ -6,11 +6,11 @@ setup() {
   common_setup
 }
 
-@test "exactly the four v2 skills ship a SKILL.md" {
+@test "exactly the three v2 skills ship a SKILL.md" {
   local count
   count=$(find "$PLUGIN_ROOT/skills" -name "SKILL.md" | wc -l | tr -d ' ')
-  [ "$count" -eq 4 ]
-  for s in init plan document review; do
+  [ "$count" -eq 3 ]
+  for s in init plan review; do
     [ -f "$PLUGIN_ROOT/skills/$s/SKILL.md" ] || fail "missing skills/$s/SKILL.md"
   done
 }

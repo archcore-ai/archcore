@@ -30,9 +30,6 @@ as the staleness precondition on a claim's owner.
 ## Detection procedure
 
 The `actualize.verdict` gate runs these checks over every document in scope.
-The read-only `archcore-auditor` agent MAY run the checks and collect
-findings; the main thread checks every label against the evidence — a subagent
-MUST NOT interview, per `skills/_shared/elicitation-contract.md`.
 
 Gather once, in parallel: `list_documents` (scope filter applied),
 `list_relations`, and the scoped diff from `actualize.scope`. If git is
@@ -127,6 +124,7 @@ unavailable, skip the code-drift check and run cascade and temporal only.
    an `archcore:track` state block, is `ok`. `git log` on the plan file only
    — never read every document to find plans.
 8. **Migration candidates.** List the documents in scope that the migration fix forms cover: a `spec` without `surface` when the version gate in `skills/_shared/spec-contract.md` returns `yes`, a document of a legacy type (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`), and an `idea` with no relation whose last change (`git log -1 --format=%aI`) is more than 60 days ago [assumption]. Each candidate is a migration line, not a drift finding; it carries no verdict. A migration line alone opens `actualize.fix`.
+9. **Open choices.** List every `draft` `rfc`, and every `draft` `rnd` whose Recommendation states proceed, refine, defer, or stop. For an `rfc`, cite the code on the branch or the default branch that implements or contradicts the proposal, when such code exists. Each is a verdict line, not a drift finding. A verdict line alone opens `actualize.fix`.
 
 **Deep checks.** WHEN the request asks for a full documentation audit ("audit
 all docs", "full audit", "deep review"), also run these, within one budget:
@@ -171,6 +169,7 @@ rest in proportion to the document count of each type.
    observation with its outcome.
 5. **Instruction-file drift.** Read the agent instruction files at the project root (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/`), each counted as one document of the budget. Skip the text between the `archcore:start` and `archcore:end` markers. Compare each remaining instruction with the `accepted` `rule`, `adr`, and `spec` documents on its subject.
    Report each instruction that contradicts one, or restates one, with the file, the line, and the document. Each is an observation, report-only: the review never edits an instruction file, because only `import.retire` edits one (`skills/_shared/tracks/import.md`).
+6. **Coverage.** Report each of these gaps as an observation: an `accepted` `prd` that no `spec` or `plan` `implements`; a code area the scoped diff or the audit scope names that no document references; a settled choice the code shows — a pinned dependency, a framework, a layering rule — that no `rule` or `adr` records. An unlinked document alone is not a gap.
 
 WHEN the budget or the agent's turn limit stops a check, report how much of
 the scope it covered and stop; never extrapolate the rest.
@@ -208,13 +207,13 @@ draft. The forms per finding:
 
 - Code drift, `spec-wrong`: read the current code; propose the document
   update that matches it. For an `adr` whose decision the code no longer
-  follows, propose a new decision through `/archcore:document <decision>`
+  follows, propose a new decision through `/archcore:plan <decision>`
   that supersedes it; correct a path or a name in place.
 - Cascade, `spec-wrong`: read the source and its updated target; identify
   discrepancies; propose the reconciling update.
 - Temporal, `spec-wrong`: propose a status change or TODO-marker removal via
-  `update_document`; for an `rfc`, name `/archcore:document <rfc title>` to
-  resolve it instead of a status change; offer the removal of a long-stale
+  `update_document`; for an `rfc`, use the verdict line of check 9
+  instead of a status change; offer the removal of a long-stale
   draft as a line of the batch, and call `remove_document` after the batch
   confirmation.
   [assumption] Removal derives from the source report's "consider accepting or removing" guidance for long-stale drafts; the source fix flow itself used only `update_document`.
@@ -237,6 +236,7 @@ draft. The forms per finding:
   document.
 - Spec without `surface` in scope: one line per spec in the same batch with the value that "Surface profiles" in `skills/_shared/spec-contract.md` selects, recommended answer "apply"; call `update_document` with `surface` only when its version gate returns `yes`.
 - Legacy-type document of check 8 in scope: one line per document in the same batch that proposes moving its content into a `prd` section or a `spec`, recommended answer "keep". `idea` of check 8 in scope: one line per idea in the same batch with three choices — "develop into a `prd` through `/archcore:plan <idea title>`", "reject" (status `rejected`), or "keep" — recommended answer "keep".
+- Open choice of check 9: one line per `rfc` in the same batch with three choices — "accepted", "rejected", or "still open" — recommended answer "accepted" when the cited code implements the proposal, otherwise "still open". Route an accepted or rejected answer to `decision.resolve` (`skills/_shared/tracks/decision.md`) with the verdict pre-filled. One line per `rnd` of check 9 with three choices — "accept" (status `accepted`), "reject" (status `rejected`), or "keep" — recommended answer "accept"; the report names the `adr`, `rule`, or `rfc` the recommendation leads to per the Choice chain of `skills/_shared/delta-routing.md`.
 - Cross-document conflict and failed claim, `spec-wrong`: propose the edit
   that matches the code.
 - `add` line: call `add_relation` for each `add` line the user keeps.

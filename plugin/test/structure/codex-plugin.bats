@@ -88,7 +88,6 @@ setup() {
   local expected=(
     init
     plan
-    document
     review
   )
 

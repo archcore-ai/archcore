@@ -188,16 +188,20 @@ ROWS
   done
 }
 
-@test "document and review skills share the delta vocabulary reference" {
-  grep -F -q 'skills/_shared/delta-routing.md' "$PLUGIN_ROOT/skills/document/SKILL.md" || fail "document/SKILL.md"
+@test "plan and review skills share the delta vocabulary reference" {
+  grep -F -q 'skills/_shared/delta-routing.md' "$PLAN_SKILL" || fail "plan/SKILL.md"
   grep -F -q 'skills/_shared/delta-routing.md' "$PLUGIN_ROOT/skills/review/SKILL.md" || fail "review/SKILL.md"
 }
 
-@test "durable-context selection keeps the actor boundary rule and the transfer test" {
-  grep -F -q 'the actor decides the type' "$SHARED/durable-context-selection.md" \
-    || fail "actor boundary rule missing from durable-context-selection.md"
-  grep -F -q -- '- `rule`, `adr` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
+@test "durable-context selection offers no cpat or task-type on its own and keeps the transfer test" {
+  grep -F -q 'The selection MUST NOT propose a `cpat` or a `task-type`.' "$SHARED/durable-context-selection.md" \
+    || fail "the review selection offers a cpat or a task-type on its own"
+  ! grep -E '^\| .*\| `(cpat|task-type)`' "$SHARED/durable-context-selection.md" \
+    || fail "a signal row of the review selection owns a cpat or a task-type"
+  grep -F -q -- '- `rule`, `adr`, `rfc` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
     || fail "a selected rule has no write route"
+  grep -F -q -- '- `evidence` → `skills/_shared/tracks/research.md` at `research.gather`' "$SHARED/durable-context-selection.md" \
+    || fail "a selected evidence has no write route"
   grep -F -q '## Transfer test' "$SHARED/durable-context-selection.md" \
     || fail "transfer test missing from durable-context-selection.md"
   grep -F -q 'A pattern missing one part is omitted' "$SHARED/durable-context-selection.md" \
@@ -217,7 +221,7 @@ ROWS
 }
 
 @test "instrument registry lists illustrate producing scenario at sdd.illustrate" {
-  grep -F -q '| illustrate | `scenario` | `skills/_shared/tracks/sdd.md`, gate `sdd.illustrate` — once per capability, after that capability'"'"'s `sdd.design` |' "$CONTRACT" \
+  grep -F -q '| illustrate | `scenario` | `skills/_shared/tracks/sdd.md`, gate `sdd.illustrate` — once per capability whose behavior runs |' "$CONTRACT" \
     || fail "delta-routing.md instrument registry lacks the illustrate row"
   grep -F -q 'illustrate condition' "$CONTRACT" || fail "delta-routing.md does not define the illustrate condition"
   grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$PLAN_SKILL" \
@@ -258,4 +262,12 @@ flat() { tr '\n' ' ' < "$1" | sed 's/  */ /g'; }
     || fail "elicitation-contract.md lets an interruption resolve a user-owned choice"
   [[ "$(flat "$CONTRACT")" == *'resolves only the technical unknowns its recorded behavior and relevant constraints cover'* ]] \
     || fail "delta-routing.md lets a precedent resolve unknowns it does not cover"
+}
+
+@test "the choice chain keeps a pending choice out of a draft adr and sends the rfc verdict to review" {
+  grep -F -q '## Choice chain' "$CONTRACT" || fail "the choice chain section is missing"
+  grep -F -q 'A pending choice is never recorded as a draft `adr`.' "$CONTRACT" \
+    || fail "a pending choice may be recorded as a draft adr"
+  grep -F -q '`/archcore:review` asks the verdict of each open `rfc` in its scope and routes the answer to `decision.resolve`.' "$CONTRACT" \
+    || fail "no command asks the verdict of an open rfc"
 }
