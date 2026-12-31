@@ -236,21 +236,21 @@ not apply on this track.
 - Entry conditions:
   - skip_when: the branch scope matches no `plan` and no covered `journey`. The gate names the unmet condition in the report and exits.
   - A matched plan stays when a task or acceptance criterion of that plan carries a verdict other than fulfilled. The gate still offers each covered `journey`.
-  - A staged, unstaged, or untracked plan follows the same completion and
-    confirmation checks as a committed plan.
+  - A staged, unstaged, or untracked plan follows the same completion checks
+    as a committed plan, and its removal needs a confirmation.
   - `closeout.verify` recorded a verdict for every plan task and acceptance
     criterion in scope, or no plan is in scope.
   - `closeout.capture` recorded an outcome for every selected unit, or was
     skipped.
 - Elicitation knobs:
-  - trigger: a plan or a covered `journey` awaits its removal confirmation. Before requesting confirmation, state for each document whether git history preserves its current content. If the content is not preserved, explain that removal loses that version and that git cannot restore it.
+  - trigger: a covered `journey`, a plan whose current content git does not hold, or a plan with an open **Waiting on** bullet awaits its removal confirmation. Every other fulfilled plan is removed without a question. Before requesting confirmation, state for each document whether git history preserves its current content. If the content is not preserved, explain that removal loses that version and that git cannot restore it.
   - WHEN a removable plan has an open **Waiting on** bullet, list each bullet in the same confirmation with its successor: a surviving `plan` that continues the work, or the document that owns its subject. One confirmation covers the moves and the removal; a struck move keeps the plan.
   - taxonomy: Completion Signals from `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
 - Produces: none — the gate moves open **Waiting on** bullets via `update_document` and removes a document via `remove_document`; it creates none.
 - Exit checks:
-  - blocking: every `remove_document` call was preceded by the user's
-    confirmation naming that specific plan or `journey`.
+  - blocking: every `remove_document` call that the trigger names was preceded
+    by the user's confirmation naming that specific plan or `journey`.
   - blocking: before `remove_document`, `update_document` wrote each open **Waiting on** bullet of that plan, with its owner, into its confirmed successor.
   - blocking: the confirmation request for a covered `journey` named its covering `spec`, its `scenario`, and the recovery notice of the trigger.
   - blocking: `remove_document` targeted only `plan` documents and covered `journey` documents.

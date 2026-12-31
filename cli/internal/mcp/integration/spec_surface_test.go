@@ -342,6 +342,39 @@ func TestWriteWarnings_SizeCap(t *testing.T) {
 	}
 }
 
+// TestUpdateDocument_FinishedPlanWarns pins spec-surface-and-legacy-types.spec#8a-8b:
+// the update that proves the last task tells the agent to close the plan, and an
+// open Waiting on item turns that into a question.
+func TestUpdateDocument_FinishedPlanWarns(t *testing.T) {
+	t.Parallel()
+	c := newTestClient(t, initArchcore(t))
+	const open = "## Tasks\n\n1. [x] T1 Do it\n   - proof: go test @ 0123abc\n2. [ ] T2 Do more\n   - proof: —\n"
+	done := strings.Replace(open, "2. [ ] T2 Do more\n   - proof: —", "2. [x] T2 Do more\n   - proof: go test @ 0123abc", 1)
+	created := decodeJSON[writeResponse](t, mustCallTool(t, c, "create_document", map[string]any{"type": "plan", "filename": "work", "content": open}))
+	finished := func(args map[string]any) string {
+		args["path"] = created.Path
+		for _, w := range decodeJSON[writeResponse](t, mustCallTool(t, c, "update_document", args)).Warnings {
+			if w.Code == "finished_plan" {
+				return w.Message
+			}
+		}
+		return ""
+	}
+
+	if got := finished(map[string]any{"title": "Work"}); got != "" {
+		t.Errorf("a plan with an open task warns: %q", got)
+	}
+	if got := finished(map[string]any{"content": done}); !strings.Contains(got, "remove_document without asking") {
+		t.Errorf("a finished plan: warning = %q", got)
+	}
+	if got := finished(map[string]any{"content": done + "\n## Waiting on\n\n- Release (owner: ops)\n"}); !strings.Contains(got, "1 Waiting on item(s) are open; ask the user") || strings.Contains(got, "without asking") {
+		t.Errorf("a finished plan with an open item: warning = %q", got)
+	}
+	if got := finished(map[string]any{"status": "rejected"}); got != "" {
+		t.Errorf("a rejected plan warns: %q", got)
+	}
+}
+
 // TestSurfaceArgument_SuppliedNonMembersAreInvalid pins that an empty, padded or
 // long surface is a supplied non-member: the write proceeds without the key,
 // only invalid_surface returns, and the message does not echo the input.

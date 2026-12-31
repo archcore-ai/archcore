@@ -128,10 +128,9 @@ var (
 	normativeRe   = regexp.MustCompile(`\b(MUST|SHALL|SHOULD|MAY)\b`)
 	prohibitionRe = regexp.MustCompile(`\b(MUST|SHALL|SHOULD) NOT\b`)
 	// placeholderRe matches a template name such as XxxError, not a real one.
-	placeholderRe  = regexp.MustCompile(`(?i)xxx`)
-	historicalRe   = regexp.MustCompile(`(?i)removed|deleted|no longer|replaced|renamed|was |удал|снят|больше нет|заменён|заменен|переименован|раньше|бывш`)
-	planHeadingRe  = regexp.MustCompile(`^##\s+(.+?)\s*$`)
-	taskCheckboxRe = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
+	placeholderRe = regexp.MustCompile(`(?i)xxx`)
+	historicalRe  = regexp.MustCompile(`(?i)removed|deleted|no longer|replaced|renamed|was |удал|снят|больше нет|заменён|заменен|переименован|раньше|бывш`)
+	planHeadingRe = regexp.MustCompile(`^##\s+(.+?)\s*$`)
 	// deltaTargetRe reads the document a Declared Delta line creates or adds to.
 	deltaTargetRe = regexp.MustCompile(`^\s*[-*]\s+(?:creates?|adds?):\s*(.*)$`)
 	// deltaQuotedRe reads one backticked target, and the list separator after it.
@@ -566,46 +565,12 @@ func (c *checkRun) finishedPlans(live []docs.Document, all map[string]docs.Docum
 		if d.Type != templates.TypePlan || d.Status == templates.StatusRejected {
 			continue
 		}
-		if progress, tracked := docs.ParsePlanProgress(d.Content); tracked {
-			if progress.Phase == "" {
-				c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
-			}
-			continue
-		}
-		if allTasksChecked(d.Content) {
+		if docs.PlanFinished(d.Content) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path})
-		} else if deltaTargetsExist(d, all) {
+		} else if _, tracked := docs.ParsePlanProgress(d.Content); !tracked && deltaTargetsExist(d, all) {
 			c.add(CheckFinding{Kind: CheckFinishedPlan, Doc: d.Path, landed: true, plan: c.raw[d.Path]})
 		}
 	}
-}
-
-// allTasksChecked reports whether the Tasks section holds a checkbox and no
-// unchecked one. A checkbox inside a fence or outside Tasks is not a task.
-func allTasksChecked(content string) bool {
-	section, checked := "", 0
-	lines := strings.Split(content, "\n")
-	fenced := docs.CodeMask(lines)
-	for i, line := range lines {
-		line = strings.TrimSuffix(line, "\r")
-		if fenced[i] {
-			continue
-		}
-		if m := planHeadingRe.FindStringSubmatch(line); m != nil {
-			section = m[1]
-			continue
-		}
-		if section != "Tasks" {
-			continue
-		}
-		if m := taskCheckboxRe.FindStringSubmatch(line); m != nil {
-			if m[1] == " " {
-				return false
-			}
-			checked++
-		}
-	}
-	return checked > 0
 }
 
 // deltaTargetsExist reports whether the plan's Declared Delta has at least one

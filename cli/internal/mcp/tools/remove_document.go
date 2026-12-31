@@ -19,7 +19,7 @@ import (
 // NewRemoveDocumentTool returns the tool definition for remove_document.
 func NewRemoveDocumentTool() mcp.Tool {
 	return mcp.NewTool("remove_document",
-		mcp.WithDescription(`Delete a document and its relations. No undo. Check Git recovery. Require explicit user confirmation by path. Allow duplicates, mistakes, completed plans (including import), covered journeys, stale drafts and abandoned plans approved for cleanup. Keep unfinished work. To retain history, set status "rejected".
+		mcp.WithDescription(`Delete a document and its relations. No undo. Remove a finished plan without asking if its criteria hold, Git has its text and no Waiting on item is open. Else require user confirmation by path: duplicates, mistakes, import plans, covered journeys, stale drafts. To retain history, set status "rejected".
 
 Returns: JSON with path, title, type, category, and relations_removed.`),
 		mcp.WithString("path",

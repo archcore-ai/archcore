@@ -185,17 +185,17 @@ func TestCheckCorpus_FinishedPlanLandedInventory(t *testing.T) {
 func TestCheckCorpus_FinishedPlanFenceAndTargets(t *testing.T) {
 	t.Parallel()
 	example := "---\ntitle: P\nstatus: draft\n---\n\n## Tasks\n\n- [ ] later\n\n```\n~~~\n- [x] example\n```\n"
-	if allTasksChecked(stripFrontmatter(example)) {
+	if docs.PlanFinished(stripFrontmatter(example)) {
 		t.Error("a checked box in an example after a tilde line counts as a task")
 	}
 	// A delimiter indented 4+ spaces is fence content: the example box stays an example
 	// and the real unchecked task after it keeps the plan unfinished.
 	indented := "## Tasks\n\n```\n    ```\n- [x] example\n```\n\n- [ ] real task\n"
-	if allTasksChecked(indented) {
+	if docs.PlanFinished(indented) {
 		t.Error("an indented delimiter closed the fence and the example box counted")
 	}
 	// A fenced example nested in a list item is not a task, and neither is one in a block quote.
-	if allTasksChecked("## Tasks\n\n1. Write the plan.\n\n   ```\n   - [x] example\n   ```\n") {
+	if docs.PlanFinished("## Tasks\n\n1. Write the plan.\n\n   ```\n   - [x] example\n   ```\n") {
 		t.Error("a fenced example nested in a list item counted as a task")
 	}
 	mask := docs.CodeMask(strings.Split("> ```\n> - [x] example\n> ```\nafter", "\n"))

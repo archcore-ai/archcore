@@ -152,7 +152,7 @@ or the selection line names the follow-ups.
 WHEN a blocking exit check stopped the selection, skip this step and go to Result.
 Otherwise, offer exactly two exits and let the user choose:
 
-- **Implement now** — start on the mapped task list, first phase first, against the files mapped in Step 5. For a proof-tracked plan, take the first unchecked frontier task; check each task per "Checking a task" in `skills/_shared/plan-contract.md`.
+- **Implement now** — start on the mapped task list, first phase first, against the files mapped in Step 5. For a proof-tracked plan, take the first unchecked frontier task; check each task per "Checking a task" in `skills/_shared/plan-contract.md`. After the last task, close the plan per "Closing the plan" in the same file.
 - **Stop here** — the draft documents and relations stay in `.archcore/`; a later `/archcore:plan` invocation resumes any draft that still carries a state block.
 
 ## Result

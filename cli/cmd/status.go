@@ -89,6 +89,7 @@ func collectStatus(baseDir string) *statusReport {
 	r.merge(checkGlobalSources(baseDir))
 	r.merge(checkTagHygiene(localDocuments(corpus), scanErr))
 	r.merge(checkTypeCounts(corpus, scanErr))
+	r.merge(checkFinishedPlans(corpus))
 	r.merge(checkManifest(baseDir))
 	return r
 }
@@ -301,6 +302,33 @@ func checkTypeCounts(corpus []docs.Document, scanErr error) *statusReport {
 		line += "; no document of type " + strings.Join(none, ", ")
 	}
 	r.ok(line)
+	return r
+}
+
+// maxFinishedPlanNames bounds the finished plans the summary line names; the
+// line states the rest as a count.
+const maxFinishedPlanNames = 10
+
+// checkFinishedPlans names the local plans whose tasks are all done. A warning:
+// each one waits for its removal, the structure is sound.
+func checkFinishedPlans(corpus []docs.Document) *statusReport {
+	r := &statusReport{}
+	var finished []string
+	for _, doc := range corpus {
+		if doc.Type == templates.TypePlan && effectiveStatus(doc) != templates.StatusRejected && docs.PlanFinished(doc.Content) {
+			finished = append(finished, doc.Path)
+		}
+	}
+	if len(finished) == 0 {
+		return r
+	}
+	slices.Sort(finished)
+	names := strings.Join(finished[:min(len(finished), maxFinishedPlanNames)], ", ")
+	if rest := len(finished) - maxFinishedPlanNames; rest > 0 {
+		names += fmt.Sprintf(", … +%d more", rest)
+	}
+	r.warnf("%d finished plan(s) not closed: %s", len(finished), names)
+	r.hint("Run /archcore:review to check and remove them")
 	return r
 }
 

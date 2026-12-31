@@ -228,8 +228,8 @@ draft. The forms per finding:
 - Shipped draft, `spec-wrong`: one strikable line per draft in the same batch
   (filename, title, the claims that verified), recommended answer "accept";
   set `accepted` only on a line the user did not strike.
-- Hung plans, `spec-wrong`: one line per plan in the same batch (filename,
-  `shipped` or `abandoned`, the evidence), recommended answer "remove". Call
+- Hung plans, `spec-wrong`: remove a `shipped` plan without a question WHEN its acceptance criteria hold, git holds its current content, no **Waiting on** bullet is open, and it carries no residue.
+  Every other hung plan is one line per plan in the same batch (filename, `shipped` or `abandoned`, the evidence), recommended answer "remove". Call
   `remove_document` per remaining plan and report each with the commit that
   still carries the file; name an uncommitted plan as unrecoverable before
   asking. Residue a `shipped` plan still carries — an open decision, a
@@ -284,7 +284,7 @@ draft. The forms per finding:
 
 ### gate: actualize.fix
 
-- Purpose: Apply the corrections, then the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines; report `code-wrong` findings without touching code.
+- Purpose: Apply the corrections and the unasked `shipped` plan removals, then the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines; report `code-wrong` findings without touching code.
 - Entry conditions:
   - skip_when: no finding is labeled `spec-wrong`, no cut passed the cut test, no relation candidate became an `add` line, and check 8 listed no migration line — report the `code-wrong` and `ok` findings and exit the track.
   - `actualize.verdict` passed its blocking exit checks.
@@ -294,7 +294,7 @@ draft. The forms per finding:
   - budget: 1 — the whole fix batch, hung plans, cuts, `add` lines, and migration lines included, is one confirmation; a fix the user strikes is declined, not asked again.
 - Produces: none — the gate updates existing documents via `update_document` and adds relations via `add_relation`; it creates no document.
 - Exit checks:
-  - blocking: every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation and applies a line the user did not strike, or is a correction that the report names.
+  - blocking: every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation and applies a line the user did not strike, or is a correction or an unasked `shipped` plan removal that the report names.
   - blocking: the executing skill modified no code file.
   - advisory: every `code-wrong` finding appears in the final report with its evidence.
 - Next: exit — report corrections, applied fixes, added relations, declined lines, and `code-wrong` findings.

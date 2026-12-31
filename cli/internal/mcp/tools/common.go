@@ -263,6 +263,7 @@ const (
 	warningInvalidSurface writeWarningCode = "invalid_surface"
 	warningLegacyType     writeWarningCode = "legacy_type"
 	warningSizeCap        writeWarningCode = "size_cap"
+	warningFinishedPlan   writeWarningCode = "finished_plan"
 )
 
 // writeWarning has the shape of the add_relation warnings, so a host reads both
@@ -303,6 +304,19 @@ func sizeCapWarning(docType, body string) (writeWarning, bool) {
 		return writeWarning{}, false
 	}
 	return writeWarning{Code: warningSizeCap, Message: fmt.Sprintf("%s body is %d lines (cap %d); split the document by sub-surface or by actor", docType, n, limit)}, true
+}
+
+// finishedPlanWarning tells the agent that closed the last task to remove the
+// plan: at any later moment no session owns it (plan-discharge-by-deletion.adr).
+func finishedPlanWarning(docType string, status templates.DocStatus, body string) (writeWarning, bool) {
+	if docType != string(templates.TypePlan) || status == templates.StatusRejected || !docs.PlanFinished(body) {
+		return writeWarning{}, false
+	}
+	msg := "every task is done; close the plan in this task: check its acceptance criteria, move what a later reader needs into the adr or spec that owns it, commit the plan, then call remove_document without asking"
+	if progress, _ := docs.ParsePlanProgress(body); progress.Waiting > 0 {
+		msg = fmt.Sprintf("every task is done, but %d Waiting on item(s) are open; ask the user which document takes each one, move them, then call remove_document", progress.Waiting)
+	}
+	return writeWarning{Code: warningFinishedPlan, Message: msg}, true
 }
 
 func surfaceIgnoredWarning() writeWarning {

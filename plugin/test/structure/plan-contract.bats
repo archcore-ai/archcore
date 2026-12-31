@@ -56,6 +56,17 @@ setup() {
     || fail "review/SKILL.md does not judge proofs at step 3"
 }
 
+@test "the agent that proves the last task closes the plan without asking" {
+  local contract
+  contract=$(tr -s '[:space:]' ' ' < "$PLAN_CONTRACT")
+  [[ "$contract" == *'The agent that proves the last task closes the plan in the same task.'* ]] \
+    || fail "no agent owns a finished plan"
+  [[ "$contract" == *'WHEN git holds the plan'"'"'s current text and no **Waiting on** bullet is open, the agent MUST call `remove_document` without asking'* ]] \
+    || fail "a finished, committed plan waits for a question"
+  grep -F -q 'close the plan per "Closing the plan"' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || fail "the plan skill never sends the implementing agent to the closing steps"
+}
+
 @test "closeout moves open Waiting on bullets to a successor before discharge, in one confirmation" {
   local closeout
   closeout=$(tr '\n' ' ' < "$SHARED/tracks/closeout.md" | sed 's/  */ /g')

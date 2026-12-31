@@ -124,7 +124,9 @@ $hits"
   grep -F -q 'run the full gate sequence once per plan' "$closeout" \
     || { fail "closeout does not loop per matched plan"; return 1; }
   grep -F -q 'confirmation naming that specific plan' "$closeout" \
-    || { fail "closeout no longer confirms plan removal"; return 1; }
+    || { fail "closeout no longer confirms the removal of a plan git does not hold"; return 1; }
+  grep -F -q 'Every other fulfilled plan is removed without a question.' "$closeout" \
+    || { fail "closeout asks before removing a fulfilled, committed plan"; return 1; }
 }
 
 @test "a settled statement becomes one rule, and an adr only with a rejected alternative" {

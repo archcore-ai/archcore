@@ -192,7 +192,7 @@ gate_of() {
   [[ "$actualize" == *'7. **Hung plans.**'* ]] || fail "actualize has no hung-plan check"
   [[ "$actualize" == *'Offer every fix in one batch'* ]] \
     || fail "fixes cost one question each and exhaust the budget"
-  [[ "$actualize" == *'- Hung plans, `spec-wrong`: one line per plan in the same batch'* ]] \
+  [[ "$actualize" == *'- Hung plans, `spec-wrong`: remove a `shipped` plan without a question WHEN'*'Every other hung plan is one line per plan in the same batch'* ]] \
     || fail "hung plans are not lines of the one batch"
   [[ "$actualize" == *'every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation'* ]] \
     || fail "a fix, a plan removal, or a relation can run outside the confirmed batch"

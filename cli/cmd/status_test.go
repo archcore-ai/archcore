@@ -651,3 +651,29 @@ func TestStatus_TypeCounts(t *testing.T) {
 		t.Errorf("empty corpus line missing:\n%s", out)
 	}
 }
+
+// TestStatus_FinishedPlans pins spec-surface-and-legacy-types.spec#16: status
+// names a plan whose tasks are all done and still passes.
+func TestStatus_FinishedPlans(t *testing.T) {
+	dir := initValidDir(t)
+	plan := func(status, tasks string) string {
+		return "---\ntitle: P\nstatus: " + status + "\n---\n\n## Tasks\n\n" + tasks
+	}
+	const proven = "1. [x] T1 Do it\n   - proof: go test @ 0123abc\n"
+	writeDoc(t, dir, "vision", "done.plan.md", plan("draft", proven))
+	writeDoc(t, dir, "vision", "legacy.plan.md", plan("accepted", "- [x] Do it\n"))
+	writeDoc(t, dir, "vision", "open.plan.md", plan("draft", proven+"2. [ ] T2 Do more\n"))
+	writeDoc(t, dir, "vision", "declined.plan.md", plan("rejected", proven))
+
+	out, err := runCmdInDir(t, dir, "status")
+	if err != nil {
+		t.Fatalf("a finished plan failed status: %v\n%s", err, out)
+	}
+	if want := "2 finished plan(s) not closed: .archcore/vision/done.plan.md, .archcore/vision/legacy.plan.md\n"; !strings.Contains(out, want) {
+		t.Errorf("status lacks %q:\n%s", want, out)
+	}
+
+	if out, _ = runCmdInDir(t, initValidDir(t), "status"); strings.Contains(out, "finished plan") {
+		t.Errorf("a corpus with no plan names finished plans:\n%s", out)
+	}
+}

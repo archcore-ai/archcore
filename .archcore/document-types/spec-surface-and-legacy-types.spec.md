@@ -16,7 +16,7 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 
 - Frontmatter key `surface` on `spec`, one of `behavior`, `interface`, `schema`, `protocol`, `runtime`. Tie order for the skills: protocol > schema > interface > runtime > behavior.
 - Optional string parameter `surface` on `create_document` (@cli/internal/mcp/tools/create_document.go) and `update_document` (@cli/internal/mcp/tools/update_document.go).
-- Response key `warnings`: array of `{code, message}` in the shape of @cli/internal/mcp/tools/add_relation.go. Codes: `missing_surface`, `legacy_type`, `surface_ignored`, `invalid_surface`, `size_cap`.
+- Response key `warnings`: array of `{code, message}` in the shape of @cli/internal/mcp/tools/add_relation.go. Codes: `missing_surface`, `legacy_type`, `surface_ignored`, `invalid_surface`, `size_cap`, `finished_plan`.
 - Legacy types: `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`. Predicate `IsLegacyType` in @cli/templates/templates.go. `ValidTypes` and `IsValidType` keep 23 values.
 - Template profiles: the six `##` spec sections stay. Each value adds `###` subsections under Surface:
 
@@ -42,6 +42,8 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 6. WHEN `create_document` receives a legacy type, the server MUST add a `legacy_type` warning that names `prd` or `spec`.
 7. WHEN an update supplies a valid `surface` for a spec, the server MUST replace that key in place or append it after retained extension keys.
 8. WHEN a create or update leaves a document over its size cap, the server MUST add one `size_cap` warning with the measured value and the cap.
+8a. WHEN an update leaves a `plan` that is not `rejected` with every task done, the server MUST add one `finished_plan` warning that tells the agent to close the plan in the same task.
+8b. WHEN that plan is proof-tracked and has an open Waiting on item, the warning MUST tell the agent to ask the user where each item goes.
 9. WHEN no warning applies, the server MUST omit the `warnings` key.
 10. WHEN a `spec` with `surface: runtime` or `surface: protocol` lacks a `Modes and States` heading, the precision check MUST report a finding.
 11. WHEN a `spec` with a `surface` has a Conformance check map that omits a clause, the precision check MUST report the clause number.
@@ -49,6 +51,7 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 13. WHEN a written document other than a `spec` without `surface` contains a journal pattern, the precision check MUST report a `journal` finding with the line.
 14. The `status` command MUST print the document count of each type that has at least one document.
 15. WHEN a valid type has no local documents, `status` MUST name it in the zero-document group.
+16. WHEN a local `plan` that is not `rejected` has every task done, `status` MUST name it in one warning line that lists at most 10 paths and counts the rest.
 
 ## Constraints & Invariants
 
@@ -72,14 +75,16 @@ Normative for how the CLI serves the document-type vocabulary after the type rew
 
 ## Conformance
 
-An implementation is conformant when it satisfies behaviors 1–15, every invariant, and failure rules 1–5. Check map:
+An implementation is conformant when it satisfies behaviors 1–16, every invariant, and failure rules 1–5. Check map:
 
 - 1–4, 7, 9: `TestCreateDocument_Surface*` and `TestUpdateDocument_Surface` in @cli/internal/mcp/integration/spec_surface_test.go
 - 5, 5a, 6: `TestCreateDocument_LegacyTypeWarns` in the same file, against the v0.15.13 fixture bodies
 - 8: `TestWriteWarnings_SizeCap` in the same file
+- 8a–8b: `TestUpdateDocument_FinishedPlanWarns` in the same file
 - 10–12: `TestPrecisionFindings_SpecSurface*` in @cli/internal/advisory/precision_findings_test.go
 - 13: `TestPrecisionFindings_Journal*` in the same file
 - 14–15: `TestStatus_TypeCounts` in @cli/cmd/status_test.go
+- 16: `TestStatus_FinishedPlans` in @cli/cmd/status_test.go
 - F1–F2: `TestSurfaceArgument_SuppliedNonMembersAreInvalid`
 - F1–F3: `TestCreateDocument_SurfaceInvalidWarns`, `TestCreateDocument_SurfaceIgnored`
 - F4: the unknown stored surface copy `acme-spec-unknown-surface.spec.md` in `TestLegacyCorpus_ReadCallsServeEveryType` (@cli/internal/mcp/integration/legacy_corpus_test.go) and `TestLegacyCorpus_StatusAndCheckReadWithoutWriting` (@cli/cmd/legacy_corpus_test.go)

@@ -28,6 +28,7 @@ var (
 	planInlineProofRe = regexp.MustCompile(`^(.*)\s+proof:\s*(.*)$`)
 	planPhaseRe       = regexp.MustCompile(`^###\s+(.+?)\s*$`)
 	planSectionRe     = regexp.MustCompile(`^##\s+(.+?)\s*$`)
+	planCheckboxRe    = regexp.MustCompile(`^\s*(?:[-*]|[0-9]+\.)\s+\[([ xX])\]`)
 	planBulletRe      = regexp.MustCompile(`^\s*[-*]\s+\S`)
 	// planProvenRe is the pinned proof form, `<check> @ <commit sha>`, with nothing after the sha.
 	planProvenRe = regexp.MustCompile(`^[^\s—-].*\s@\s*[0-9a-fA-F]{7,40}$`)
@@ -101,6 +102,44 @@ func ParsePlanProgress(content string) (PlanProgress, bool) {
 		}
 	}
 	return progress, true
+}
+
+// PlanFinished reports whether the Tasks section leaves no work open: every
+// task of a proof-tracked plan is proven, or every checkbox of a legacy plan is
+// checked (corpus-check.spec#24-25).
+func PlanFinished(content string) bool {
+	if progress, tracked := ParsePlanProgress(content); tracked {
+		return progress.Phase == ""
+	}
+	return allTasksChecked(content)
+}
+
+// allTasksChecked reports whether the Tasks section holds a checkbox and no
+// unchecked one. A checkbox inside a fence or outside Tasks is not a task.
+func allTasksChecked(content string) bool {
+	section, checked := "", 0
+	lines := strings.Split(content, "\n")
+	fenced := CodeMask(lines)
+	for i, line := range lines {
+		line = strings.TrimSuffix(line, "\r")
+		if fenced[i] {
+			continue
+		}
+		if m := planSectionRe.FindStringSubmatch(line); m != nil {
+			section = m[1]
+			continue
+		}
+		if section != "Tasks" {
+			continue
+		}
+		if m := planCheckboxRe.FindStringSubmatch(line); m != nil {
+			if m[1] == " " {
+				return false
+			}
+			checked++
+		}
+	}
+	return checked > 0
 }
 
 func readTaskLine(phases []planPhase, line string) []planPhase {

@@ -49,7 +49,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 10. IF a host's hook command cannot resolve `bin/post-tool-use`, THEN the command MUST exit 0 rather than fail.
 11. A post-mutation hook MUST NOT turn a resolution failure into a verdict, because it carries no verdict to deliver.
 12. WHEN Layer 3 starts, it MUST verify MCP availability before any analysis.
-13. IF a change is not a correction, THEN Layer 3 MUST apply it only after the user confirmed its line of the fix list.
+13. IF a change is neither a correction nor a removal under item 18a, THEN Layer 3 MUST apply it only after the user confirmed its line of the fix list.
 13a. WHEN a lookup, the user's own words, or a plan the user approved settle a finding as `spec-wrong`, Layer 3 MUST apply the correction without a question.
 13b. Layer 3 MUST name each corrected document in its report.
 13c. IF item 13a settles no contradiction, THEN Layer 3 MUST ask the user before any write to that clause.
@@ -59,6 +59,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 16. Each launcher MUST be POSIX shell compatible.
 17. Each launcher MUST exit 0 except where it propagates the CLI's deny.
 18. WHEN `actualize.fix` removes hung plans, one confirmation over a list naming every plan MUST count as the confirmation of item 13 (approved 2026-11-02).
+18a. WHEN a `shipped` plan meets its acceptance criteria, git holds its current content, no Waiting on item is open, and it carries no residue, `actualize.fix` MUST remove it without a question.
 19. WHEN `actualize.fix` accepts shipped drafts, one confirmation over a list naming every draft MUST count as the confirmation of item 13 (approved 2026-12-23).
 
 ## Constraints & Invariants
@@ -71,7 +72,7 @@ The direction is fixed: A is the mutated target, B holds the relation into it, a
 - Invariant: SessionStart loads context even when the staleness check fails or is skipped.
 - Invariant: validation, cascade detection, and the precision lexicon are independent finding classes of one CLI leaf; none depends on another.
 - Invariant: the staleness check reads `.archcore/` content through MCP tools, never through direct file reads.
-- Invariant: Layers 1 and 2 modify no document. Layer 3 modifies a document only as a correction or on user confirmation.
+- Invariant: Layers 1 and 2 modify no document. Layer 3 modifies a document only as a correction, as a removal under item 18a, or on user confirmation.
 
 ## Failure Behavior
 

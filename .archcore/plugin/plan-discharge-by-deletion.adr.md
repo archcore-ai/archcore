@@ -14,11 +14,13 @@ Completed `plan` documents had been marked `status: rejected` in one sweep, and 
 
 ## Decision
 
-A completed `plan` discharges by deletion across two gates. `closeout.capture` routes the plan's residue to the instrument that owns that type. `closeout.discharge` then calls `remove_document` under a per-document confirmation, after every plan task and acceptance criterion carries a `fulfilled` verdict.
+A completed `plan` discharges by deletion across two gates. `closeout.capture` routes the plan's residue to the instrument that owns that type. `closeout.discharge` then calls `remove_document`, after every plan task and acceptance criterion carries a `fulfilled` verdict.
+
+The agent that proves the last task owns the removal and makes it in the same task (user decision, 2026-12-31). It removes the plan without asking when git holds the plan's current text and no Waiting on item is open. A plan that git does not hold, a plan with an open Waiting on item, an import plan, and a covered `journey` keep a confirmation that names the document. `update_document` answers the write that finishes a plan with a `finished_plan` warning, because no later session owns the plan.
 
 A plain branch review also enters closeout for each local plan that covers the branch work, after checking changed code against documents and applying any confirmed drift fixes. The review checks every task and acceptance criterion; branch readiness alone does not establish completion. A plan with unfinished work or insufficient evidence stays in the corpus with the reason in the report. An explicit `review closeout` remains available.
 
-There is no committed-file prerequisite. A plan created or edited during implementation can leave the corpus before the final commit. Completion verification uses the current scoped working tree, the branch diff, and available verification reports. Staged, unstaged, and untracked plans follow the same completion and confirmation checks. Closeout neither stages files nor creates commits.
+There is no committed-file prerequisite. A plan created or edited during implementation can leave the corpus before the final commit. Completion verification uses the current scoped working tree, the branch diff, and available verification reports. Staged, unstaged, and untracked plans follow the same completion checks, and their removal needs a confirmation. Closeout neither stages files nor creates commits.
 
 Before requesting removal confirmation, closeout states whether git history preserves the plan's current content. The final report names each removed plan and each retained plan's remaining work or blocking reason.
 
@@ -30,6 +32,8 @@ Before requesting removal confirmation, closeout states whether git history pres
 4. One gate carrying its own type menu — `task-type`, `guide`, `rule`, `cpat` — ruled out because it builds a third parallel type menu beside the decision cascade and the experience offer, and it breaks the instrument-layer invariant that a producer owns one type; the decision instrument is already callable from `review` and already produces `adr` plus a `rule` and `guide` cascade.
 5. Reverse the `closeout.accept` → experience ordering so the existing offer track extracts residue before disposal — deferred because `@plugin/plugins/archcore/skills/_shared/tracks/experience.md` stated that the whole track is an offer, and a blocking prerequisite would have contradicted that contract. That track no longer exists (`durable-context-selection-by-reader-task.adr`).
 
+6. Keep one confirmation per finished plan — reversed on 2026-12-31. In one field project the plan stayed after its last task was proven: 21 later sessions received the line "every task proven; ready for closeout" at start and none closed the plan, and the session the user asked about it answered with a question. Git already holds the removed text, so the question protected nothing.
+
 ## Consequences
 
 - Removes the completed plans and their unresolvable temporal-drift findings at the first gate run.
@@ -38,8 +42,9 @@ Before requesting removal confirmation, closeout states whether git history pres
 - Splitting capture from disposal keeps each failure independent: a declined capture still allows removal, and an unfulfilled plan still blocks it.
 - A plain branch review with a matching plan now runs the closeout checks and may require document and removal confirmations. A review with no matching plan keeps its branch-review result.
 - A discharged plan stops answering `search_documents`. A committed version remains recoverable from git. Uncommitted edits and a never-committed plan have no recovery copy in git; removal loses that version.
-- Deletion carries no undo at the tool boundary: `@cli/internal/mcp/tools/remove_document.go` sets `destructiveHint: true` and unlinks the file. The completion checks and per-document confirmation remain; the committed-file prerequisite was removed on 2026-09-28.
+- Deletion carries no undo at the tool boundary: `@cli/internal/mcp/tools/remove_document.go` sets `destructiveHint: true` and unlinks the file. The completion checks remain. The committed text in git replaces the confirmation as the safeguard for a finished plan.
 - Routing residue into the decision instrument added up to 4 questions to a closeout run against a 5-question per-invocation ceiling. Since 2026-10-09, `closeout.capture` runs the durable-context selection and asks one batched preview question for all its writes (`durable-context-selection-by-reader-task.adr`). [expected]
+- The agent that checks the tasks also decides the removal, so a wrong check removes a plan that still has work. Recovery is a git lookup of the last commit, which the report names.
 - The kernel keeps instructing "A plan is abandoned → change status to rejected", so an agent acting outside the closeout gate follows the old guidance until that description changes. [expected]
 
 ## Superseded when
