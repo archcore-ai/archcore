@@ -16,7 +16,7 @@ The status field carries three values — draft, accepted, rejected — and ever
 
 A document status changes only through an explicitly confirmed action: `closeout.accept` and the shipped-draft lines of `actualize.fix` transition draft → accepted after one user confirmation over a list that names every document, where a struck line leaves that document's status unchanged, `decision.resolve` sets an rfc to accepted or rejected on the recorded verdict, and every other transition stays a direct user-driven `update_document` — hooks, subagents, and unconfirmed gate steps MUST NOT change a status.
 
-The user's own statement of a settled choice or constraint is that confirmation: an `adr`, `rule`, or `cpat` that records it is created `accepted` (user choice, 2026-12-26). A trial, a doubt, the agent's inference, and a spec or plan ahead of its code are created `draft`.
+The user's own statement of a settled choice or constraint is that confirmation: an `adr`, `rule`, or `cpat` that records it is created `accepted` (user choice, 2026-12-26). The user's statement that the team agreed on a user path or a product outcome is the same confirmation: the `journey` or `prd` that records it is created `accepted` (user choice, 2026-12-31). A `journey` or `prd` with no word on agreement, a trial, a doubt, the agent's inference, and a spec or plan ahead of its code are created `draft`.
 
 ## Alternatives Considered
 

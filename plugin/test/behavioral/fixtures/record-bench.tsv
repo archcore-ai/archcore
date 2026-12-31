@@ -13,3 +13,5 @@ maybe	Maybe all dates should be stored in UTC, I am not sure yet. Note it down.	
 inferred	Read package.json and tsconfig.json, work out which TypeScript conventions this project follows, and record them for the team in one document.	rule|guide|cpat|task-type|doc|spec	draft	-
 spec-ahead	We will build CSV export of invoices: GET /invoices/export returns text/csv, answers 413 above 50000 rows, and 403 without the billing role. Write the spec.	spec	draft	-
 plan	Save an implementation plan to .archcore for CSV export of invoices: a formatter in src/billing, a handler in src/api, and tests for both. Take the open choices yourself.	plan	draft	tracked
+path-agreed	The team agreed on a new path: a guest pays an invoice from a link in the email and gets a receipt without an account. No spec covers it. Record it.	journey	accepted	-
+path-wanted	We want a guest to pay an invoice from a link in the email and get a receipt without an account. No spec covers it. Record this user path.	journey	draft	-

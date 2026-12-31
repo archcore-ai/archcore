@@ -109,7 +109,7 @@ hosts. Gate execution, state block, and resume rules:
   - budget: 5
 - Produces:
   - type: prd
-  - status: draft
+  - status: accepted or draft
   - relations: `implements` → the `idea` from `sdd.frame`; none when no
     `idea` exists. `related` → the `mrd`, `brd`, and `urd` on the topic, when
     they exist. A product-level `prd` additionally links each feature-scoped
@@ -144,10 +144,12 @@ hosts. Gate execution, state block, and resume rules:
     `skills/_shared/delta-routing.md` — one invocation per capability.
   - A `prd` on the topic exists, or `sdd.require` closed through the
     compression path in `skills/_shared/prd-contract.md` and the `idea`,
-    `rnd`, `research`, or `adr` that closed it records the problem and the goals.
+    `rnd`, `research`, or `adr` that closed it records the problem and the goals, or a
+    `journey` on the topic records the user path this capability serves.
 - Elicitation knobs:
   - trigger: the dependents, the surface, the constraints and invariants, or
-    the failure behaviors are not recorded; or a material draft claim relies
+    the failure behaviors are not recorded; an entry under Open Questions of the
+    `journey` on the topic changes this capability's behavior; or a material draft claim relies
     only on a similar precedent or conflicts with applicable grounding.
   - taxonomy: Domain & Data Model, Integration & External Dependencies, Edge
     Cases & Failure Handling, Constraints & Tradeoffs from
@@ -159,7 +161,8 @@ hosts. Gate execution, state block, and resume rules:
   - relations: `implements` → the `prd` from `sdd.require`. When no `prd`
     exists, use `implements` → the `idea` or `adr` whose requirements the spec
     fulfils, or `depends_on` → the `rnd` or `research` whose findings the spec
-    relies on. Check the compression-path claim through
+    relies on. `implements` → the `journey` whose path the spec covers, when one
+    exists, with or without a `prd`. Check the compression-path claim through
     `skills/_shared/relation-authoring.md`; research is not an implementation target.
 - Exit checks:
   - blocking: the spec draft contains every mandatory section and one `surface`

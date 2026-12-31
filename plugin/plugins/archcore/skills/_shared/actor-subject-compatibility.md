@@ -19,9 +19,9 @@ are independent, and a request that engages both runs both probes.
    in prose.
 3. If the executor has no shell tool and the calling skill supplied a probe
    result, use that result.
-4. If the executor has no shell tool and no result is available, return
-   `needs-vocabulary-probe` to the caller. The caller runs the helper and
-   resumes the task with its result.
+4. If the executor has no shell tool and no result is available, read the
+   `type` values of `create_document` in this session. A listed type counts as
+   `yes`; a missing type counts as `no`.
 5. Before delegating scenario or journey work, the calling skill supplies the
    current invocation's probe result and the absolute plugin root. This handoff
    does not change the agent's tool permissions.

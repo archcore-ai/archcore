@@ -74,7 +74,7 @@ Run after context resolution, before any question and any document creation:
 | Unsettled concept with a distinct value question | `idea` or a bounded `rnd` |
 | Product outcome, beneficiary, or measurable goal beyond one contract | `prd` |
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
-| User path the work changes before a covering contract | `journey`, with or without a `prd` |
+| User path that no `spec` covers, wanted or agreed | `journey` per the Path chain, with or without a `prd` |
 | Flows and examples of behavior a user sees, under a covering `spec`, with or without code | `scenario` |
 | Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Settled choice or constraint, with no rejected alternative named | `rule` |
@@ -110,7 +110,7 @@ One row per CLI type. `type-balance.bats` checks this table against
 | `prd` | intent | product outcome beyond one contract | `sdd.design` | closeout flags it closable when its success metrics verify |
 | `spec` | contract, describe | depended-on behavior, interface, invariant, or failure response | code, `scenario`, review verdicts | `closeout.accept` sets `accepted`; later changes amend it in place |
 | `scenario` | illustrate, describe | a capability that meets the illustrate condition | `closeout.verify` readiness | `accepted` after a reader confirms its examples |
-| `journey` | path | user path the work changes before a covering contract | `sdd.design`, `sdd.illustrate` | `closeout.discharge` removes it when a covering `spec` and its `scenario` exist |
+| `journey` | path, present-state entry | user path that no `spec` covers, wanted or agreed | `sdd.design`, `sdd.illustrate` | `closeout.discharge` removes it when a covering `spec` and its `scenario` exist |
 | `plan` | decompose | two or more dependent tasks, a coordination need, or a handoff | the executing agent, `closeout.verify` | `closeout.discharge` removes it; review removes a hung plan |
 | `guide` | runbook, describe | a repeatable human operation | the operator | actualize amends it on drift |
 | `adr` | decision | settled choice over a named alternative | review verdicts, code citations | a newer `adr` `supersedes` it |
@@ -221,6 +221,8 @@ Sequencing rules:
     A blocked gate keeps the block where the selection stopped.
 16. WHEN a claim changes a user path that no `spec` covers, invoke the path
     instrument before that capability's `sdd.design`, with or without a `prd`.
+    IF this invocation also designs one `spec` that covers the whole path, THEN
+    skip the path instrument: the `spec` and its `scenario` own that path.
 
 ## Present-state entry
 
@@ -232,6 +234,7 @@ finding of the branch. Outside a command, the agent writes the document with
 | Signal | Route |
 |---|---|
 | Resolution signals: "resolve the RFC", "we accepted the proposal", "reject the RFC" — an `rfc` draft exists on the topic | decision track — `skills/_shared/tracks/decision.md`, entry at `decision.resolve` |
+| Path signals: how a user will move through the product, wanted or agreed ("the team agreed on a new path", "customers will get the invoice by email"), and no `spec` covers that path | path instrument, status per the Path chain |
 | Decision signals: "we decided", "record this decision", "document why we chose X", "from now on", "make it our standard", "draft an RFC", a "should we switch to Y" question | decision track — `skills/_shared/tracks/decision.md`, entry at `decision.classify`, which selects `rule`, `adr`, or `rfc` |
 | Code-doc signals: "document the auth module", "capture how the payment system works", reference material (registry, glossary, lookup), how-to instructions, a repeated agent procedure, a user flow with examples over an existing `spec` | describe track — `skills/_shared/tracks/describe.md`, entry at `describe.read` |
 | Research-material signals: a supplied investigation report, benchmark, transcript, or vendor document to file as is | research track — `skills/_shared/tracks/research.md`, entry at `research.frame` |
@@ -291,6 +294,19 @@ One chain holds every unsettled choice. The state of the choice selects the type
 2. An `rnd` recommendation the owner accepts continues at `decision.adr` or `decision.rule`; the produced document `depends_on` the `rnd`.
 3. An `rnd` recommendation the owner has not accepted continues at `decision.rfc`.
 4. `/archcore:review` asks the verdict of each open `rfc` in its scope and routes the answer to `decision.resolve`.
+
+## Path chain
+
+One chain holds a user path from the wish to the running behavior. The covering `spec` selects the type; agreement selects the status:
+
+| State of the path | Document | Leaves when |
+|---|---|---|
+| Wanted, and nobody said the team agreed on it | `journey`, `draft` | the team agrees, or the interaction is abandoned |
+| Agreed, and no `spec` covers it | `journey`, `accepted` | `sdd.design` writes the covering `spec`, which `implements` the `journey` |
+| Covered by a `spec` | `scenario` that `implements` the `journey`; the `journey` keeps its intent only | `closeout.discharge` offers to remove the covered `journey` |
+
+1. An agreed path is never recorded as an `accepted` `spec` in place of its `journey`: the agreement names what the user does, not what the components owe.
+2. An open question about the path stays under Open Questions of the `journey`; it does not block `accepted`, and `sdd.design` answers it.
 
 ## Selection line
 

@@ -2742,6 +2742,16 @@
       "source": "plugin/plugin-ships-no-agent.adr.md",
       "target": "plugin/remove-the-assistant-agent.adr.md",
       "type": "supersedes"
+    },
+    {
+      "source": "document-types/agreed-path-stays-a-journey.adr.md",
+      "target": "document-types/situation-selects-the-document-type.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "document-types/retire-task-type.rfc.md",
+      "target": "document-types/situation-selects-the-document-type.adr.md",
+      "type": "extends"
     }
   ]
 }

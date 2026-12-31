@@ -119,7 +119,7 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 		"rfc — Open choice: the options stand and the owner has not chosen; never a draft adr",
 		"rnd — A choice waits for a fact that no source holds yet",
 		"evidence — One external material a claim rests on, when the claim falls if the material is wrong",
-		"journey — A user path the work changes before a spec covers it; needs no prd",
+		"journey — A user path no spec covers yet, wanted or agreed; needs no prd",
 		"scenario — Flows and examples of one linked spec, when a user sees the behavior",
 		"prd — Product outcome wider than one spec",
 		"plan — Two or more dependent tasks",

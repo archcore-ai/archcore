@@ -26,8 +26,9 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 3. The executing skill MUST derive questions from unresolved material information needs without changing the track choice.
 4. WHEN a gate opens, the executing skill MUST evaluate `skip_when` before any other gate step.
 5. WHEN documents or the request satisfy a gate's entry conditions, the executing skill MUST NOT skip the gate's elicitation checks on that ground alone.
-6. WHEN a gate produces a document, the executing skill MUST create it with `status: draft` via `create_document`, except under behavior 6a.
+6. WHEN a gate produces a document, the executing skill MUST create it with `status: draft` via `create_document`, except under behaviors 6a and 6b.
 6a. WHEN the user stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled, the executing skill MUST create it with `status: accepted`.
+6b. WHEN the user said the team agreed on the path of a `journey` or the outcome of a `prd`, the executing skill MUST create it with `status: accepted`.
 7. WHEN all `blocking` exit checks pass, the executing skill MUST advance the state block's `gate` field to the next stage.
 8. IF an `advisory` exit check fails, THEN the executing skill MUST proceed to the next gate and report the finding.
 9. WHEN a track exits outside the plan conductor, the executing skill MUST remove the state block from the artifact.

@@ -36,7 +36,7 @@ Document types (omit content for the full template):
   rnd — A choice waits for a fact that no source holds yet; closes on a recommendation
   evidence — One external material a claim rests on, when the claim falls if the material is wrong
   spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature
-  journey — A user path the work changes before a spec covers it; needs no prd
+  journey — A user path no spec covers yet, wanted or agreed; needs no prd
   scenario — Flows and examples of one linked spec, when a user sees the behavior
   prd — Product outcome wider than one spec
   plan — Two or more dependent tasks · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
@@ -82,7 +82,7 @@ Returns: JSON with the document fields, warnings (never blocking), and nearby_do
 			mcp.Description("Short descriptive title, not a slug, such as \"Use PostgreSQL for primary persistence\". Defaults to the filename."),
 		),
 		mcp.WithString("status",
-			mcp.Description("Defaults to \"draft\". Set accepted when the user stated the choice or constraint as settled, or confirmed the document. Keep draft: your inference, a trial (\"maybe\", \"let's try\"), a spec or plan of work not done. journey accepted: the team agreed on the wanted interaction. scenario accepted: a reader confirmed the examples against the running system; rejected: the examples no longer hold."),
+			mcp.Description("Defaults to \"draft\". Set accepted when the user stated the choice or constraint as settled, or confirmed the document. Keep draft: your inference, a trial (\"maybe\", \"let's try\"), a spec or plan of work not done, a prd or journey unless the user said the team agreed on it. scenario accepted: a reader confirmed the examples against the running system; rejected: the examples no longer hold."),
 			mcp.Enum(templates.ValidStatusStrings()...),
 		),
 		mcp.WithString("content",

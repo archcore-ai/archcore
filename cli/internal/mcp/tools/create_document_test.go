@@ -937,8 +937,7 @@ func TestNewCreateDocumentTool_StatusCarriesTheMeanings(t *testing.T) {
 	desc, _ := prop["description"].(string)
 	for _, want := range []string{
 		"Set accepted when the user stated the choice or constraint as settled",
-		`Keep draft: your inference, a trial ("maybe", "let's try"), a spec or plan of work not done`,
-		"journey accepted: the team agreed on the wanted interaction",
+		`Keep draft: your inference, a trial ("maybe", "let's try"), a spec or plan of work not done, a prd or journey unless the user said the team agreed on it`,
 		"scenario accepted: a reader confirmed the examples against the running system",
 		"rejected: the examples no longer hold",
 	} {

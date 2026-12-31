@@ -173,7 +173,7 @@ print(len(r.load_cases()), [c['id'] for c in r.load_cases('plan')])"
 []
 ['form:untracked']
 ['form:untracked']
-13 ['plan']"
+15 ['plan']"
 }
 
 @test "the record bench requires the edge from the new document to the one it replaces" {
