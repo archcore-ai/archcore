@@ -74,7 +74,7 @@ Run after context resolution, before any question and any document creation:
 | Unsettled concept with a distinct value question | `idea` or a bounded `rnd` |
 | Product outcome, beneficiary, or measurable goal beyond one contract | `prd` |
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
-| User path that no `spec` covers, wanted or agreed | `journey` per the Path chain, with or without a `prd` |
+| User path that no `spec` covers, wanted or agreed | `journey` per the Path chain and its exception, with or without a `prd` |
 | Flows and examples of behavior a user sees, under a covering `spec`, with or without code | `scenario` |
 | Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Settled choice or constraint, with no rejected alternative named | `rule` |
@@ -226,7 +226,7 @@ Sequencing rules:
 
 ## Present-state entry
 
-The common entry into the decision, describe, and research tracks.
+The common entry into the decision, describe, and research tracks and the path instrument.
 `/archcore:plan` passes the request to this table. `/archcore:review` passes a
 finding of the branch. Outside a command, the agent writes the document with
 `create_document` by the owner table above. Check the rows in order.
@@ -306,7 +306,8 @@ One chain holds a user path from the wish to the running behavior. The covering 
 | Covered by a `spec` | `scenario` that `implements` the `journey`; the `journey` keeps its intent only | `closeout.discharge` offers to remove the covered `journey` |
 
 1. An agreed path is never recorded as an `accepted` `spec` in place of its `journey`: the agreement names what the user does, not what the components owe.
-2. An open question about the path stays under Open Questions of the `journey`; it does not block `accepted`, and `sdd.design` answers it.
+2. Exception: WHEN the invocation also designs one `spec` that covers the whole path, no new `journey` is written, agreed or not (sequencing rule 16).
+3. An open question about the path stays under Open Questions of the `journey`; it does not block `accepted`, and `sdd.design` answers it.
 
 ## Selection line
 

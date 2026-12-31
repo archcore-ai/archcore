@@ -40,7 +40,8 @@ hosts. Gate execution, state block, and resume rules:
 - Before the first gate, the `plan` skill calls `list_documents` for the types
   `idea`, `prd`, `rnd`, `mrd`, `brd`, `urd`, `spec`, `plan`, and `guide` —
   plus `research` when `skills/_shared/research-compatibility.md` returned
-  `yes` — and checks the topic for duplicates and recorded discovery.
+  `yes`, and `journey` when `skills/_shared/actor-subject-compatibility.md`
+  returned `yes` — and checks the topic for duplicates and recorded discovery.
 - WHEN a `brd` or `urd` covers the topic, `sdd.require` composes Goals and
   Success Metrics from the `brd`'s success metrics and Requirements from the
   `urd`'s acceptance criteria — recorded requirements are never re-asked.
