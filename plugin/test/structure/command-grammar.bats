@@ -160,6 +160,8 @@ $hits"
   rule=$(grep '^3a\. ' "$PLUGIN_ROOT/skills/_shared/gate-contract.md")
   [[ "$rule" == *'stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled, or said that the team agreed on the path of a `journey` or the outcome of a `prd`'*'`status: accepted`'* ]] \
     || { fail "a stated decision does not start accepted"; return 1; }
+  [[ "$rule" == *'A `prd` with an open blocking exit check stays `draft` until its gate closes.'* ]] \
+    || { fail "an unfinished prd can start accepted and lose its resume state"; return 1; }
   grep -F -q 'a document created `accepted` carries no state block' "$PLUGIN_ROOT/skills/_shared/gate-contract.md" \
     || { fail "an accepted document can keep a track state block"; return 1; }
   [[ "$rule" == *"\"let's try\", \"maybe\""*'own inference, and a path or an outcome described with no word on agreement are not settled'* ]] \

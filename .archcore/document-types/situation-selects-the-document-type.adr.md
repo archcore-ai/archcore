@@ -34,7 +34,7 @@ Positive:
 - [expected] An open choice is recorded as an `rfc` instead of a draft `adr`; the baseline is 19 of 57 draft `adr` documents with open-choice wording on 2026-12-31.
 - [expected] A choice that waits for a missing fact is recorded as an `rnd` instead of a task inside a `plan`; the baseline is 2 of 46 `plan` documents related to an `rnd` or a `research`.
 - [expected] A `journey` no longer waits for a `prd`; the baseline is 4 `journey` documents against 132 `spec` documents.
-- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,227), per `tool-descriptions-fit-the-host-cap.adr`.
+- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,224), per `tool-descriptions-fit-the-host-cap.adr`.
 
 Negative:
 
@@ -42,7 +42,7 @@ Negative:
 - The description lost the core-section lines of `doc`, `idea`, `research`, `task-type`, and `cpat` to stay inside the 24,000-byte `tools/list` budget (24,277 bytes before the cut); the template returned for an omitted `content` still carries them.
 - Every project that carries a block older than v6 receives the outdated-block advisory until `archcore instructions install` runs.
 - A conflict the agent finds between the request and an accepted `adr` is written in the `spec` or the reply, not in a separate `rfc`.
-- A `scenario` is described as flows and examples of one linked `spec`, written when a user sees the behavior; it needs the `spec` and no code, at planning or at review. The description adds that the `spec` itself holds no examples, because an agent told to record examples "for the spec" added an Examples section to the `spec`.
+- A `scenario` is described as flows and examples of one linked `spec`, written when a user sees the behavior; it needs the `spec` and no code, at planning or at review. The description adds that a `spec` has no Examples section, because an agent told to record examples "for the spec" added an Examples section to the `spec`.
 
 ## Superseded when
 

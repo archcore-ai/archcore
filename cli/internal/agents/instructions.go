@@ -95,10 +95,10 @@ const instructionsBody = "## Archcore — project context for this repo\n" +
 	"   later work must follow it, in a new one. A reversed decision gets a new document that\n" +
 	"   supersedes the old one, whose status stays.\n" +
 	"6. Record what the work leaves open or rests on, each as a draft: a choice the user named\n" +
-	"   as open is an `rfc`, while a question of your own goes into the document you write or\n" +
-	"   your reply; a choice that waits for a fact no source holds is an `rnd`; an external\n" +
-	"   material a claim falls without is an `evidence`; a user path the work changes before a\n" +
-	"   spec covers it is a `journey`.\n" +
+	"   as open is an `rfc` (a question of your own goes into the document you write or your\n" +
+	"   reply); a choice that waits for a fact no source holds is an `rnd`; an external material\n" +
+	"   a claim falls without is an `evidence`; a user path no spec covers yet is a `journey`,\n" +
+	"   accepted when the user said the team agreed on it.\n" +
 	"7. When the change the user ordered makes part of a document wrong, accepted or not,\n" +
 	"   correct that part with `update_document` in the same task and keep the status. If the\n" +
 	"   user did not order the new behavior, fix the code, not the document.\n" +

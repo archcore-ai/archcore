@@ -289,10 +289,10 @@ Before you change, test, or explain code here, call `search_documents` with `for
    later work must follow it, in a new one. A reversed decision gets a new document that
    supersedes the old one, whose status stays.
 6. Record what the work leaves open or rests on, each as a draft: a choice the user named
-   as open is an `rfc`, while a question of your own goes into the document you write or
-   your reply; a choice that waits for a fact no source holds is an `rnd`; an external
-   material a claim falls without is an `evidence`; a user path the work changes before a
-   spec covers it is a `journey`.
+   as open is an `rfc` (a question of your own goes into the document you write or your
+   reply); a choice that waits for a fact no source holds is an `rnd`; an external material
+   a claim falls without is an `evidence`; a user path no spec covers yet is a `journey`,
+   accepted when the user said the team agreed on it.
 7. When the change the user ordered makes part of a document wrong, accepted or not,
    correct that part with `update_document` in the same task and keep the status. If the
    user did not order the new behavior, fix the code, not the document.

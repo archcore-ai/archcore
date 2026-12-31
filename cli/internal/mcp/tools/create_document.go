@@ -37,7 +37,7 @@ Document types (omit content for the full template):
   evidence — One external material a claim rests on, when the claim falls if the material is wrong
   spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature
   journey — A user path no spec covers yet, wanted or agreed; needs no prd
-  scenario — Flows and examples of one linked spec, when a user sees the behavior; the spec itself holds no examples
+  scenario — Flows and examples of one linked spec, when a user sees the behavior; a spec has no Examples section
   prd — Product outcome wider than one spec
   plan — Two or more dependent tasks · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
   guide — How-to
