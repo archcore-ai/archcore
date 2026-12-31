@@ -1,7 +1,7 @@
 {
   "name": "@archcore/opencode-plugin",
   "version": "0.0.0",
-  "description": "Archcore for OpenCode: the archcore MCP server, the /archcore-* commands, two subagents, and the .archcore/ write guard and validation hooks.",
+  "description": "Archcore for OpenCode: the archcore MCP server, the /archcore-* commands, and the .archcore/ write guard and validation hooks.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -17,8 +17,7 @@
   "files": [
     "dist/",
     "bin/",
-    "skills/",
-    "agents/"
+    "skills/"
   ],
   "engines": {
     "opencode": ">=1.18.34"

@@ -31,7 +31,7 @@ setup() {
 
 @test "every skills/_shared/actor-subject-compatibility.md reference resolves" {
   local refs
-  refs=$(grep -rlF 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/copilot-agents" 2>/dev/null || true)
+  refs=$(grep -rlF 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills" 2>/dev/null || true)
   [ -n "$refs" ] || fail "no file references skills/_shared/actor-subject-compatibility.md"
   [ -f "$COMPAT" ] || fail "referenced compatibility file does not exist"
 }
@@ -39,64 +39,74 @@ setup() {
 @test "no argument-hint lists scenario or journey as a mode" {
   local hint
   hint=$(awk '/^---$/ { if (++d == 2) exit; next }
-              d == 1 && /^argument-hint:/ { print; exit }' "$PLUGIN_ROOT/skills/document/SKILL.md")
-  ! printf '%s' "$hint" | grep -E -q 'scenario|journey' \
-    || fail "document/SKILL.md argument-hint exposes an actor-subject type: $hint"
-  hint=$(awk '/^---$/ { if (++d == 2) exit; next }
               d == 1 && /^argument-hint:/ { print; exit }' "$PLUGIN_ROOT/skills/plan/SKILL.md")
   ! printf '%s' "$hint" | grep -E -q 'scenario|journey' \
     || fail "plan/SKILL.md argument-hint exposes an actor-subject type: $hint"
 }
 
-@test "document reaches scenario through the describe track; no document track produces a journey" {
-  local skill="$PLUGIN_ROOT/skills/document/SKILL.md"
-  grep -F -q '| code-doc | `skills/_shared/tracks/describe.md`, `describe.read` | `spec`, `guide`, `task-type`, `scenario`, `doc` |' "$skill" \
-    || fail "document/SKILL.md does not route scenario through the describe track"
-  grep -F -q 'No track produces a `journey`' "$skill" \
-    || fail "document/SKILL.md does not rule out journey production"
+@test "describe produces a scenario; the path instrument produces a journey without a prd" {
+  local routing="$PLUGIN_ROOT/skills/_shared/delta-routing.md"
+  grep -F -q '| describe | `spec`, `doc`, `guide`, `task-type`, `scenario` | `skills/_shared/tracks/describe.md`, gate `describe.read` |' "$routing" \
+    || fail "delta-routing.md does not route scenario through the describe track"
+  grep -F -q '| path | `journey` | steps 3 to 8 of Named type below, per `skills/_shared/journey-contract.md` — no `prd` is required |' "$routing" \
+    || fail "delta-routing.md ties a journey to a prd"
+  grep -F -q '`sdd.require` produces no `journey`' "$PLUGIN_ROOT/skills/_shared/tracks/sdd.md" \
+    || fail "sdd.require still produces a journey beside the prd"
   grep -F -q 'This track never produces a `journey`' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
     || fail "describe.md does not rule out journey production"
-  grep -F -q 'IF no document track produces it as its own product — `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`' "$skill" \
-    || fail "an explicitly named journey has no path through document"
-  grep -F -q 'ask no question.' "$skill" \
+  grep -F -q 'IF no track produces it as its own product — `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`' "$routing" \
+    || fail "an explicitly named journey has no direct path"
+  grep -F -q 'ask no question.' "$routing" \
     || fail "a failed routing condition on a named type costs a question"
-  grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$skill" \
-    || fail "document/SKILL.md does not load the actor-subject compatibility file"
+  grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || fail "plan/SKILL.md does not load the actor-subject compatibility file"
+}
+
+@test "a scenario needs a covering spec and no code, at planning or at review" {
+  local routing flat_sdd
+  routing=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | sed 's/  */ /g')
+  [[ "$routing" == *'A `scenario` needs a covering `spec` and no code.'* ]] || fail "the illustrate condition ties a scenario to code"
+  [[ "$routing" == *'13. WHEN a capability meets the illustrate condition, sequence `sdd.illustrate` directly after'* ]] \
+    || fail "the conductor does not sequence sdd.illustrate at planning"
+  flat_sdd=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/tracks/sdd.md" | sed 's/  */ /g')
+  [[ "$flat_sdd" != *'no code implements'* ]] || fail "sdd.illustrate skips when no code exists"
+  grep -F -q 'A user-facing behavior the change implemented under a covering `spec`' "$PLUGIN_ROOT/skills/_shared/durable-context-selection.md" \
+    || fail "review does not select a scenario for implemented user-facing behavior"
 }
 
 @test "an explicitly named type keeps its track, its contract, the gate-contract status, and the engine gate" {
-  local skill flat_skill
-  skill="$PLUGIN_ROOT/skills/document/SKILL.md"
-  flat_skill=$(tr '\n' ' ' < "$skill" | sed 's/  */ /g')
+  local flat_routing
+  flat_routing=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | sed 's/  */ /g')
   for phrase in \
-    'Name any document type inside the subject' \
-    '| The subject names a document type that no document track produces | → Named type, direct composition |' \
-    '1. IF a document track produces the named type as its own product, THEN enter that track with the type settled: `rule`, `adr`, `rfc` → decision;' \
+    '1. IF a track produces the named type as its own product, THEN enter that track with the type settled: `rule`, `adr`, `rfc` → decision;' \
     '3. Apply the compatibility file for the type before the first MCP call that names it.' \
     'when one exists, offer to update it instead.' \
     '5. Load `skills/_shared/<type>-contract.md` when that file exists, and `skills/_shared/precision-rules.md`.' \
-    '7. Create the document through `create_document`, with the status of `skills/_shared/gate-contract.md`, Execution rules 3 and 3a.' \
-    '- any category — a type composed on the Named type path'; do
-    [[ "$flat_skill" == *"$phrase"* ]] || { fail "document/SKILL.md lost: $phrase"; return 1; }
+    '7. Create the document through `create_document`, with the status of `skills/_shared/gate-contract.md`, Execution rules 3 and 3a.'; do
+    [[ "$flat_routing" == *"$phrase"* ]] || { fail "delta-routing.md lost: $phrase"; return 1; }
   done
-  grep -F -q 'explicitly takes the document skill'"'"'s Named type path instead of this track.' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
-    || fail "describe.md does not hand a named journey to the document skill"
-  [[ "$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/journey-contract.md" | sed 's/  */ /g')" == *'and `document` when the subject names `journey` (its Named type path)'* ]] \
-    || fail "journey-contract.md does not name document as a loader"
+  grep -F -q 'A type named in the text — journey, prd, idea, cpat — gives exactly that type.' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || fail "the plan description does not promise a named type"
+  grep -F -q '| The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+    || fail "plan/SKILL.md lost the Named type entry row"
+  grep -F -q 'explicitly takes the Named type path of that file instead of this track.' "$PLUGIN_ROOT/skills/_shared/tracks/describe.md" \
+    || fail "describe.md does not hand a named journey to the Named type path"
+  [[ "$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/journey-contract.md" | sed 's/  */ /g')" == *'its Named type path when the subject names `journey`'* ]] \
+    || fail "journey-contract.md does not name the Named type path as a loader"
 }
 
 @test "a named type is a leading or backticked slug, applies before classification, and every producer honors it" {
   local flat_skill
-  flat_skill=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/document/SKILL.md" | sed 's/  */ /g')
+  flat_skill=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | sed 's/  */ /g')
   [[ "$flat_skill" == *'WHEN the first word of the subject is a kernel document type slug, or the subject writes a slug in backticks'* ]] \
     || fail "any slug in plain topic text hijacks routing"
   [[ "$flat_skill" == *'When two slugs qualify, the first one wins.'* ]] || fail "two named slugs have no tie rule"
-  [[ "$flat_skill" == *'IF the subject names a type per Named type above, THEN apply Named type first.'* ]] \
+  [[ "$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/plan/SKILL.md" | sed 's/  */ /g')" == *'IF the request names a type or states a present fact, THEN apply Named type or the Present-state entry'* ]] \
     || fail "classification bypasses the named-type path"
   grep -F -q 'or names `rnd` or `research` as an explicit type request per `skills/_shared/gate-contract.md`, Entry terms, fix the artifact type' \
     "$PLUGIN_ROOT/skills/_shared/tracks/research.md" || fail "the closing test overrides a named rnd"
   [[ "$flat_skill" == *'— `journey`, `prd`, `idea`, `plan`, `cpat`, `task-type`, `mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs` — THEN compose it directly'* ]] \
     || fail "the direct-composition list changed"
-  [[ "$flat_skill" == *'a leading type slug takes the Named type path.'* ]] || fail "a leading slug is still sent to classification"
+  [[ "$flat_skill" == *'A leading type slug takes the Named type path.'* ]] || fail "a leading slug is still sent to classification"
 }
 

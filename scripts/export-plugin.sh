@@ -55,14 +55,13 @@ done
 
 # Agent Plugins v1.0.0 package for the GitHub Copilot marketplace (awesome-copilot).
 # Under a root plugin.json, Copilot CLI ignores .plugin/plugin.json and reads its
-# hooks, agents and commands only from the com.github.copilot/ namespace
+# hooks and commands only from the com.github.copilot/ namespace
 # directory (measured on Copilot CLI 1.0.94), so this is a separate folder built
 # from the stamped runtime above. It ships no mcp.json: Copilot gets MCP from
 # project wiring (copilot-mcp-architecture.adr).
 copilot="$output/plugins/archcore-copilot"
 mkdir -p "$copilot/com.github.copilot/hooks"
 cp -R "$output/plugins/archcore/skills" "$output/plugins/archcore/bin" "$copilot/"
-cp -R "$output/plugins/archcore/copilot-agents" "$copilot/com.github.copilot/agents"
 cp -R "$output/plugins/archcore/commands" "$copilot/com.github.copilot/commands"
 cp "$output/plugins/archcore/hooks/copilot.hooks.json" "$copilot/com.github.copilot/hooks/hooks.json"
 jq '{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",

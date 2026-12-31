@@ -1,5 +1,5 @@
 ---
-title: "On OpenCode, the Bundled Skills Carry archcore-<name> Names, So the Commands Are /archcore-init, /archcore-plan, /archcore-document, /archcore-review"
+title: "On OpenCode, the Bundled Skills Carry archcore-<name> Names, So the Commands Are /archcore-init, /archcore-plan, /archcore-review"
 status: accepted
 tags:
   - "component:plugin"
@@ -15,7 +15,7 @@ OpenCode turns every discovered skill into a slash command named by the skill's 
 
 ## Decision
 
-The pack step of `@archcore/opencode-plugin` rewrites only the frontmatter `name:` line of each bundled `skills/<name>/SKILL.md` from `<name>` to `archcore-<name>`, so OpenCode lists the skills `archcore-init`, `archcore-plan`, `archcore-document`, and `archcore-review` and derives the commands `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review` from them.
+The pack step of `@archcore/opencode-plugin` rewrites only the frontmatter `name:` line of each bundled `skills/<name>/SKILL.md` from `<name>` to `archcore-<name>`, so OpenCode lists the skills `archcore-init`, `archcore-plan`, `archcore-document`, and `archcore-review` and derives the commands `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review` from them. Since `plan-opens-review-closes.adr` (2026-12-31) no `document` skill ships, so the package lists three skills and three commands.
 
 ## Alternatives Considered
 

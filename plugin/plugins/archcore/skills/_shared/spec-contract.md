@@ -1,7 +1,7 @@
 # Spec Content Contract
 
-Plugin runtime asset. Loaded by skills creating specs: `document` (the describe
-track and the decision track's architecture cascade), `plan` (the contract
+Plugin runtime asset. Loaded by skills creating specs: `plan` and `review` (the describe
+track, the decision track's architecture cascade, and the contract
 instrument at `sdd.design`), and `init` (Phase E hotspot specs). Companion to
 `skills/_shared/precision-rules.md`.
 
@@ -200,8 +200,8 @@ A hotspot `spec` synthesized by `/archcore:init` (Tier-2) is created with
 not authored or reviewed, so the user confirms it before it becomes canon. Same
 rationale, and same default, as a heuristic-derived cross-cutting `rule`
 (`skills/_shared/rule-contract.md`). This status default is specific to init's
-synthesis path; a spec authored via `/archcore:document`
-follows that skill's own status convention. A spec authored **ahead of the
+synthesis path; a spec authored through the describe track
+follows that track's own status convention. A spec authored **ahead of the
 code** (`sdd.design`) also stays `status: draft` until the implementation is
 verified — the closeout track's accept gate performs the draft → accepted
 transition, so the status field is what distinguishes an intended contract

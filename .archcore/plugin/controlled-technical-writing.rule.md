@@ -12,7 +12,7 @@ tags:
 
 Two shared rules in the mounted `archcore` global source own the policy. `concepts/controlled-technical-writing` carries the profile — the sentence contract for normative documents, the procedure obligations, the evidence obligations, and the precedence order. `concepts/document-prose-canon` carries the per-type assignment of profile, line format, and metric. This rule states only what is specific to this repository.
 
-Covered paths: `.archcore/**`, `plugins/archcore/skills/**`, `plugins/archcore/agents/**`, `plugins/archcore/copilot-agents/**`, `plugins/archcore/rules/**`, `docs/**`, and `README.md`. @AGENTS.md carries the profile for hosts reading that entry point.
+Covered paths: `.archcore/**`, `plugins/archcore/skills/**`, `plugins/archcore/rules/**`, `docs/**`, and `README.md`. @AGENTS.md carries the profile for hosts reading that entry point.
 
 1. WHEN creating or updating a covered Markdown file, the agent MUST apply the shared writing profile and prose canon.
 2. The agent MUST resolve document-type precedence through per-type contracts under @plugin/plugins/archcore/skills/_shared/ before applying @plugin/plugins/archcore/skills/_shared/precision-rules.md.

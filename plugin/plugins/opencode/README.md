@@ -1,6 +1,6 @@
 # @archcore/opencode-plugin
 
-Archcore for [OpenCode](https://opencode.ai). The plugin gives OpenCode the Archcore MCP server, the `/archcore-*` commands, two subagents, and the hooks that guard `.archcore/` and check document writes.
+Archcore for [OpenCode](https://opencode.ai). The plugin gives OpenCode the Archcore MCP server, the `/archcore-*` commands, and the hooks that guard `.archcore/` and check document writes.
 
 You install the plugin once, in the global OpenCode config. It then works in every project that has `.archcore/`.
 
@@ -29,13 +29,13 @@ Restart OpenCode after the install.
 1. Open OpenCode in a project that has `.archcore/`.
 2. Type `/archcore-`.
 
-   Expected result: the list shows `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review`.
+   Expected result: the list shows `/archcore-init`, `/archcore-plan`, and `/archcore-review`.
 
 3. Ask the agent to list the Archcore documents.
 
    Expected result: the agent calls `list_documents`. An empty list is valid for a new project.
 
-The commands start with `archcore-` because OpenCode has its own `/init` and `/review`. The subagent is `@archcore-auditor`.
+The commands start with `archcore-` because OpenCode has its own `/init` and `/review`.
 
 ## MCP server
 

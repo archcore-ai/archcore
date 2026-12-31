@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { createServer } from "./bridge"
 import { createSetup } from "./v2"
 
-// dist/index.js sits one level below the package root that holds bin/, skills/, and agents/.
+// dist/index.js sits one level below the package root that holds bin/ and skills/.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 // OpenCode 1.x calls server and OpenCode 2.x calls setup; each half drops the

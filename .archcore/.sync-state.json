@@ -2722,6 +2722,26 @@
       "source": "plugin/remove-the-assistant-agent.adr.md",
       "target": "plugin/add-read-only-auditor-agent.adr.md",
       "type": "supersedes"
+    },
+    {
+      "source": "document-types/situation-selects-the-document-type.adr.md",
+      "target": "document-types/standing-constraint-is-one-rule.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "plugin/plan-opens-review-closes.adr.md",
+      "target": "plugin/four-command-palette.adr.md",
+      "type": "supersedes"
+    },
+    {
+      "source": "plugin/plan-opens-review-closes.adr.md",
+      "target": "document-types/situation-selects-the-document-type.adr.md",
+      "type": "extends"
+    },
+    {
+      "source": "plugin/plugin-ships-no-agent.adr.md",
+      "target": "plugin/remove-the-assistant-agent.adr.md",
+      "type": "supersedes"
     }
   ]
 }

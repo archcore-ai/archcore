@@ -19,7 +19,7 @@ Two usage patterns separate cleanly. Mutation tasks need write access to MCP too
 Ship two agents.
 
 - **`archcore-assistant`** (removed on 2026-12-30 by `remove-the-assistant-agent.adr`) is the read/write agent for complex multi-document tasks. It carries the engine's document types, the three requirements tracks, and the relation vocabulary. Its tools are the archcore MCP tools plus Read, Grep, and Glob. It has no Write, Edit, or Bash access to `.archcore/` files.
-- **`archcore-auditor`** (`@plugin/plugins/archcore/agents/archcore-auditor.md`) is read-only. Its tools are `list_documents`, `search_documents`, `get_document`, `list_relations`, `Read`, `Grep`, and `Glob`. It runs with `background: true` and `model: sonnet`, and returns a structured report with critical, warning, and info findings.
+- **`archcore-auditor`** (`@plugin/plugins/archcore/agents/archcore-auditor.md`, removed on 2026-12-31 by `plugin-ships-no-agent.adr`) is read-only. Its tools are `list_documents`, `search_documents`, `get_document`, `list_relations`, `Read`, `Grep`, and `Glob`. It runs with `background: true` and `model: sonnet`, and returns a structured report with critical, warning, and info findings.
 
 The auditor has no write tool, so a mutation during an audit is impossible, not only unlikely.
 

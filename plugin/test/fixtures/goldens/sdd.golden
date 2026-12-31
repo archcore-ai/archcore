@@ -9,7 +9,7 @@ gate: sdd.require
 skip_when: a prd covering the topic exists in .archcore/; or the request is feature-scoped and an idea, rnd, research, or adr covering the topic already records the problem and the goals
 budget: 5
 taxonomy: Functional Scope & Behavior, Interaction & UX Flow, Non-Functional Quality Attributes, Completion Signals
-produces: prd; additionally journey under the illustrate condition of skills/_shared/delta-routing.md, composed per skills/_shared/journey-contract.md draft
+produces: prd draft
 next: end
 
 gate: sdd.design

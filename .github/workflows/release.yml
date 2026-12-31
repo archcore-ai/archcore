@@ -134,8 +134,8 @@ jobs:
           git push --atomic --force-with-lease=refs/heads/main origin HEAD:refs/heads/main "HEAD:$tag"
 
   # @archcore/opencode-plugin (opencode-adapter.spec). npm publish runs the
-  # package's prepack script, which bundles dist/ with Bun and copies bin/,
-  # skills/, and agents/ from plugins/archcore/ at this tag.
+  # package's prepack script, which bundles dist/ with Bun and copies bin/
+  # and skills/ from plugins/archcore/ at this tag.
   #
   # It runs after publish-plugin, whose lineage check is the gate for every
   # artifact of the tag: an npm version cannot be published twice or replaced,

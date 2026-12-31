@@ -80,16 +80,12 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "archcore-oc-"))
   stubs = path.join(root, "stubs")
   project = realpathSync(mkdtempSync(path.join(tmpdir(), "archcore-oc-project-")))
-  for (const dir of ["bin", "skills", "agents", "stubs"]) mkdirSync(path.join(root, dir))
+  for (const dir of ["bin", "skills", "stubs"]) mkdirSync(path.join(root, dir))
   for (const name of LAUNCHERS) {
     const file = path.join(root, "bin", name)
     writeFileSync(file, STUB)
     chmodSync(file, 0o755)
   }
-  writeFileSync(
-    path.join(root, "agents", "archcore-auditor.md"),
-    "---\nname: archcore-auditor\ndescription: >\n  Read-only\n  auditor.\nmaxTurns: 40\ntools:\n  - archcore-get_document\n  - Read\n---\n\nYou audit.\n",
-  )
   process.env.STUB_DIR = stubs
   Object.assign(BUDGET_MS, { gate: 15000, pre: 15000, post: 15000, session: 15000 })
 })
@@ -101,38 +97,19 @@ afterEach(() => {
 })
 
 describe("config", () => {
-  test("registers the MCP server, the skills path, and the agents on an empty config", async () => {
+  test("registers the MCP server and the skills path on an empty config", async () => {
     const cfg: any = {}
     await (await hooks()).config(cfg)
     expect(cfg.mcp.archcore).toEqual({ type: "local", command: ["archcore", "mcp"] })
     expect(cfg.skills.paths).toEqual([path.join(root, "skills")])
-    expect(cfg.agent["archcore-auditor"]).toEqual({
-      description: "Read-only auditor.",
-      mode: "subagent",
-      steps: 40,
-      prompt: "You audit.\n",
-      permission: {
-        "*": "deny",
-        archcore_get_document: "allow",
-        read: { "*": "allow", "*.env": "ask", "*.env.*": "ask", "*.env.example": "allow" },
-      },
-    })
   })
 
-  test("keeps an existing mcp.archcore entry, existing skill paths, and an existing agent", async () => {
+  test("keeps an existing mcp.archcore entry and existing skill paths", async () => {
     const mine = { type: "local", command: ["archcore", "mcp"], environment: { A: "1" } }
-    const cfg: any = { mcp: { archcore: mine }, skills: { paths: ["mine"] }, agent: { "archcore-auditor": { prompt: "x" } } }
+    const cfg: any = { mcp: { archcore: mine }, skills: { paths: ["mine"] } }
     await (await hooks()).config(cfg)
     expect(cfg.mcp.archcore).toBe(mine)
     expect(cfg.skills.paths).toEqual(["mine", path.join(root, "skills")])
-    expect(cfg.agent["archcore-auditor"]).toEqual({ prompt: "x" })
-  })
-
-  test("does not throw when the agents directory is missing", async () => {
-    rmSync(path.join(root, "agents"), { recursive: true })
-    const cfg: any = {}
-    await (await hooks()).config(cfg)
-    expect(cfg.mcp.archcore).toBeDefined()
   })
 })
 
@@ -361,7 +338,6 @@ function fakeHost() {
     mcp: { transform: async (cb: any) => void (transforms.mcp = cb) },
     skill: { transform: async (cb: any) => void (transforms.skill = cb) },
     command: { transform: async (cb: any) => void (transforms.command = cb) },
-    agent: { transform: async (cb: any) => void (transforms.agent = cb) },
     tool: { hook: async (name: string, cb: any) => void (hooks[name] = cb) },
     session: {
       hook: async (name: string, cb: any) => void (hooks[name] = cb),
@@ -434,28 +410,6 @@ describe("OpenCode 2.x setup", () => {
       { text: "the auth redesign", sessionID: "s", skills: [{ id: "archcore-plan" }], delivery: "queue" },
       { text: "/archcore-plan", sessionID: "s", skills: [{ id: "other" }, { id: "archcore-plan" }], delivery: "steer" },
     ])
-  })
-
-  test("defines both agents in the V2 shape with the read-only ruleset", async () => {
-    const { transforms } = await setupV2()
-    const agents: Record<string, Record<string, unknown>> = {}
-    transforms.agent({ update: (id: string, fn: (a: Record<string, unknown>) => void) => fn((agents[id] ??= { id })) })
-    expect(agents["archcore-auditor"]).toEqual({
-      id: "archcore-auditor",
-      name: "archcore-auditor",
-      description: "Read-only auditor.",
-      mode: "subagent",
-      steps: 40,
-      system: "You audit.\n",
-      permissions: [
-        { action: "*", resource: "*", effect: "deny" },
-        { action: "archcore_get_document", resource: "*", effect: "allow" },
-        { action: "read", resource: "*", effect: "allow" },
-        { action: "read", resource: "*.env", effect: "ask" },
-        { action: "read", resource: "*.env.*", effect: "ask" },
-        { action: "read", resource: "*.env.example", effect: "allow" },
-      ],
-    })
   })
 
   for (const name of ["v2-write-archcore.json", "v2-patch-archcore.json"]) {

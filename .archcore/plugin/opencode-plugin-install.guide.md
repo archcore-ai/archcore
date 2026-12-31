@@ -8,7 +8,7 @@ tags:
   - "plugin"
 ---
 
-Reader: a developer wiring an OpenCode project that carries `.archcore/`; task: install `@archcore/opencode-plugin` and confirm that the hooks, commands, and agents work; step actor: that developer.
+Reader: a developer wiring an OpenCode project that carries `.archcore/`; task: install `@archcore/opencode-plugin` and confirm that the hooks and commands work; step actor: that developer.
 
 ## Prerequisites
 
@@ -47,15 +47,11 @@ Reader: a developer wiring an OpenCode project that carries `.archcore/`; task: 
 
 7. Type `/archcore-` in the prompt.
 
-   Expected result: the command list shows `/archcore-init`, `/archcore-plan`, `/archcore-document`, and `/archcore-review`.
-
-8. Type `@archcore-` in the prompt.
-
-   Expected result: the subagent list shows `archcore-auditor`.
+   Expected result: the command list shows `/archcore-init`, `/archcore-plan`, and `/archcore-review`.
 
 ## Verification
 
-- On 2.x, `opencode plugin list` in the project shows `@archcore/opencode-plugin`. On 1.x, `ls ~/.cache/opencode/node_modules/@archcore/opencode-plugin` lists `dist`, `bin`, `skills`, and `agents`.
+- On 2.x, `opencode plugin list` in the project shows `@archcore/opencode-plugin`. On 1.x, `ls ~/.cache/opencode/node_modules/@archcore/opencode-plugin` lists `dist`, `bin`, and `skills`.
 - Steps 4–6 are probes P0, B, and C of `host-probe-protocol.spec`; when running a dated probe, append the row there.
 
 ## Common Issues

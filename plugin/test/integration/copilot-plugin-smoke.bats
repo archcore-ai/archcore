@@ -80,30 +80,10 @@ trust_folder() {
   done < <(jq -r '.. | strings | select(startswith("./"))' < "$root/.plugin/plugin.json")
   [ -z "$missing" ] || fail "manifest points at paths absent from the install:$missing"
 
-  # Named explicitly because these two are the ones a packaging change would
-  # drop silently: agents in their own directory with the Copilot extension,
-  # and the command wrappers that have no default path.
-  [ -n "$(find "$root/copilot-agents" -name '*.agent.md' 2>/dev/null)" ] \
-    || fail "no *.agent.md files in the installed copilot-agents/"
+  # Named explicitly because a packaging change would drop them silently:
+  # the command wrappers have no default path.
   [ -n "$(find "$root/commands" -name '*.md' 2>/dev/null)" ] \
     || fail "no command wrappers in the installed commands/"
-}
-
-@test "every shared file the installed Copilot agents read survives the install" {
-  # The agents read skills/_shared files under the plugin root their caller
-  # supplies, so a file dropped by packaging fails only at run time.
-  install_plugin
-
-  local root ref missing=""
-  root=$(installed_root) || fail "plugin not found under $COPILOT_HOME/installed-plugins"
-  while IFS= read -r ref; do
-    [ -f "$root/$ref" ] || missing="$missing $ref"
-  done < <(grep -rhoE 'skills/_shared/[A-Za-z0-9_/.-]+\.md' "$root/copilot-agents" | sort -u)
-  [ -z "$missing" ] || fail "installed agents name shared files absent from the install:$missing"
-  [ -f "$root/skills/_shared/relation-authoring.md" ] \
-    || fail "the relation procedure did not survive the install"
-  cmp -s "$root/skills/_shared/relation-authoring.md" "$PLUGIN_ROOT/skills/_shared/relation-authoring.md" \
-    || fail "the installed relation procedure differs from the source"
 }
 
 @test "installed hook scripts exist and kept their executable bit" {

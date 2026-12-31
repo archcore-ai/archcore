@@ -37,9 +37,8 @@ lives under `cli/`.
    `plugin/plugins/opencode/package.json` and runs `npm publish` with the
    `NPM_TOKEN` secret. If npm already has that version, the job skips the
    publish, so a re-run of the tag's run succeeds. The package's `prepack`
-   script runs `plugins/opencode/scripts/pack.sh`, which copies `bin/`,
-   `skills/`, and `agents/*.md` from `plugins/archcore/` at the tag and bundles
-   `dist/` with Bun.
+   script runs `plugins/opencode/scripts/pack.sh`, which copies `bin/`
+   and `skills/` from `plugins/archcore/` at the tag and bundles `dist/` with Bun.
 6. `publish-cli` runs after `publish-plugin` and `publish-opencode`, so a CLI
    release never installs an npm package that npm does not have. It runs
    GoReleaser from `cli/`: six archives, `checksums.txt`, and a draft GitHub
@@ -67,16 +66,16 @@ that `archcore update` and both installers consume.
 | `LICENSE`, `NOTICE`, `SECURITY.md` | Their root filenames |
 
 All three catalogs continue to resolve `./plugins/archcore`. The runtime includes
-its four host manifests, MCP configs, skills, agents, copilot-agents, commands,
+its four host manifests, MCP configs, skills, commands,
 rules, hooks, bin scripts, and assets/. Codex composerIcon and logo paths still
 resolve from the plugin root. Copilot still installs the published
 `archcore-ai/archcore:plugins/archcore` subdirectory.
 
 `plugins/archcore-copilot/` is the Agent Plugins v1.0.0 package for the GitHub
 Copilot marketplace (github/awesome-copilot). Under a root `plugin.json`,
-Copilot CLI ignores `.plugin/plugin.json` and reads hooks, agents and commands
+Copilot CLI ignores `.plugin/plugin.json` and reads hooks and commands
 only from `com.github.copilot/`. The exporter therefore copies `skills/` and
-`bin/` to the package root, `copilot-agents/` to `com.github.copilot/agents/`,
+`bin/` to the package root,
 `commands/` to `com.github.copilot/commands/`, and `hooks/copilot.hooks.json` to
 `com.github.copilot/hooks/hooks.json`. It writes a root `plugin.json` with only
 the v1.0.0 fields and the stamped version, and no MCP config.

@@ -23,7 +23,7 @@ This repository opts in to the experimental Archcore + Superpowers recipe.
 Applies when both plugins are loaded. An instruction naming only Archcore tools applies in any session with those tools.
 
 1. When the user names a skill or `/archcore:*` command, load that skill's own instructions and follow them rather than a summary.
-2. After `/archcore:plan`, `/archcore:document`, `/archcore:review`, or `/archcore:init` is invoked, let that command finish before invoking `superpowers:brainstorming`.
+2. After `/archcore:plan`, `/archcore:review`, or `/archcore:init` is invoked, let that command finish before invoking `superpowers:brainstorming`.
 3. When an `/archcore:*` command reports missing design or execution work, you may invoke the matching Superpowers skill with the command's prepared inputs.
 4. When the user starts through a Superpowers skill, keep to that skill's steps instead of an `/archcore:*` command.
 5. At the start of `superpowers:brainstorming`, call `search_documents` on the task topic before reading any repository file.
@@ -50,8 +50,6 @@ Apply this policy when creating or updating:
 
 - `.archcore/**/*.md`;
 - `plugin/plugins/archcore/skills/**/*.md`;
-- `plugin/plugins/archcore/agents/**/*.md`;
-- `plugin/plugins/archcore/copilot-agents/**/*.md`;
 - `plugin/plugins/archcore/rules/**/*.md`;
 - `docs/**/*.md`;
 - `README.md`;
@@ -248,7 +246,7 @@ Before finalizing technical documentation, silently verify:
 
 Revise known violations before returning the document. Do not include the checklist or a writing-quality score in the generated document unless the user asks for a review report.
 
-<!-- archcore:start --> managed by `archcore init`, block v4 — edit outside these markers
+<!-- archcore:start --> managed by `archcore init`, block v5 — edit outside these markers
 ## Archcore — project context for this repo
 
 `.archcore/` holds this project's recorded context as typed Markdown files,
@@ -271,11 +269,15 @@ Before you change, test, or explain code here, call `search_documents` with `for
    limit the code cannot show, record it in the document that owns the subject, or, if
    later work must follow it, in a new one. A reversed decision gets a new document that
    supersedes the old one, whose status stays.
-6. When the change the user ordered makes part of a document wrong, accepted or not,
+6. Record what the work leaves open or rests on, each as a draft: a choice the owner has
+   not made is an `rfc`; a choice that waits for a fact no source holds is an `rnd`; an
+   external material a claim falls without is an `evidence`; a user path the work changes
+   before a spec covers it is a `journey`.
+7. When the change the user ordered makes part of a document wrong, accepted or not,
    correct that part with `update_document` in the same task and keep the status. If the
    user did not order the new behavior, fix the code, not the document.
-7. Do steps 5 and 6 without asking or offering: the user's order covers them. Name each
-   document you wrote in one line of your reply.
+8. Do steps 5 to 7 without asking or offering. Name each document you wrote in one line
+   of your reply.
 
 If the Archcore MCP tools are missing or fail to connect, tell the user once, then
 take the file route above. Do not write `.archcore/` files by hand.

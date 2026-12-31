@@ -31,7 +31,7 @@ Two boundaries stay unchanged. The hook reports and never blocks, so an over-cap
 
 ## Consequences
 
-- A module too large for one spec now yields one spec per separable sub-surface from `/archcore:document`, where it previously yielded one over-cap document and a post-write advisory finding.
+- A module too large for one spec now yields one spec per separable sub-surface from the describe track (entered through `/archcore:plan` since `plan-opens-review-closes.adr`), where it previously yielded one over-cap document and a post-write advisory finding.
 - Every capped list in the init seed states its remainder, so `detect-integrations.md` and `detect-surface.md` match the convention `detect-config.md` and `detect-data-model.md` already followed.
 - An advisory report now carries up to 12 findings instead of 5, so a backlogged document surfaces the kinds that the cut previously hid. The report length is bounded by the number of distinct checks a type owns, not by the number of occurrences, because each check already caps its own examples at 5.
 - Tradeoff: a decomposed subject produces more documents and more relation edges, which raises the count `/archcore:review` reports and the graph a reader traverses.

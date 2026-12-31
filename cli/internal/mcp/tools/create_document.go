@@ -27,26 +27,38 @@ func NewCreateDocumentTool() mcp.Tool {
 	return mcp.NewTool("create_document",
 		mcp.WithDescription(`Create a document in the .archcore/ knowledge base.
 
-Search first for a duplicate. Capture durable knowledge, not notes, chat logs, or speculation.
+Search first for a duplicate. Capture durable knowledge, not notes, chat logs, or speculation. The situation selects the type.
 
-Document types (core sections; omit content for the full template):
-  rule — Settled constraint or choice, its reason inside, no adr beside it · sections: Rule, Rationale, Examples (Good/Bad), Enforcement
-  adr — Settled choice over a named rejected alternative; none named: write a rule, unless told "adr" · sections: Context, Decision, Alternatives, Consequences
-  rfc — Open choice · sections: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
-  spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature · sections: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
-  plan — Two or more dependent tasks · sections: Goal, Tasks, Acceptance Criteria, Dependencies · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
-  guide — How-to · sections: Prerequisites, Steps, Verification, Common Issues
-  doc — Reference material (tables, glossaries) · sections: Overview, Content, Examples
+Document types (omit content for the full template):
+  rule — Settled constraint or choice, its reason inside, no adr beside it
+  adr — Settled choice over a named rejected alternative; none named: write a rule, unless told "adr"
+  rfc — Open choice: the options stand and the owner has not chosen; never a draft adr
+  rnd — A choice waits for a fact that no source holds yet; closes on a recommendation
+  evidence — One external material a claim rests on, when the claim falls if the material is wrong
+  spec — Behavior others rely on: a boundary (API, schema, protocol) or a feature
+  journey — A user path the work changes before a spec covers it; needs no prd
+  scenario — Flows and examples of one linked spec, when a user sees the behavior
+  prd — Product outcome wider than one spec
+  plan — Two or more dependent tasks · task: "1. [ ] T1 <action>" with a bullet "- proof: —"; once its check passes, "[x]" and "- proof: <check> @ <commit sha>"
+  guide — How-to
+  doc — Reference material (tables, glossaries)
 Types to create only when the user or a skill asks:
-  prd — Product requirements · sections: Vision, Problem, Goals & Metrics, Requirements, Falsification
-  idea — Concept worth exploring · sections: Idea, Value, Possible Implementation, Risks
-  research — Territory investigation · sections: Goal, Scope, Coverage, Sources, Findings, Synthesis, Open Gaps
-  rnd — Bounded research · sections: Goal, Questions, Approach, Findings, Recommendation, Next Action
-  evidence — One external material · sections: Locator, Extract, Notes
-  scenario — Flows and examples of one linked spec · sections: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
-  journey — Intended path of one user type before a spec covers it · sections: Intent, Actors, Journeys, Open Questions
-  task-type — Recurring task pattern · sections: What, When, Steps, Example, Pitfalls
-  cpat — Code pattern change · sections: What Changed, Why, Before, After, Scope
+  idea — Concept worth exploring
+  research — Territory investigation with no choice pending
+  task-type — Recurring task pattern
+  cpat — Code pattern change
+Core sections:
+  rule: Rule, Rationale, Examples (Good/Bad), Enforcement
+  adr: Context, Decision, Alternatives, Consequences
+  rfc: Summary, Motivation, Detailed Design, Drawbacks, Alternatives
+  rnd: Goal, Questions, Approach, Findings, Recommendation, Next Action
+  evidence: Locator, Extract, Notes
+  spec: Purpose & Scope, Surface, Normative Behavior (EARS clauses + BCP 14 keywords), Constraints & Invariants, Failure Behavior, Conformance
+  journey: Intent, Actors, Journeys, Open Questions
+  scenario: Subject, Actors, Flows (each with an Anchors: line), Examples, Open Questions
+  prd: Vision, Problem, Goals & Metrics, Requirements, Falsification
+  plan: Goal, Tasks, Acceptance Criteria, Dependencies
+  guide: Prerequisites, Steps, Verification, Common Issues
 Legacy types (mrd, brd, urd, brs, strs, syrs, srs): written with a legacy_type warning; put new product content in a prd and new requirements in a spec.
   mrd — Market analysis · sections: Market, TAM/SAM/SOM, Competitive, Needs, Opportunity
   brd — Business justification · sections: Objectives, Stakeholders, Constraints, ROI

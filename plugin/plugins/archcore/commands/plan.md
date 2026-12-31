@@ -1,5 +1,5 @@
 ---
-description: Plan future work, investigate, or compare alternatives in free text — the skill reads the project context and creates only the documents a later reader needs, from none for a small fix to a plan, specs, or a prd for a larger initiative.
+description: Plan future work, investigate, compare alternatives, or record a decision or existing code, in free text — the skill reads the project context and creates only the documents a later reader needs, from none for a small fix to a plan, specs, or a prd for a larger initiative.
 argument-hint: "[topic]"
 ---
 

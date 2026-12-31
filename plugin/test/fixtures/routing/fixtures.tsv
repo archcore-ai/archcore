@@ -6,8 +6,8 @@
 # Columns (tab-separated, exactly 4 fields per data row):
 #   1. phrase  — literal substring expected (case-insensitive, fixed-string)
 #                in exactly ONE v2 skill frontmatter description among
-#                init|plan|document|review
-#   2. skill   — expected owning skill: init|plan|document|review
+#                init|plan|review
+#   2. skill   — expected owning skill: init|plan|review
 #   3. track   — expected track file and entry gate, written as
 #                <path relative to plugins/archcore>:<gate-name>
 #                (e.g. skills/_shared/tracks/sdd.md:sdd.frame),
@@ -24,16 +24,16 @@ I need market research before we plan	plan	skills/_shared/tracks/research.md:res
 trace the requirements	plan	skills/_shared/tracks/sdd.md:sdd.require	5
 investigate X before we plan	plan	skills/_shared/tracks/research.md:research.frame	2
 #
-# --- document ---
-we decided	document	skills/_shared/tracks/decision.md:decision.classify	1
-record this decision	document	skills/_shared/tracks/decision.md:decision.classify	1
-document why we chose X	document	skills/_shared/tracks/decision.md:decision.classify	1
-make it our standard	document	skills/_shared/tracks/decision.md:decision.classify	1
-resolve the RFC	document	skills/_shared/tracks/decision.md:decision.resolve	1
-draft an RFC	document	skills/_shared/tracks/decision.md:decision.classify	1
-document the auth module	document	skills/_shared/tracks/describe.md:describe.read	0
-capture how the payment system works	document	skills/_shared/tracks/describe.md:describe.read	0
-reference material	document	skills/_shared/tracks/describe.md:describe.read	0
+# --- plan: a present fact given to the command ---
+we decided	plan	skills/_shared/tracks/decision.md:decision.classify	1
+record this decision	plan	skills/_shared/tracks/decision.md:decision.classify	1
+document why we chose X	plan	skills/_shared/tracks/decision.md:decision.classify	1
+make it our standard	plan	skills/_shared/tracks/decision.md:decision.classify	1
+resolve the RFC	plan	skills/_shared/tracks/decision.md:decision.resolve	1
+draft an RFC	plan	skills/_shared/tracks/decision.md:decision.classify	1
+document the auth module	plan	skills/_shared/tracks/describe.md:describe.read	0
+capture how the payment system works	plan	skills/_shared/tracks/describe.md:describe.read	0
+reference material	plan	skills/_shared/tracks/describe.md:describe.read	0
 #
 # --- review ---
 review my branch	review	-	-
@@ -49,7 +49,7 @@ fresh clone	init	-	-
 
 # --- plain-language forms of the retired mode words (context-driven-routing-beneath-command-grammar.adr) ---
 compare the alternatives for Y	plan	skills/_shared/tracks/research.md:research.frame	2
-one external material	document	skills/_shared/tracks/research.md:research.frame	2
+one external material	plan	skills/_shared/tracks/research.md:research.frame	2
 are docs out of date	review	skills/_shared/tracks/actualize.md:actualize.scope	1
 audit the knowledge base	review	skills/_shared/tracks/actualize.md:actualize.scope	1
 capture this pattern	review	-	-

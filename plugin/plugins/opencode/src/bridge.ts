@@ -1,5 +1,4 @@
 import path from "node:path"
-import { agents } from "./agents"
 import { MISSING, run } from "./spawn"
 
 // Bridge between OpenCode's plugin hooks and the shared launchers in bin/
@@ -53,10 +52,6 @@ export function createServer(root: string) {
           if (!cfg.mcp.archcore) cfg.mcp.archcore = { type: "local", command: ["archcore", "mcp"] }
           cfg.skills ??= {}
           cfg.skills.paths = [...(cfg.skills.paths ?? []), path.join(root, "skills")]
-          cfg.agent ??= {}
-          for (const [name, agent] of Object.entries(agents(path.join(root, "agents")))) {
-            if (!cfg.agent[name]) cfg.agent[name] = agent
-          }
         } catch (error) {
           warn(`config: ${error instanceof Error ? error.message : String(error)}`)
         }

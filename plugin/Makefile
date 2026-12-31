@@ -6,7 +6,7 @@ PLUGIN_REL := plugins/archcore
 BIN_SCRIPTS := $(PLUGIN_REL)/bin/session-start $(PLUGIN_REL)/bin/pre-tool-use $(PLUGIN_REL)/bin/post-tool-use $(PLUGIN_REL)/bin/detect-host $(PLUGIN_REL)/bin/cli-gte $(PLUGIN_REL)/bin/check-references
 LIB_SCRIPTS := $(PLUGIN_REL)/bin/lib/normalize-stdin.sh $(PLUGIN_REL)/bin/lib/plugin-cache-guard.sh
 ALL_SCRIPTS := $(BIN_SCRIPTS) $(LIB_SCRIPTS)
-TEST_SH_SCRIPTS := test/behavioral/gate-bench.sh test/behavioral/review-bench.sh test/behavioral/document-bench.sh test/behavioral/import-bench.sh test/behavioral/skill-bench.sh
+TEST_SH_SCRIPTS := test/behavioral/gate-bench.sh test/behavioral/review-bench.sh test/behavioral/import-bench.sh test/behavioral/skill-bench.sh
 TEST_BASH_SCRIPTS := test/helpers/mcp.bash
 ARCHCORE_BIN ?= archcore
 # Marketplace catalogs stay at repo root; plugin manifests/hooks/mcp live under plugins/archcore/.
@@ -17,7 +17,7 @@ JSON_FILES := .agents/plugins/marketplace.json .claude-plugin/marketplace.json .
               $(PLUGIN_REL)/hooks/copilot.hooks.json \
               $(PLUGIN_REL)/.claude.mcp.json docs/cursor.mcp.example.json
 
-.PHONY: test test-mod test-opencode test-unit test-structure test-integration test-gate-bench test-review-bench test-document-bench test-import-bench test-skill-bench test-writer-fanout-bench test-edits-bench test-delivery-bench test-matrix-bench test-record-bench test-upkeep-bench test-research-agent test-codex-smoke test-copilot-smoke lint check-json check-perms verify all
+.PHONY: test test-mod test-opencode test-unit test-structure test-integration test-gate-bench test-review-bench test-import-bench test-skill-bench test-writer-fanout-bench test-edits-bench test-delivery-bench test-matrix-bench test-record-bench test-upkeep-bench test-codex-smoke test-copilot-smoke lint check-json check-perms verify all
 
 all: check-json check-perms lint test
 
@@ -74,10 +74,6 @@ test-gate-bench:
 test-review-bench:
 	@sh test/behavioral/review-bench.sh
 
-# LLM-in-the-loop document-entry bench — spends model tokens; on demand only, never CI.
-test-document-bench:
-	@sh test/behavioral/document-bench.sh
-
 # LLM-in-the-loop init-entry bench (route, size tier, triage verdict) — spends model tokens; on demand only, never CI.
 test-import-bench:
 	@sh test/behavioral/import-bench.sh
@@ -109,11 +105,6 @@ test-upkeep-bench:
 # Delivery bench: which documents reach an edit's file context. No model calls; read-only MCP calls against ARCHCORE_BIN.
 test-delivery-bench:
 	@python3 test/behavioral/delivery-bench.py --repo $(WORKSPACE_ROOT) --cli-bin "$(ARCHCORE_BIN)"
-
-# Live model + MCP behavior, explicitly requested and never part of CI.
-test-research-agent:
-	@command -v "$(ARCHCORE_BIN)" >/dev/null 2>&1 || { echo "Install Archcore CLI >= 0.8.4 or set ARCHCORE_BIN"; exit 1; }
-	@ARCHCORE_BIN="$(ARCHCORE_BIN)" PLUGIN_ROOT=$(PLUGIN_ROOT) REPO_ROOT=$(REPO_ROOT) bats test/integration/research-agent.bats
 
 test-codex-smoke:
 	@command -v bats >/dev/null 2>&1 || { echo "bats-core not found. Install: brew install bats-core"; exit 1; }

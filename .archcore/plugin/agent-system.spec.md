@@ -9,11 +9,13 @@ tags:
 
 ## Purpose & Scope
 
+Since `plugin-ships-no-agent.adr` (2026-12-31) the plugin ships no agent. This specification binds no shipped file. The text below records the contract of the removed `archcore-auditor`.
+
 This spec defines the contract for the Archcore plugin's one subagent, the read-only `archcore-auditor`, across every host that loads it. Normative for the agent definition, its per-host file formats, its system prompt, tool restrictions, invocation triggers, and domain expertise. Depended on by every host loader and by `@plugin/test/structure/agents.bats`. `remove-the-assistant-agent.adr` records why the read/write `archcore-assistant` no longer ships, and `subagent-knowledge-tree-bootstrap.adr` is authoritative for the mandatory preamble. Out of scope: skills, which `command-surface-v2.spec` governs.
 
 ## Surface
 
-**Definitions.** An agent is one definition, shipped in the format each host's loader accepts. Content is identical across formats; only the container differs. Canonical source: `@plugin/plugins/archcore/agents/archcore-auditor.md`.
+**Definitions.** An agent is one definition, shipped in the format each host's loader accepts. Content is identical across formats; only the container differs. Canonical source, removed on 2026-12-31: `@plugin/plugins/archcore/agents/archcore-auditor.md`.
 
 The MD file is canonical. The Codex TOML adds `sandbox_mode` and `disabled_tools[]` and keeps its body in parity. The Copilot `.agent.md` copy is byte-identical, and Copilot derives the agent id from its filename.
 

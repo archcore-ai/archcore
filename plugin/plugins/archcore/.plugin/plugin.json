@@ -9,7 +9,6 @@
   "repository": "https://github.com/archcore-ai/archcore",
   "hooks": "./hooks/copilot.hooks.json",
   "skills": "./skills/",
-  "agents": "./copilot-agents/",
   "commands": "./commands/",
   "mcpServers": {}
 }

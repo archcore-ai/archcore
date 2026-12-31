@@ -1,9 +1,9 @@
 # Gate Contract — Gate Record Template and Track State Rules
 
-Plugin runtime asset. Loaded by skills (`plan`, `document`, `review`) before
+Plugin runtime asset. Loaded by skills (`plan`, `review`) before
 executing a track gate. Also the authoring contract for track files under
 `skills/_shared/tracks/`, and the owner of the shared context resolution that
-runs before every `plan`, `document`, and `review` invocation selects a track.
+runs before every `plan` and `review` invocation selects a track.
 Track selection lives in the executing skills, not in this file.
 
 Before a gate writes documents or reviews relations, load
@@ -35,7 +35,7 @@ Gates and executing skills use these terms with one meaning:
 
 ## Context resolution
 
-Every `plan`, `document`, and `review` invocation runs one read-only context
+Every `plan` and `review` invocation runs one read-only context
 resolution before it selects a track. It is not a track, writes nothing, and
 keeps no state: a later invocation recomputes it from the repository and the
 saved drafts.
@@ -237,9 +237,8 @@ contract inside a gate. A gate states only what is specific to it.
 9. IF the state block names a track that the executing command does not run, THEN the executing skill MUST name the command that resumes it.
 10. WHEN a resume finds more than one draft with a state block and the request names none of them, the executing skill MUST list them and ask one question, recommending the most recently modified draft.
 
-Commands that resume a track: `/archcore:plan` — `sdd`,
-`research`, and `decision` as a conductor instrument; `/archcore:document` —
-`decision`, `describe`, and `research`, recommended for an `evidence` draft;
+Commands that resume a track: `/archcore:plan` — `sdd`, `research`,
+`decision`, and `describe`;
 `/archcore:init import` — `import`. The `actualize` and
 `closeout` tracks write no state block. A state block of the retired
 `requirements-cascade` track resumes nowhere: `/archcore:plan` reports that the

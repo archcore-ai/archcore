@@ -1,7 +1,7 @@
 # Rule Content Contract
 
 Plugin runtime asset. Loaded before composing any `rule`:
-`document` (the decision track, `skills/_shared/tracks/decision.md`) and
+`plan` and `review` (the decision track, `skills/_shared/tracks/decision.md`) and
 `init` (Tier-2 cross-cutting rules, per `magic-first-day-init.adr`). Companion to
 `skills/_shared/precision-rules.md` — its forbidden lexicon (Rule 1), imperative-voice
 mandate (Rule 2), and no-cross-document-section rule (Rule 5) all bind here.

@@ -11,7 +11,7 @@ tags:
 
 ## Goal
 
-Ship Archcore to Google Antigravity as the plugin root `plugin/plugins/antigravity/`, installed by `agy plugin install`. An Antigravity session gets the session recap, the `.archcore/` write guard, the `archcore` MCP server, the skills, and the `archcore-auditor` agent. `archcore init`, `archcore plugin`, and `archcore update` deliver and refresh it. The contract is `antigravity-adapter.spec`; the layout decision is `antigravity-plugin-layout.adr` (accepted 2026-11-04).
+Ship Archcore to Google Antigravity as the plugin root `plugin/plugins/antigravity/`, installed by `agy plugin install`. An Antigravity session gets the session recap, the `.archcore/` write guard, the `archcore` MCP server, and the skills. `archcore init`, `archcore plugin`, and `archcore update` deliver and refresh it. The contract is `antigravity-adapter.spec`; the layout decision is `antigravity-plugin-layout.adr` (accepted 2026-11-04).
 
 Why this host: Antigravity replaced Gemini CLI for unpaid and Google One users on 2026-06-18, and Alphabet reported about 2.4 million weekly users on its Q2 2026 earnings call (CNBC, 2026-07-22).
 
@@ -41,8 +41,8 @@ Why this host: Antigravity replaced Gemini CLI for unpaid and Google One users o
 14. Create `@plugin/plugins/antigravity/plugin.json` with the spec's fields.
 15. Create `@plugin/plugins/antigravity/hooks.json` with the `archcore` group of the spec.
 16. Create `@plugin/plugins/antigravity/mcp_config.json` with the `archcore` server.
-17. Write `agents/archcore-auditor.md` in Antigravity frontmatter.
-18. Map each source `tools:` entry to a documented Antigravity tool name in those agents.
+17. Removed by `plugin-ships-no-agent.adr`: the plugin ships no agent.
+18. Removed by `plugin-ships-no-agent.adr`: the plugin ships no agent.
 19. Write a pack script copying `skills/` and `bin/` from `@plugin/plugins/archcore/`.
 20. Gitignore the packed `skills/` and `bin/` under `plugin/plugins/antigravity/` in `@.gitignore`.
 21. Extend `@scripts/export-plugin.sh` to run the pack step and export the root.

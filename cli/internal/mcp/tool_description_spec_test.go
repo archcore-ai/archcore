@@ -116,13 +116,20 @@ func TestCreateDocumentDescription_CarriesTheTypeChoice(t *testing.T) {
 	for _, phrase := range []string{
 		"rule — Settled constraint or choice, its reason inside, no adr beside it",
 		"adr — Settled choice over a named rejected alternative; none named: write a rule, unless told \"adr\"",
+		"rfc — Open choice: the options stand and the owner has not chosen; never a draft adr",
+		"rnd — A choice waits for a fact that no source holds yet",
+		"evidence — One external material a claim rests on, when the claim falls if the material is wrong",
+		"journey — A user path the work changes before a spec covers it; needs no prd",
+		"scenario — Flows and examples of one linked spec, when a user sees the behavior",
+		"prd — Product outcome wider than one spec",
 		"plan — Two or more dependent tasks",
 		`"1. [ ] T1 <action>"`,
 		`"- proof: <check> @ <commit sha>"`,
 		"Types to create only when the user or a skill asks:",
-		"prd —",
 		"idea —",
 		"research —",
+		"task-type —",
+		"cpat —",
 	} {
 		at := strings.Index(visible, phrase)
 		if at <= last {

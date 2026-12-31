@@ -183,8 +183,8 @@ not apply on this track.
   - blocking: no status transition targets a document that carries an
     `archcore:track` state block; the report names its gate, its `deferred`
     entries, and the resume command per `skills/_shared/gate-contract.md`.
-  - blocking: no status transition targets an `rfc`; the report names
-    `/archcore:document <rfc title>` to resolve it.
+  - blocking: no status transition targets an `rfc`; the open-choice check of
+    the `review` skill asks its verdict.
   - blocking: the executing skill modified no code file.
   - advisory: the final report groups documents by transition applied,
     declined, and skipped.
@@ -213,7 +213,7 @@ not apply on this track.
     `skills/_shared/coverage-taxonomy.md`.
   - budget: 1
 - Produces:
-  - type: `spec`, `doc`, `guide`, or `scenario` through `skills/_shared/tracks/describe.md`; `rule`, or `adr` and its standard cascade, through `skills/_shared/tracks/decision.md`; `cpat`, `task-type`, or `guide` per the Write routing of `skills/_shared/durable-context-selection.md`
+  - type: `spec`, `doc`, `guide`, or `scenario` through `skills/_shared/tracks/describe.md`; `rule`, `rfc`, or `adr` and its standard cascade, through `skills/_shared/tracks/decision.md`; `evidence` through `skills/_shared/tracks/research.md`; `cpat`, `task-type`, or `guide` per the Write routing of `skills/_shared/durable-context-selection.md`
   - status: draft
   - relations: per the Produces field of the instrument that ran.
 - Exit checks:

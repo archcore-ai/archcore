@@ -11,7 +11,7 @@ tags:
 
 ## Context
 
-Antigravity (`agy` CLI v1.4.12, 2026-10-30) loads a plugin from a root that holds `plugin.json` or `.antigravity-plugin/plugin.json`, and finds components only at fixed paths under that root: `skills/<name>/SKILL.md`, `agents/<name>.md`, `rules/`, `mcp_config.json`, and `hooks.json` (antigravity.google/docs/build-plugins, fetched 2026-11-04). It does not read `hooks/hooks.json`, and `agy plugin validate` warns about that file (changelog v1.4.3). Its agent frontmatter (`name`, `description`, `tools`, `model`, `mainAgent`, `subagent`) differs from the Claude Code frontmatter in `@plugin/plugins/archcore/agents/`. Hook commands run with the plugin root as the working directory.
+Antigravity (`agy` CLI v1.4.12, 2026-10-30) loads a plugin from a root that holds `plugin.json` or `.antigravity-plugin/plugin.json`, and finds components only at fixed paths under that root: `skills/<name>/SKILL.md`, `agents/<name>.md`, `rules/`, `mcp_config.json`, and `hooks.json` (antigravity.google/docs/build-plugins, fetched 2026-11-04). It does not read `hooks/hooks.json`, and `agy plugin validate` warns about that file (changelog v1.4.3). Its agent frontmatter (`name`, `description`, `tools`, `model`, `mainAgent`, `subagent`) differs from the Claude Code frontmatter in `@plugin/plugins/archcore/agents/`, a directory removed on 2026-12-31 by `plugin-ships-no-agent.adr`. Hook commands run with the plugin root as the working directory.
 
 Pointing an Antigravity manifest at `@plugin/plugins/archcore/` would make Antigravity load the Claude-format `agents/*.md` from its fixed path. `stack-and-tooling.rule` item 28 requires an accepted ADR before a new manifest format lands, and `host-adapter-contract.spec` item 18 forbids a per-host copy of a skill.
 

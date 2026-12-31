@@ -33,7 +33,7 @@ The agent sees two instruction layers at the same time. MCP tool descriptions de
 An intent skill asks focused questions, composes content, and passes it to MCP:
 
 ```
-Intent skill activates for /archcore:document →
+Intent skill activates for /archcore:plan →
   Routing table identifies: single ADR →
   Asks: "What was the decision? What alternatives?"
   User answers with context →

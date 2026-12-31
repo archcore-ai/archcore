@@ -42,4 +42,4 @@ Harden after the delta-routing redesign stabilizes: machine checks and byte-pinn
 
 ## Next Action
 
-The status-transition guard goes to `/archcore:document` as a decision spanning the plugin and the CLI repository; the coverage gate, the state-block check, and the token linter follow the phase-3 entry of the delta-routing idea.
+The status-transition guard goes to `/archcore:plan` as a decision spanning the plugin and the CLI repository; the coverage gate, the state-block check, and the token linter follow the phase-3 entry of the delta-routing idea.

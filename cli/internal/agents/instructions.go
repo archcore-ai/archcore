@@ -43,14 +43,14 @@ const (
 	// instructionsHeader is the full start-marker line, including the human note
 	// that steers manual edits outside the managed span. Its "block vN" must equal
 	// InstructionsBlockVersion; a test holds the two together.
-	instructionsHeader = instructionsMarkerStart + " managed by `archcore init`, block v4 — edit outside these markers"
+	instructionsHeader = instructionsMarkerStart + " managed by `archcore init`, block v5 — edit outside these markers"
 )
 
 // InstructionsBlockVersion numbers the format of instructionsBody. Bump it with
 // every change to the body: a session compares it with the version a committed
 // block carries and names the command that closes the gap
 // (managed-block-version-and-staleness-advisory.adr).
-const InstructionsBlockVersion = 4
+const InstructionsBlockVersion = 5
 
 // codexProjectDocBudget is how much AGENTS.md text Codex reads: every AGENTS.md
 // of a session shares 32 KiB, and the tail is dropped without a notice
@@ -94,11 +94,15 @@ const instructionsBody = "## Archcore — project context for this repo\n" +
 	"   limit the code cannot show, record it in the document that owns the subject, or, if\n" +
 	"   later work must follow it, in a new one. A reversed decision gets a new document that\n" +
 	"   supersedes the old one, whose status stays.\n" +
-	"6. When the change the user ordered makes part of a document wrong, accepted or not,\n" +
+	"6. Record what the work leaves open or rests on, each as a draft: a choice the owner has\n" +
+	"   not made is an `rfc`; a choice that waits for a fact no source holds is an `rnd`; an\n" +
+	"   external material a claim falls without is an `evidence`; a user path the work changes\n" +
+	"   before a spec covers it is a `journey`.\n" +
+	"7. When the change the user ordered makes part of a document wrong, accepted or not,\n" +
 	"   correct that part with `update_document` in the same task and keep the status. If the\n" +
 	"   user did not order the new behavior, fix the code, not the document.\n" +
-	"7. Do steps 5 and 6 without asking or offering: the user's order covers them. Name each\n" +
-	"   document you wrote in one line of your reply.\n" +
+	"8. Do steps 5 to 7 without asking or offering. Name each document you wrote in one line\n" +
+	"   of your reply.\n" +
 	"\n" +
 	"If the Archcore MCP tools are missing or fail to connect, tell the user once, then\n" +
 	"take the file route above. Do not write `.archcore/` files by hand.\n" +

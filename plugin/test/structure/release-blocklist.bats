@@ -125,7 +125,7 @@ setup() {
 }
 
 # Under a root plugin.json, Copilot CLI ignores .plugin/plugin.json and reads
-# hooks, agents and commands only from com.github.copilot/ (measured on Copilot
+# hooks and commands only from com.github.copilot/ (measured on Copilot
 # CLI 1.0.94). awesome-copilot rejects any other top-level manifest field.
 @test "export builds the Agent Plugins v1.0.0 package for the Copilot marketplace" {
   run "$EXPORT" "$OUTPUT" 1.2.3
@@ -140,7 +140,6 @@ setup() {
   [ -z "$extra" ] || fail "fields outside Agent Plugins 1.0.0: $extra"
   cmp -s "$pkg/com.github.copilot/hooks/hooks.json" "$OUTPUT/plugins/archcore/hooks/copilot.hooks.json" \
     || fail "the Copilot hooks file differs from hooks/copilot.hooks.json"
-  [ -n "$(find "$pkg/com.github.copilot/agents" -name '*.agent.md')" ] || fail "no Copilot agents"
   [ -f "$pkg/com.github.copilot/commands/init.md" ] || fail "no command wrappers"
   [ -f "$pkg/skills/init/SKILL.md" ] && [ -f "$pkg/skills/_shared/relation-authoring.md" ] || fail "skills incomplete"
   [ -x "$pkg/bin/session-start" ] || fail "hook scripts lost their executable bit"

@@ -1,5 +1,5 @@
 import path from "node:path"
-import { agentsV2, bundledSkills } from "./agents"
+import { bundledSkills } from "./skills"
 import { BUDGET_MS, POST_MUTATION, PRE_MUTATION, checkGate, warn } from "./bridge"
 import { run } from "./spawn"
 
@@ -26,7 +26,6 @@ export type Context = {
   mcp: { transform(cb: (editor: Required<Pick<Editor<unknown>, "get" | "set">>) => void): Promise<unknown> }
   skill: { transform(cb: (editor: Required<Pick<Editor<unknown>, "get" | "add">>) => void): Promise<unknown> }
   command: { transform(cb: (editor: { add(command: unknown): void }) => void): Promise<unknown> }
-  agent: { transform(cb: (editor: { update(id: string, fn: (agent: Record<string, unknown>) => void): void }) => void): Promise<unknown> }
   tool: { hook(name: "execute.before" | "execute.after", cb: (event: ToolEvent) => Promise<void>): Promise<unknown> }
   session: {
     hook(name: "context", cb: (event: ContextEvent) => Promise<void>): Promise<unknown>
@@ -58,7 +57,6 @@ export function createSetup(root: string) {
     const session = gate !== "no"
 
     const skills = load("skills", () => bundledSkills(path.join(root, "skills")), [])
-    const agents = load("agents", () => agentsV2(path.join(root, "agents")), {})
 
     // The config MCP plugin runs before package plugins, so a user's own
     // archcore entry is already here and stays (opencode-mcp-entry-ownership.adr).
@@ -85,11 +83,6 @@ export function createSetup(root: string) {
             }),
         })
       }
-    })
-    // Config agents apply after package plugins and merge onto the same id,
-    // so a user's own definition of these agents still wins.
-    await ctx.agent.transform((editor) => {
-      for (const [id, agent] of Object.entries(agents)) editor.update(id, (current) => Object.assign(current, agent))
     })
 
     const held = new Map<string, string>()

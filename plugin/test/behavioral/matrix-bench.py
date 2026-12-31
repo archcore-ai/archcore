@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matrix bench: what plan, document, and review create, ask, and keep for one situation.
+"""Matrix bench: what plan and review create, ask, and keep for one situation.
 
 Runs real model calls and costs money; nothing runs it automatically.
 
@@ -34,9 +34,8 @@ FIXTURES = {"cases": "matrix-bench.tsv", "holdout": "matrix-holdout.tsv", "fresh
 CONTRACTS = {
     "plan": ["plan/SKILL.md", "_shared/gate-contract.md", "_shared/delta-routing.md",
              "_shared/capability-granularity.md", "_shared/elicitation-contract.md", "_shared/tracks/sdd.md",
-             "_shared/tracks/decision.md", "_shared/tracks/research.md", "_shared/prd-contract.md"],
-    "document": ["document/SKILL.md", "_shared/gate-contract.md", "_shared/elicitation-contract.md",
-                 "_shared/tracks/decision.md", "_shared/tracks/describe.md", "_shared/tracks/research.md"],
+             "_shared/tracks/decision.md", "_shared/tracks/describe.md", "_shared/tracks/research.md",
+             "_shared/prd-contract.md"],
     "review": ["review/SKILL.md", "_shared/gate-contract.md", "_shared/durable-context-selection.md",
                "_shared/tracks/closeout.md", "_shared/elicitation-contract.md",
                "_shared/verdict-contract.md"],
@@ -224,7 +223,7 @@ def report(dirs):
         print(f"{os.path.basename(d.rstrip('/'))}: {sum(r['status'] == 'pass' for r in recs)}/{len(recs)} calls pass, "
               f"{sum(1 for v in by_case.values() if v.count('pass') * 2 > len(v))}/{len(by_case)} cases by majority, "
               f"cost {sum(r.get('cost_usd', 0) for r in recs):.2f} USD")
-        for cmd in ("plan", "document", "review"):
+        for cmd in ("plan", "review"):
             cases = {k: v for k, v in by_case.items() if any(r["id"] == k and r["cmd"] == cmd for r in recs)}
             if cases:
                 print(f"  {cmd}: {sum(1 for v in cases.values() if v.count('pass') * 2 > len(v))}/{len(cases)} by majority")

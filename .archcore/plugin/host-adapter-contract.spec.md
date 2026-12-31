@@ -18,7 +18,7 @@ Ownership: the maintainer owns the portable core and this contract, and records 
 ## Surface
 
 - `plugins/archcore/skills/` — Agent Skills (`SKILL.md`).
-- `plugins/archcore/agents/` — markdown agent definitions plus the per-host format variants: Codex TOML in the same directory, and Copilot `*.agent.md` in `copilot-agents/`, which stays outside `agents/` because `.agent.md` matches the `*.md` glob that Claude Code and Cursor use.
+- The plugin ships no agent definition (`plugin-ships-no-agent.adr`).
 - `plugins/archcore/commands/` — slash-command wrappers.
 - `plugins/archcore/bin/` — three hook launchers (`session-start`, `pre-tool-use`, `post-tool-use`), the CLI version probe `cli-gte`, the host probe `detect-host`, and the shared shell libraries `@plugin/plugins/archcore/bin/lib/normalize-stdin.sh` and `@plugin/plugins/archcore/bin/lib/plugin-cache-guard.sh`. Since v0.7.0 (`cli-owns-layers-4-5.adr`) the guard, validation, cascade, and precision policy lives inside `archcore hooks <host> <leaf>`; a launcher carries only the host glue the CLI cannot do for itself.
 - Canonical env schema published by `normalize-stdin.sh`: `ARCHCORE_HOST`, `ARCHCORE_TOOL_NAME`, `ARCHCORE_FILE_PATH`, `ARCHCORE_DOC_PATH`, `ARCHCORE_RAW_STDIN`.
@@ -26,7 +26,7 @@ Ownership: the maintainer owns the portable core and this contract, and records 
 
 ## Normative Behavior
 
-1. The plugin MUST keep `skills/`, `agents/`, and `commands/` host-agnostic.
+1. The plugin MUST keep `skills/` and `commands/` host-agnostic.
 2. A `SKILL.md` MUST NOT carry a host-conditional instruction.
 3. The plugin MUST confine host awareness to `plugins/archcore/bin/`.
 4. WHEN a hook script varies its output or exit convention by host, the script MUST key that branch on `ARCHCORE_HOST`.
@@ -43,7 +43,7 @@ Ownership: the maintainer owns the portable core and this contract, and records 
 15. An adapter MUST add a host case to `@plugin/plugins/archcore/bin/lib/normalize-stdin.sh`.
 16. An adapter MUST add a coverage-matrix row naming the full set of its host's filesystem-mutation tools.
 17. An adapter MUST record a dated probe record in `host-probe-protocol.spec` for each shipped guard.
-18. An adapter MUST NOT fork, copy, or patch a skill or an agent for one host.
+18. An adapter MUST NOT fork, copy, or patch a skill for one host.
 19. An adapter MUST NOT reimplement guard or validation logic outside `bin/` and the CLI hook leaves those launchers delegate to.
 20. WHEN a host exposes a programmatic hook system, the adapter MUST implement its hook as a thin bridge over the `bin/` script.
 21. A bridge MUST build the canonical stdin JSON, spawn the script, translate the result into host semantics, and carry no decision logic.
@@ -61,12 +61,12 @@ Ownership: the maintainer owns the portable core and this contract, and records 
 | OpenCode | bridge throws `Error(reason)` from `tool.execute.before` | model receives a failed tool result carrying the message |
 
 - Constraint: Copilot CLI checks `.plugin/plugin.json`, then `plugin.json`, then `.github/plugin/plugin.json`, then `.claude-plugin/plugin.json`, so a dedicated manifest wins over the shared one. `copilot-adapter-design.adr` takes the dedicated path for that reason rather than relying on the Claude fallback.
-- Constraint: a format variant that a host's loader requires (Codex TOML, Copilot `*.agent.md`) is exempt from item 18 and is parity-tested byte for byte.
+- Constraint: since `plugin-ships-no-agent.adr` no agent format variant ships, so no file takes the former format-variant exemption from item 18.
 - Constraint: the candidate probe of items 11 and 12 is the single exception to item 23, and it extends no further than locating a script — never to a decision about what to block.
 - Constraint: the Cursor tool-name qualification in `bin/post-tool-use` (`hooks-validation-system.spec`, Normative Behavior 22–27) is the input-translation duty item 21 gives a bridge, hosted in the launcher because Cursor has no bridge; it rewrites one `tool_name` value when `mcp_server_name` proves the archcore server sent it, and decides nothing about blocking or reporting.
 - Constraint: item 8 covers two PreToolUse concerns arriving on different paths — the write guard on a `.archcore/**/*.md` target, the code-alignment advisory on a source file — both reaching the CLI through one launcher. Cursor's `Write`-only matcher is the documented gap.
 - Constraint: items 10–12 are normative rather than quality-of-implementation notes because a host where every non-zero exit denies inverts the cost of a broken guard. Elsewhere a guard that cannot start degrades to no enforcement; there it degrades to locking the user out of their own repository, and the two outcomes are indistinguishable from the host's side. `copilot-adapter-design.adr` records the release that violated all three items and what it cost.
-- Invariant: skill and agent content is byte-identical across hosts, format variants exempted.
+- Invariant: skill content is byte-identical across hosts, except the `name:` line that the OpenCode package renames (`opencode-archcore-prefixed-skill-names.adr`).
 - Invariant: a mutation blocked on one host is blocked on every host that supports pre-mutation hooks; a genuine host gap is documented per host, never silently accepted.
 - Invariant: the MCP server is always the globally installed `archcore` from PATH; no adapter bundles, downloads, or pins a CLI binary.
 - Invariant: a hook command's behavior is what tests assert. String equality against a command is not a test of it — the assertion that pinned Copilot's commands character for character matched the defect exactly and shipped it.
@@ -85,7 +85,7 @@ Silence is the worse failure mode behind item 3: enforcement is off, and nothing
 
 ## Conformance
 
-1. Structure tests pin the per-host coverage matrix, the absence of host-conditional text in `skills/`, the `#!/bin/sh` shebang on `bin/*`, agent format parity, and — per host — that hook commands name only plugin-root variables that host provides.
+1. Structure tests pin the per-host coverage matrix, the absence of host-conditional text in `skills/`, the `#!/bin/sh` shebang on `bin/*`, and — per host — that hook commands name only plugin-root variables that host provides.
 2. Items 10–12 are conformance-tested by execution: `@plugin/test/structure/copilot-plugin.bats` runs each hook command under `env -u` and asserts the pass outcome plus a warning when no root resolves, each candidate sufficient alone, and a dead candidate skipped rather than fatal. Fault injection confirms each assertion fails only for its own defect.
 3. Items 6–9 and Failure Behavior items 6–7 are conformance-tested by execution under `test/unit/`: `@plugin/test/unit/hook-launchers.bats` asserts the leaf name and host id each launcher passes to the CLI, byte-for-byte stdin — with the one Cursor `afterMCPExecution` tool-name qualification `hooks-validation-system.spec` grants `bin/post-tool-use` asserted as the only value that changes, and every ambiguous payload passed through — and the silent exit 0 below CLI 0.7.0; `@plugin/test/integration/cursor-post-tool-use.bats` proves the qualification's result against the real CLI; `@plugin/test/unit/hook-latency.bats` bounds the launcher's own share of the timeout budget, proves through a marginal-cost bound that the glue never reads `.archcore/`, and runs one end-to-end case that skips without a current CLI.
 4. A new host counts as supported only when items 5–17 are all satisfied; the probe outcomes that gate the same claim are owned by `host-probe-protocol.spec`.

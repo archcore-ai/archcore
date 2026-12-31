@@ -54,7 +54,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
     'same domain or same module' \
     'semantically related' \
     'pairwise'; do
-    hits=$(grep -rIlF -- "$phrase" "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/copilot-agents" || true)
+    hits=$(grep -rIlF -- "$phrase" "$PLUGIN_ROOT/skills" || true)
     [ -z "$hits" ] || { fail "proximity wording \"$phrase\" survives in: $hits"; return 1; }
   done
   if grep -Eq '\|[[:space:]]*always[[:space:]]*\|' "$PLUGIN_ROOT/skills/init/lib/compose-overview.md"; then
@@ -87,7 +87,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 
 @test "one-hop grounding follows depends_on" {
   local file
-  for file in skills/review/SKILL.md skills/plan/SKILL.md skills/document/SKILL.md; do
+  for file in skills/review/SKILL.md skills/plan/SKILL.md; do
     flat "$PLUGIN_ROOT/$file" | grep -Fq '`implements`, `depends_on`, or `related` relations' \
       || { fail "$file skips depends_on when it pulls linked documents"; return 1; }
   done
@@ -113,7 +113,7 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 
 @test "unlinked is the one term for a document without relations" {
   local hits
-  hits=$(grep -rIli 'orphan' "$PLUGIN_ROOT/skills" "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/copilot-agents" || true)
+  hits=$(grep -rIli 'orphan' "$PLUGIN_ROOT/skills" || true)
   [ -z "$hits" ] || { fail "\"orphan\" survives beside \"unlinked\" in: $hits"; return 1; }
 }
 
@@ -122,20 +122,16 @@ flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
     || { fail "the procedure no longer permits an unlinked document"; return 1; }
   grep -Fq 'An unlinked document or a high draft count alone is not an issue.' "$PLUGIN_ROOT/skills/review/SKILL.md" \
     || { fail "review short mode can report an unlinked document as an issue"; return 1; }
-  grep -Fq 'Unlinked documents: report the count; flag a missing edge only when a specific claim requires it.' "$PLUGIN_ROOT/agents/archcore-auditor.md" \
-    || { fail "the auditor can flag an unlinked document without a claim"; return 1; }
 }
 
 @test "a conflict pair without an edge is a relation candidate" {
-  local actualize auditor
+  local actualize
   actualize=$(flat "$PLUGIN_ROOT/skills/_shared/tracks/actualize.md")
-  auditor=$(flat "$PLUGIN_ROOT/agents/archcore-auditor.md")
   [[ "$actualize" == *'read its edges from the gathered graph; IF that graph is truncated, THEN call `list_relations` with one of the two documents as `path`.'*'Opposing value signal'* ]] || { fail "actualize lacks the pair edge check"; return 1; }
   [[ "$actualize" == *'IF the pair has no `contradicts` or `supersedes` edge in either direction, THEN record a relation candidate'* ]] || { fail "actualize does not record a candidate for a pair without an edge"; return 1; }
   [[ "$actualize" == *'call `add_relation` for each `add` line the user keeps'* ]] || { fail "missing-edge candidates are outside the one fix batch"; return 1; }
   grep -Fq '**Opposing value.**' "$PLUGIN_ROOT/$PROCEDURE" || { fail "procedure lacks the Opposing value signal"; return 1; }
   [[ "$(flat "$PLUGIN_ROOT/$PROCEDURE")" == *'both documents are accepted canon, THEN record `no_relation`'* ]] || { fail "procedure lacks the canon pair rule"; return 1; }
-  [[ "$auditor" == *'Missing dispute edge'*'Opposing value signal'* ]] || { fail "auditor lacks the missing dispute edge check"; return 1; }
 }
 
 @test "the Opposing value branches keep their order and outcomes" {

@@ -52,7 +52,7 @@ This decision does not conflict with `remove-skill-verify-mcp-preamble.cpat`. Th
 
 ## Constraints
 
-1. Both agent files MUST carry the `# First Step — Bootstrap Knowledge Tree` section first after the frontmatter. `@plugin/test/structure/agents.bats` asserts its required strings in both files.
+1. Both agent files MUST carry the `# First Step — Bootstrap Knowledge Tree` section first after the frontmatter. `@plugin/test/structure/agents.bats` asserts its required strings in both files. The agent files and this test were removed on 2026-12-31 by `plugin-ships-no-agent.adr`.
 2. That section MUST cross-reference `remove-skill-verify-mcp-preamble.cpat`, explaining why removal by analogy is wrong, and this decision.
 3. A removal or structural change to the preamble MUST go through an update to this record rather than an ad-hoc edit.
 

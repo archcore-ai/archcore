@@ -53,7 +53,7 @@ The file-context change recorded in `file-context-resolution.spec` (local pathle
 
 ### Record bench
 
-`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:document`, and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with `8dc9ed65`, the revision before it, at three repetitions per case. The commands are `record-bench.py run --entry <entry>` and the same command with `--ref 8dc9ed65`.
+`record-bench.py` gives a live headless agent one sentence a user would say and scores the document it wrote: number, type, status, and plan task form. `--entry plain` tests the tool description, `--entry command` tests `/archcore:plan` (`/archcore:document` in the runs below, before `plan-opens-review-closes.adr`), and `--ref` runs the baseline of a git revision. The runs of 2026-12-27 on Haiku 5.5 compare the change of `standing-constraint-is-one-rule.adr` with `8dc9ed65`, the revision before it, at three repetitions per case. The commands are `record-bench.py run --entry <entry>` and the same command with `--ref 8dc9ed65`.
 
 | Entry | Case | Before | After |
 | --- | --- | --- | --- |

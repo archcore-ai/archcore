@@ -36,7 +36,6 @@ STALE_RE='archcore:(capture|decide|audit|context|help)'
 # rename or deletion surfaces as MISSING rather than escaping Test 1 silently.
 CLEAN=(
   "skills/plan/SKILL.md"
-  "skills/document/SKILL.md"
   "skills/review/SKILL.md"
   "skills/init/SKILL.md"
   "skills/init/lib/compose-overview.md"
@@ -47,7 +46,6 @@ CLEAN=(
   "skills/_shared/tracks/import.md"
   "commands/init.md"
   "commands/plan.md"
-  "commands/document.md"
   "commands/review.md"
   "skills/_shared/adr-contract.md"
   "skills/_shared/branch-state.md"
@@ -84,7 +82,7 @@ CLEAN=(
     rel="${f#"$PLUGIN_ROOT/"}"
     viol="$viol"$'\n'"$(grep -nE "$STALE_RE" "$f" | sed "s|^|${rel}:|")"
   done < <(grep -rIlE "$STALE_RE" "$PLUGIN_ROOT")
-  [ -z "$viol" ] || fail "Stale v1 command strings in the plugin tree (v2 surface is init/plan/document/review):$viol"
+  [ -z "$viol" ] || fail "Stale v1 command strings in the plugin tree (v2 surface is init/plan/review):$viol"
 }
 
 @test "v2 core set (skills, wrappers, contracts, tracks, grounding) present and free of stale strings" {
@@ -97,7 +95,7 @@ CLEAN=(
       [ -z "$hits" ] || viol="$viol"$'\n'"$(printf '%s\n' "$hits" | sed "s|^|${entry}:|")"
     fi
   done
-  [ -z "$viol" ] || fail "Stale v1 command strings in the v2 core set (must reference only init/plan/document/review):$viol"
+  [ -z "$viol" ] || fail "Stale v1 command strings in the v2 core set (must reference only init/plan/review):$viol"
 }
 
 @test "repo-root shipped adjacents have zero stale command strings" {
@@ -115,17 +113,19 @@ CLEAN=(
   [ -z "$viol" ] || fail "Stale v1 command strings in repo-root shipped locations:$viol"
 }
 
-@test "every literal public slash command names one of the four shipped commands" {
+@test "every literal public slash command names one of the three shipped commands" {
   local command refs
   # A public command starts at a word boundary. The repository locator
   # `archcore-ai/archcore:plugins/archcore` carries `/archcore:` inside a word
   # since the 2026-09-22 rename, so the character before the slash must not be
   # part of an identifier; the leading character is stripped after the match.
-  refs=$(grep -rhoE '(^|[^A-Za-z0-9_-])/archcore:[a-z][a-z-]*' "$PLUGIN_ROOT" "$REPO_ROOT/README.md" "$REPO_ROOT/docs" | sed -E 's|^[^/]*/|/|' | sort -u)
+  # A README table row that opens with a command maps a retired form to its replacement.
+  refs=$({ grep -rhE '/archcore:' "$PLUGIN_ROOT" "$REPO_ROOT/docs"; grep -vE '^\| `/archcore:' "$REPO_ROOT/README.md"; } \
+    | grep -oE '(^|[^A-Za-z0-9_-])/archcore:[a-z][a-z-]*' | sed -E 's|^[^/]*/|/|' | sort -u)
   [ -n "$refs" ] || { fail "public command scan found no commands"; return 1; }
   while IFS= read -r command; do
     case "$command" in
-      /archcore:init|/archcore:plan|/archcore:document|/archcore:review) ;;
+      /archcore:init|/archcore:plan|/archcore:review) ;;
       *) fail "unknown public command: $command"; return 1 ;;
     esac
   done <<< "$refs"

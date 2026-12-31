@@ -36,7 +36,8 @@ gate_text() {
   [[ "$gather" == *'standalone evidence without an identified consumer needs no edge'* ]] || { fail "missing phrase: standalone evidence without an identified consumer needs no edge"; return 1; }
   [[ "$gather" == *'- Next: exit for standalone evidence; otherwise `research.conclude`'* ]] || { fail "missing phrase: - Next: exit for standalone evidence; otherwise research.conclude"; return 1; }
   grep -Fq 'This entry needs no parent investigation' "$TRACK" || { fail "missing phrase: This entry needs no parent investigation"; return 1; }
-  grep -Fq 'the supplied report satisfies frame inputs without an interview' "$PLUGIN_ROOT/skills/document/SKILL.md" || { fail "missing phrase: the supplied report satisfies frame inputs without an interview"; return 1; }
+  grep -Fq 'A supplied report satisfies the `research.frame` inputs without an' "$PLUGIN_ROOT/skills/_shared/delta-routing.md" || { fail "missing phrase: a supplied report satisfies the frame inputs without an interview"; return 1; }
+  grep -Fq 'One external material with no investigation enters `research.gather` as' "$PLUGIN_ROOT/skills/_shared/delta-routing.md" || { fail "missing phrase: one external material enters research.gather"; return 1; }
 }
 
 @test "gather requires provenance and the investigation edge before close" {
@@ -93,11 +94,10 @@ gate_text() {
   grep -Fq 'asks to redo, refresh, or extend a complete matching artifact, resume that artifact at `research.gather`' "$TRACK" || { fail "missing phrase: redo resumes at research.gather"; return 1; }
 }
 
-@test "gather names the delegation split and the type-specific source checks" {
+@test "gather names who gathers and the type-specific source checks" {
   local gather
   gather=$(gate_text gather)
-  grep -Fq '`archcore-auditor` agent MAY collect codebase and `.archcore/` material at `research.gather`' "$TRACK" || { fail "missing phrase: archcore-auditor collects codebase and .archcore material at research.gather"; return 1; }
-  grep -Fq 'The main thread gathers web material directly' "$TRACK" || { fail "missing phrase: The main thread gathers web material directly"; return 1; }
+  grep -Fq 'The executing skill gathers codebase and `.archcore/` material, gathers web material with the host' "$TRACK" || { fail "missing phrase: the executing skill gathers the material"; return 1; }
   [[ "$gather" == *"a research's Sources records its materials"* ]] || { fail "missing phrase: a research's Sources records its materials"; return 1; }
   [[ "$gather" == *"an rnd's Approach records the method used and names the sources consulted"* ]] || { fail "missing phrase: an rnd's Approach names the sources consulted"; return 1; }
   [[ "$gather" != *"an investigation's Sources"* ]] || { fail "gather checks a Sources section on an rnd, which has none"; return 1; }
@@ -145,15 +145,12 @@ leads with the slug `research` asks for the type `research`.' "$conductor" || [[
   [[ "$step" == *'WHEN the selection produced no `plan` document, skip to Result'* ]] || { fail "missing phrase: WHEN the selection produced no plan document"; return 1; }
 }
 
-@test "both skill entry points gate new search filters before grounding" {
+@test "the plan entry point gates new search filters before grounding" {
   local skill
-  for skill in plan document; do
-    grep -Fq 'skills/_shared/research-compatibility.md' "$PLUGIN_ROOT/skills/$skill/SKILL.md" || { fail "missing phrase: skills/_shared/research-compatibility.md"; return 1; }
-  done
+  grep -Fq 'skills/_shared/research-compatibility.md' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "missing phrase: skills/_shared/research-compatibility.md"; return 1; }
   grep -Fq 'before the first document search' "$COMPAT" || { fail "missing phrase: before the first document search"; return 1; }
   grep -Fq 'return `needs-vocabulary-probe` to the caller' "$COMPAT" || { fail "missing phrase: needs-vocabulary-probe branch in compatibility contract"; return 1; }
   grep -Fq 'needs-vocabulary-probe' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan/SKILL.md has no no-shell branch"; return 1; }
-  grep -Fq 'needs-vocabulary-probe' "$PLUGIN_ROOT/skills/document/SKILL.md" || { fail "document/SKILL.md has no no-shell branch"; return 1; }
   grep -Fq 'one external material to file as `evidence`' "$COMPAT" || { fail "missing phrase: one external material to file as evidence"; return 1; }
   grep -Fq 'exit without a document write' "$COMPAT" || { fail "missing phrase: exit without a document write"; return 1; }
   grep -Fq 'exit without rewriting or converting' "$COMPAT" || { fail "missing phrase: exit without rewriting or converting"; return 1; }

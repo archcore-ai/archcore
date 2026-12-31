@@ -10,13 +10,13 @@ tags:
 
 ## Purpose & Scope
 
-This spec defines the track layer: gated flows that layer-1 commands route into without a user-visible track menu. Normative for track files under @plugin/plugins/archcore/skills/_shared/tracks/ and for the skills that execute them (`plan`, `document`, `review`). Out of scope: interview mechanics and per-type content contracts.
+This spec defines the track layer: gated flows that layer-1 commands route into without a user-visible track menu. Normative for track files under @plugin/plugins/archcore/skills/_shared/tracks/ and for the skills that execute them (`plan`, `review`). Out of scope: interview mechanics and per-type content contracts.
 
 ## Surface
 
 - Track files: `skills/_shared/tracks/<track-id>.md`; gates as `### gate: <track>.<stage>` sections. A track identifier and a gate address are internal names; the user names only a free-text subject or scope.
-- Catalog: `sdd` (frame → require, with `journey` beside the `prd` under the illustrate condition → design → illustrate → decompose), `decision` (classify → rule | adr | rfc, an adr → cascade; resolution entry `decision.resolve` on an existing rfc draft), `describe` (read code and feature files → draft spec/doc/guide/task-type/scenario → clarify gaps), `actualize` (scope diff → findings and migration candidates → corrections, then a confirmed batch), `research` (frame → gather → coverage synthesis or recommendation; standalone evidence exits at gather), `closeout` (verify plan against branch diff, with scenario readiness and spec coverage reported → canon merge, with a question only about an authority conflict → confirmed draft → accepted status transitions → durable-context capture → removal of a completed plan, with a question only when git does not hold its text or a Waiting on item is open → confirmed removal of a journey covered by a spec and an implementing scenario).
-- Primary executors: `plan` → sdd, research; `document` → decision, describe, research; `review` → actualize, closeout, with the durable-context selection (`@plugin/plugins/archcore/skills/_shared/durable-context-selection.md`) as the one capture procedure for every type, experience types included; `decision` is callable from all three. Context resolution, not a mode word, selects the track.
+- Catalog: `sdd` (frame → require → design → illustrate → decompose; the path instrument of the conductor produces a `journey` outside this track, with or without a `prd`), `decision` (classify → rule | adr | rfc, an adr → cascade; resolution entry `decision.resolve` on an existing rfc draft), `describe` (read code and feature files → draft spec/doc/guide/task-type/scenario → clarify gaps), `actualize` (scope diff → findings, migration candidates, and open choices → corrections, then a confirmed batch), `research` (frame → gather → coverage synthesis or recommendation; standalone evidence exits at gather), `closeout` (verify plan against branch diff, with scenario readiness and spec coverage reported → canon merge, with a question only about an authority conflict → confirmed draft → accepted status transitions → durable-context capture → removal of a completed plan, with a question only when git does not hold its text or a Waiting on item is open → confirmed removal of a journey covered by a spec and an implementing scenario).
+- Primary executors: `plan` → sdd, research, decision, describe; `review` → actualize, closeout, with the durable-context selection (`@plugin/plugins/archcore/skills/_shared/durable-context-selection.md`) as the one capture procedure for every type, experience types included; `decision`, `describe`, and `research` are callable from `review`. The Present-state entry of @plugin/plugins/archcore/skills/_shared/delta-routing.md is the common entry into the decision, describe, and research tracks. Context resolution, not a mode word, selects the track.
 - Gate record fields and the `<!-- archcore:track -->` state block are defined in @plugin/plugins/archcore/skills/_shared/gate-contract.md. A legacy block may carry `route` and `delta`, which the plan conductor reads as the claim ledger on resume.
 
 ## Normative Behavior
@@ -91,7 +91,7 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 - Invariant: adding a track changes one new track file plus one routing-table row per calling skill, and no other file.
 - Exception: research gather may checkpoint pending evidence operations before its single gate-close update; the shared gate contract owns the exception.
 - Constraint: research and rnd belong to vision; evidence belongs to knowledge.
-- Constraint: scenario belongs to knowledge; journey belongs to vision; `sdd.require` producing a `journey` beside the `prd` is a recorded exception to single-type production.
+- Constraint: scenario belongs to knowledge; journey belongs to vision; `sdd.require` produces only a `prd`, and the path instrument of the conductor produces a `journey`.
 - Constraint: explicit standalone evidence satisfies frame through the request; no upstream investigation is required.
 - Constraint: required research and evidence sections follow the CLI templates; the track records method without prescribing one.
 - Invariant: the draft artifact is the only carrier of persisted track state; no side file holds it. A document created `accepted` carries no state block, so clauses 7, 9, and 13 bind drafts only and its next gate runs in the same invocation.
@@ -109,4 +109,4 @@ This spec defines the track layer: gated flows that layer-1 commands route into 
 
 ## Conformance
 
-A track file and its executing skills are conformant when they satisfy behaviors 1–50, hold all invariants, and degrade per the failure rules.
+A track file and its executing skills are conformant when they satisfy behaviors 1–51, hold all invariants, and degrade per the failure rules.

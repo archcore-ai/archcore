@@ -1,6 +1,6 @@
 # ADR Content Contract
 
-Plugin runtime asset. Loaded by skills creating ADRs: `document` (the decision
+Plugin runtime asset. Loaded by skills creating ADRs: `plan` and `review` (the decision
 track, `skills/_shared/tracks/decision.md`) and any skill that routes a settled
 choice through it. Companion to `skills/_shared/precision-rules.md`.
 
