@@ -20,7 +20,7 @@ produces: spec draft
 next: end
 
 gate: sdd.illustrate
-skip_when: a scenario that depends_on the designed spec exists in .archcore/, or the capability does not meet the illustrate condition of skills/_shared/delta-routing.md, or no code implements the designed spec yet, or skills/_shared/actor-subject-compatibility.md did not return yes
+skip_when: a scenario that depends_on the designed spec exists in .archcore/, or the capability does not meet the illustrate condition of skills/_shared/delta-routing.md, or skills/_shared/actor-subject-compatibility.md did not return yes
 budget: 2
 taxonomy: Interaction & UX Flow, Edge Cases & Failure Handling
 produces: scenario draft

@@ -18,9 +18,8 @@ hosts. Gate execution, state block, and resume rules:
   runbook → `guide` at `sdd.runbook`.
 - The path instrument of `skills/_shared/delta-routing.md` produces a
   `journey`, with or without a `prd`. `sdd.require` produces no `journey`.
-- `sdd.illustrate` runs only after the behavior runs — code implements the
-  designed `spec`. For planned behavior, `/archcore:review` writes the
-  `scenario` after the code lands.
+- `sdd.illustrate` needs the designed `spec` and no code. For behavior that
+  runs and has no `scenario`, `/archcore:review` writes one.
 - Both actor-subject types are gated on
   `skills/_shared/actor-subject-compatibility.md`; the conductor runs the probe
   before invoking either production.
@@ -198,8 +197,7 @@ hosts. Gate execution, state block, and resume rules:
 - Entry conditions:
   - skip_when: a `scenario` that `depends_on` the designed `spec` exists in
     `.archcore/`, or the capability does not meet the illustrate condition of
-    `skills/_shared/delta-routing.md`, or no code implements the designed
-    `spec` yet, or
+    `skills/_shared/delta-routing.md`, or
     `skills/_shared/actor-subject-compatibility.md` did not return `yes`.
   - The conductor invokes this gate per its instrument-registry entry in
     `skills/_shared/delta-routing.md` — one invocation per capability, after

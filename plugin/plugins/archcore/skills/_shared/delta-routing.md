@@ -75,7 +75,7 @@ Run after context resolution, before any question and any document creation:
 | Product outcome, beneficiary, or measurable goal beyond one contract | `prd` |
 | Depended-on behavior, interface, invariant, or failure response | `spec` — amend the covering `spec` when one exists |
 | User path the work changes before a covering contract | `journey`, with or without a `prd` |
-| Flows and examples of a covering `spec` whose behavior runs | `scenario` |
+| Flows and examples of behavior a user sees, under a covering `spec`, with or without code | `scenario` |
 | Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Settled choice or constraint, with no rejected alternative named | `rule` |
 | Open choice: the options stand and the owner has not chosen | `rfc`, never a draft `adr` |
@@ -109,7 +109,7 @@ One row per CLI type. `type-balance.bats` checks this table against
 | `idea` | concept | unsettled concept with a distinct value question | `sdd.require` | becomes a `prd`; with no relation, the review batch offers "develop into a `prd`" or "reject" |
 | `prd` | intent | product outcome beyond one contract | `sdd.design` | closeout flags it closable when its success metrics verify |
 | `spec` | contract, describe | depended-on behavior, interface, invariant, or failure response | code, `scenario`, review verdicts | `closeout.accept` sets `accepted`; later changes amend it in place |
-| `scenario` | illustrate, describe | a capability that meets the illustrate condition, after its behavior runs | `closeout.verify` readiness | `accepted` after a reader confirms its examples |
+| `scenario` | illustrate, describe | a capability that meets the illustrate condition | `closeout.verify` readiness | `accepted` after a reader confirms its examples |
 | `journey` | path | user path the work changes before a covering contract | `sdd.design`, `sdd.illustrate` | `closeout.discharge` removes it when a covering `spec` and its `scenario` exist |
 | `plan` | decompose | two or more dependent tasks, a coordination need, or a handoff | the executing agent, `closeout.verify` | `closeout.discharge` removes it; review removes a hung plan |
 | `guide` | runbook, describe | a repeatable human operation | the operator | actualize amends it on drift |
@@ -153,7 +153,7 @@ spike, then a formal document.
 | intent | `prd` | `skills/_shared/tracks/sdd.md`, gate `sdd.require` |
 | path | `journey` | steps 3 to 8 of Named type below, per `skills/_shared/journey-contract.md` — no `prd` is required |
 | contract | `spec` | `skills/_shared/tracks/sdd.md`, gate `sdd.design` — once per capability |
-| illustrate | `scenario` | `skills/_shared/tracks/sdd.md`, gate `sdd.illustrate` — once per capability whose behavior runs |
+| illustrate | `scenario` | `skills/_shared/tracks/sdd.md`, gate `sdd.illustrate` — once per capability, after that capability's `sdd.design` |
 | decompose | `plan` | `skills/_shared/tracks/sdd.md`, gate `sdd.decompose` |
 | runbook | `guide` | `skills/_shared/tracks/sdd.md`, gate `sdd.runbook` |
 | decision | `rule`, `adr`, `rfc` | `skills/_shared/tracks/decision.md`, gate `decision.classify` |
@@ -179,9 +179,8 @@ user-facing surface — a UI, a conversational skill, an operator-facing flow �
 when grounding finds `features/*.feature` or a BDD runner in the test-runner slot
 of `skills/_shared/grounding/detect-stack.md`. The conductor reads the claim and
 grounding only; it never asks the user whether to illustrate. IF grounding cannot
-decide the condition, THEN record it as a `choice` unknown. A `scenario` is
-written only after the behavior runs: code on the branch or the default branch
-implements the covering `spec`. The condition binds
+decide the condition, THEN record it as a `choice` unknown. A `scenario`
+needs a covering `spec` and no code. The condition binds
 only when `skills/_shared/actor-subject-compatibility.md` returned `yes`;
 otherwise the conductor drops the instrument and reports the required version once.
 
@@ -211,9 +210,8 @@ Sequencing rules:
     describe instrument in callable mode to create the covering `spec` first.
 12. IF an instrument's upstream product is missing and its entry condition
     requires it, THEN invoke the producing instrument first.
-13. WHEN a capability meets the illustrate condition and code implements its
-    `spec`, sequence `sdd.illustrate` directly after that capability's
-    `sdd.design` and before `sdd.decompose`.
+13. WHEN a capability meets the illustrate condition, sequence `sdd.illustrate`
+    directly after that capability's `sdd.design` and before `sdd.decompose`.
 14. WHEN a `journey` on the topic exists and no `spec` covers the interaction,
     produce no `scenario`; the routing test between the pair is the covering
     `spec`, not the presence of any `spec`.
@@ -221,10 +219,7 @@ Sequencing rules:
     block, with `claims:` and the next instrument's gate, on the newest draft;
     move it at each gate close and remove it when the last instrument closes.
     A blocked gate keeps the block where the selection stopped.
-16. WHEN a capability meets the illustrate condition and no code implements its
-    `spec` yet, the conductor MUST NOT invoke `sdd.illustrate`; the selection
-    line names the `scenario` as due at `/archcore:review`.
-17. WHEN a claim changes a user path that no `spec` covers, invoke the path
+16. WHEN a claim changes a user path that no `spec` covers, invoke the path
     instrument before that capability's `sdd.design`, with or without a `prd`.
 
 ## Present-state entry

@@ -30,7 +30,8 @@ Positive:
 - The palette holds three commands, `init`, `plan`, and `review`, on every host; `test/structure/skills.bats` fails when a fourth `SKILL.md` appears.
 - A request that states a present fact reaches `decision.classify`, `decision.resolve`, `describe.read`, or `research.frame` from `/archcore:plan`, through one table.
 - `/archcore:review` asks the verdict of every draft `rfc` and of every draft `rnd` with a recorded Recommendation in its one confirmed batch, so an open choice has a closing step.
-- A `journey` is produced by the path instrument without a `prd`, and a `scenario` is written only after code implements its `spec`.
+- A `journey` is produced by the path instrument without a `prd`.
+- A `scenario` needs a covering `spec` and no code: `plan` writes it at `sdd.illustrate`, and `review` writes one for behavior that runs and has none.
 
 Negative:
 

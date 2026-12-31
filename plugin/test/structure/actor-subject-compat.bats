@@ -62,14 +62,14 @@ setup() {
     || fail "plan/SKILL.md does not load the actor-subject compatibility file"
 }
 
-@test "a scenario is written after the behavior runs, not at planning" {
+@test "a scenario needs a covering spec and no code, at planning or at review" {
   local routing flat_sdd
   routing=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | sed 's/  */ /g')
-  [[ "$routing" == *'WHEN a capability meets the illustrate condition and no code implements its `spec` yet, the conductor MUST NOT invoke `sdd.illustrate`'* ]] \
-    || fail "the conductor can write a scenario before the code exists"
-  [[ "$routing" == *'A `scenario` is written only after the behavior runs'* ]] || fail "the illustrate condition lost the after-code rule"
+  [[ "$routing" == *'A `scenario` needs a covering `spec` and no code.'* ]] || fail "the illustrate condition ties a scenario to code"
+  [[ "$routing" == *'13. WHEN a capability meets the illustrate condition, sequence `sdd.illustrate` directly after'* ]] \
+    || fail "the conductor does not sequence sdd.illustrate at planning"
   flat_sdd=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/tracks/sdd.md" | sed 's/  */ /g')
-  [[ "$flat_sdd" == *'or no code implements the designed `spec` yet'* ]] || fail "sdd.illustrate lost its after-code skip"
+  [[ "$flat_sdd" != *'no code implements'* ]] || fail "sdd.illustrate skips when no code exists"
   grep -F -q 'A user-facing behavior the change implemented under a covering `spec`' "$PLUGIN_ROOT/skills/_shared/durable-context-selection.md" \
     || fail "review does not select a scenario for implemented user-facing behavior"
 }

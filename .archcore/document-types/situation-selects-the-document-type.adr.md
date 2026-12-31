@@ -32,14 +32,14 @@ Positive:
 - [expected] An open choice is recorded as an `rfc` instead of a draft `adr`; the baseline is 19 of 57 draft `adr` documents with open-choice wording on 2026-12-31.
 - [expected] A choice that waits for a missing fact is recorded as an `rnd` instead of a task inside a `plan`; the baseline is 2 of 46 `plan` documents related to an `rnd` or a `research`.
 - [expected] A `journey` no longer waits for a `prd`; the baseline is 4 `journey` documents against 132 `spec` documents.
-- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,198), per `tool-descriptions-fit-the-host-cap.adr`.
+- Every situation line sits inside the first 2,048 UTF-16 units of the description (the last one ends at unit 1,196), per `tool-descriptions-fit-the-host-cap.adr`.
 
 Negative:
 
 - [expected] More documents per task on the direct write path; no measurement exists yet.
 - The description lost the core-section lines of `doc`, `idea`, `research`, `task-type`, and `cpat` to stay inside the 24,000-byte `tools/list` budget (24,277 bytes before the cut); the template returned for an omitted `content` still carries them.
 - Every project that carries block v4 receives the outdated-block advisory until `archcore instructions install` runs.
-- A `scenario` is described as written after the behavior runs, so a planning session no longer has a reason to create one from the tool description alone.
+- A `scenario` is described as flows and examples of one linked `spec`, written when a user sees the behavior; it needs the `spec` and no code, at planning or at review.
 
 ## Superseded when
 

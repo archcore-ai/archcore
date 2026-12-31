@@ -25,10 +25,10 @@ The plugin needs the Archcore CLI on `PATH` (`archcore --version`). The hook lau
 | Command | Arguments | Instrument |
 | --- | --- | --- |
 | `/archcore:init` | `[import\|refresh] [path or domain]` | First-day seed, host wiring, conversion of instruction files and ADR folders |
-| `/archcore:plan` | `[topic]` | The documents a later reader needs: none for a small fix, a plan, specs, a PRD, research, or requirement levels an obligation names. Also a present fact given to the command: a rule, ADR, or RFC, a description of code, a procedure, a report, or one external material as evidence |
-| `/archcore:review` | `[free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']` | Branch review, staleness, full audit, feature closeout, durable-context capture, the verdict on each open choice, the `scenario` of user-facing behavior that now runs |
+| `/archcore:plan` | `[topic]` | The documents a later reader needs: none for a small fix, a plan, specs with a `scenario` for user-facing behavior, a PRD, research, or requirement levels an obligation names. Also a present fact given to the command: a rule, ADR, or RFC, a description of code, a procedure, a report, or one external material as evidence |
+| `/archcore:review` | `[free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']` | Branch review, staleness, full audit, feature closeout, durable-context capture, the verdict on each open choice, the `scenario` of user-facing behavior that runs and has no `scenario` yet |
 
-`plan` and `review` take free text; no first word is a mode. `plan` opens a document and `review` closes what is open; between the two, the agent writes a document with `create_document`, and the situation selects its type. Each one reads the request, open drafts, accepted documents, the branch, and the code before it selects a track. A gate picks the document type unless the subject names it with a leading type slug. Every gate skips itself when an existing document covers it, except for a type the subject names; an invocation asks at most five questions; a draft document carries the track state, so an interrupted flow resumes later.
+`plan` and `review` take free text; no first word is a mode. `plan` opens a document and `review` closes what is open; between the two, the agent writes a document with `create_document`, and the situation selects its type. Each command reads the request, open drafts, accepted documents, the branch, and the code before it selects a track. A gate picks the document type unless the request names a type: a leading type slug, or a slug in backticks. Every gate skips itself when an existing document covers it, except for a type the subject names; an invocation asks at most five questions; a draft document carries the track state, so an interrupted flow resumes later.
 
 The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-command-grammar.adr`). Write the plain-language form instead:
 
@@ -38,7 +38,7 @@ The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-comma
 | `/archcore:plan sources <topic>` | `/archcore:plan the product requirements of <topic>` — a `prd` with Stakeholders and Operational Concept; write "market research for <topic>" for a `research` |
 | `/archcore:plan iso <topic>` | `/archcore:plan trace the requirements of <topic> for <obligation>` |
 | `/archcore:plan research <topic>` | unchanged: a leading `research` asks for the type `research`; write "compare the alternatives for <topic>" for an `rnd` |
-| `/archcore:document <subject>` | `/archcore:plan <subject>`, or the same sentence with no command; the `document` command was removed on 2026-12-31 (`plan-opens-review-closes.adr`) |
+| `/archcore:document <subject>` | `/archcore:plan <subject>`, or the same sentence with no command; the `document` command was removed after v0.19.2 (`plan-opens-review-closes.adr`) |
 | `/archcore:document decision <subject>` | `/archcore:plan we decided <subject>` |
 | `/archcore:document code <subject>` | `/archcore:plan how <subject> works` |
 | `/archcore:document research <one external material>` | `/archcore:plan file <material> as evidence`; a leading `research` produces `research`, not `evidence` |
@@ -49,7 +49,7 @@ The mode words were retired on 2026-10-16 (`context-driven-routing-beneath-comma
 
 Market research produces a `research` document. Traced requirements go into the `prd` Constraints and Compliance section and a `spec` per capability. The seven ISO and acquisition types (`mrd`, `brd`, `urd`, `brs`, `strs`, `syrs`, `srs`) are legacy: existing documents stay readable, and a request that names one still creates it.
 
-A retired word at the head of a request is plain topic text: the command reads it as wording and prints no notice. The `research` and `evidence` types need CLI v0.8.3 or later; an older CLI falls back to `rnd` and reports the version.
+A retired word at the head of a request is plain topic text: the command reads it as wording and prints no notice. The removed `document` command no longer runs; type the form in the right column. The `research` and `evidence` types need CLI v0.8.3 or later; an older CLI falls back to `rnd` and reports the version.
 
 ### Another project
 
@@ -91,7 +91,7 @@ make test-copilot-smoke  # skips without the copilot CLI
 Rules of the tree:
 
 - Executable code under `bin/` is POSIX sh and passes ShellCheck. No Go, no bundled CLI, no download-on-first-use.
-- A fifth top-level command needs an ADR; flow logic goes into the gated track layer under `skills/_shared/tracks/`.
+- A fourth top-level command needs an ADR; flow logic goes into the gated track layer under `skills/_shared/tracks/`.
 - Every hooks config is enrolled in `test/structure/host-coverage-matrix.bats`.
 - Skills perform every `.archcore/` write through an MCP tool.
 

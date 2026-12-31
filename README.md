@@ -123,10 +123,10 @@ The documents stay in your repo, in `.archcore/`. Details: [privacy](https://arc
 | When | Command | What you get |
 | --- | --- | --- |
 | Before you build | `/archcore:plan [your feature]` | A spec, examples, and tasks, sized to the change |
-| As you go | a plain sentence, no command | The agent records the decision, the open choice, or the source right then |
+| As you go | a plain sentence, no command | The agent records the decision, the open choice, or the outside source a claim rests on |
 | Before merge | `/archcore:review` | The branch checked against the documents, with the side that is wrong |
 
-Use the two commands together on one change, or use one alone. The slash commands run in Claude Code, Cursor, Codex CLI, and GitHub Copilot. In OpenCode, they are `/archcore-plan` and `/archcore-review`. In every connected agent, a plain sentence works too.
+Use the two commands together on one change, or use one alone. The slash commands run in Claude Code, Cursor, Codex CLI, and GitHub Copilot. In OpenCode the names use a hyphen: `/archcore-init`, `/archcore-plan`, `/archcore-review`. In every connected agent, a plain sentence works too.
 
 ### Plan: the agent builds from documents, not from a chat message
 
@@ -134,7 +134,7 @@ Use the two commands together on one change, or use one alone. The slash command
 /archcore:plan [your feature]
 ```
 
-`/archcore:plan` reads the repo and the existing documents first. Then it asks you only what it cannot find there. You never choose a template or a mode: plan creates only the documents that the change needs.
+`/archcore:plan` reads the repo and the existing documents first. Then it asks you only what it cannot find there. You never choose a template or a mode: plan creates only the documents that the change needs. If you name a document type in the request, plan writes exactly that type.
 
 | The change | What plan prepares |
 | --- | --- |
@@ -144,6 +144,8 @@ Use the two commands together on one change, or use one alone. The slash command
 | A sequenced migration | A plan |
 | One new capability | A spec and a plan |
 | Several capabilities | A PRD, one spec per capability, and a plan |
+| An investigation before the work | A research document |
+| A comparison of alternatives | A short investigation that ends in a recommendation |
 
 <details>
 <summary>Risks, examples, and larger work</summary>
@@ -158,17 +160,22 @@ The agent then implements from the spec, the examples, and the tasks. The open q
 
 ```text
 We chose [X] over [Y] because [reason].
-/archcore:plan how [module] works
+We have not chosen between [A] and [B] yet.
+This limit comes from [vendor page].
 ```
 
-Between plan and review you need no command. When you settle a choice, the agent records it. When a choice is still open, or it waits for a fact nobody has yet, the agent records that too, as a draft. The situation selects the document type, not you.
+Between plan and review you need no command. When you settle a choice, the agent records the decision. When a choice is still open, the agent records a proposal with the options. When a choice waits for a fact nobody has yet, the agent records a short investigation that ends in a recommendation. When a claim rests on one outside source, the agent records that source. The situation selects the document type, not you.
+
+```text
+/archcore:plan how [module] works
+```
 
 `/archcore:plan` also takes a present fact: a decision, a team standard, how a module works, a how-to, or a finished report. It reads the code, checks that the document does not exist yet, and links the new document to the related ones.
 
 <details>
 <summary>Statuses and follow-up documents</summary>
 
-A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks each document against the code, and asks for the verdict on each open choice.
+A decision can also produce the rule and the guide that follow from it. A decision or constraint you settled starts `accepted`; every other document starts `draft`. Review checks the documents that cover the branch against the code, and asks for the verdict on each open choice.
 
 </details>
 
@@ -183,12 +190,16 @@ When documents cover the change, `/archcore:review` compares the branch with the
 - `code-wrong`: the code breaks a document that still stands. Fix the code.
 - `spec-wrong`: the document is out of date. Fix the document.
 
+Review also closes what is open. It asks your verdict on each open proposal and each finished investigation, removes finished plans, and offers to accept the drafts the code now confirms.
+
 <details>
 <summary>Plans, and changes no document covers</summary>
 
 When a plan covers the branch, review checks its tasks and closes the plan when the work is done.
 
-When no document covers the change, review still checks the branch against the decisions and rules the project has. For user-facing behavior that now runs, review writes the examples in Given/When/Then form. Review also offers to record what the change leaves for a later reader.
+When a spec covers user-facing behavior that runs and has no examples yet, review writes them in Given/When/Then form.
+
+When no document covers the change, review still checks the branch against the decisions and rules the project has. Review also offers to record what the change leaves for a later reader.
 
 </details>
 
@@ -196,7 +207,7 @@ When no document covers the change, review still checks the branch against the d
 
 ## What you get
 
-Each command leaves plain Markdown in `.archcore/`, versioned with the code it describes. The document type is in the filename.
+Each command and each recorded sentence leaves plain Markdown in `.archcore/`, versioned with the code it describes. The document type is in the filename.
 
 ```text
 .archcore/

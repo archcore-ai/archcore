@@ -97,7 +97,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 - Constraint: behavior 29 takes precedence over behavior 18: `plan research <one external material>` produces `research`; a request that asks to file the material as evidence produces `evidence`.
 - Constraint: a no-argument `review` reviews the current branch boundary and never reports a project health dashboard; it resumes no draft, because the review-side tracks keep no state block.
 - Constraint: a `journey` is produced on `plan` by the path instrument of the conductor, with or without a `prd`, or on the Named type path when the request names `journey`; `sdd.require` produces no `journey`.
-- Constraint: a `scenario` is written only after code implements its covering `spec`: `sdd.illustrate` on `plan` skips when no such code exists, and `review` writes the `scenario` afterwards through the durable-context selection.
+- Constraint: a `scenario` needs a covering `spec` and no code: `plan` writes it at `sdd.illustrate` after `sdd.design`, and `review` writes one through the durable-context selection for behavior that runs and has no `scenario`.
 - Constraint: the actor-subject types bind only when the engine gate in @plugin/plugins/archcore/skills/_shared/actor-subject-compatibility.md returns `yes`.
 - Invariant: every one of the 23 document types is producible through at least one command path when the engine supports the vocabulary.
 - Invariant: category is computed from the document type; no command asks the user to select a category.

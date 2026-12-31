@@ -1,7 +1,7 @@
 # Scenario Content Contract
 
 Plugin runtime asset. Loaded by skills creating scenarios: `plan` (the illustrate
-instrument at `sdd.illustrate`, once the behavior runs) and `review` (the describe track, after the code lands). Companion to
+instrument at `sdd.illustrate`) and `review` (the describe track). Companion to
 `skills/_shared/spec-contract.md`, `skills/_shared/journey-contract.md`, and
 `skills/_shared/precision-rules.md`. Engine gate: `skills/_shared/actor-subject-compatibility.md`.
 
