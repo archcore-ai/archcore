@@ -43,9 +43,9 @@ READ: search_documents first. If empty, read near_misses; use fewer words.
 
 WRITE: Archcore tools only. Search for duplicates first. If the user's change makes a local document wrong, accepted or not, correct it without asking. Set accepted only what the user settled or confirmed. Remove finished committed plans; ask before other removals. init_project only on request. For another project, pass project=<its absolute root>.
 
-TYPES: see create_document. rnd closes on a recommendation; research on scope coverage. evidence records one external material. A spec line obligates a component with a modal; a scenario step takes the actor as subject and illustrates an existing spec; a journey is a user path no spec covers yet.
+TYPES: see create_document. rnd closes on a recommendation; research on scope coverage. evidence records one external material. A spec line obligates a component with a modal; a scenario step takes the actor as subject and illustrates a spec; a journey is a user path no spec covers yet.
 
-RELATIONS: related, implements, extends, depends_on (structural); supports, contradicts (evidential: material → the claim it backs or disputes); supersedes (temporal: newer → older). scenario depends_on spec; scenario implements journey; journey related prd.`
+RELATIONS: related, implements, extends, depends_on (structural); supports, contradicts (evidential: material → the claim it backs or disputes); supersedes (temporal: newer → older). scenario depends_on spec; spec or scenario implements journey; journey related prd.`
 
 // buildInstructions returns the MCP server instructions: the context address
 // first, then the notices for mounted globals, globals not on disk, and a

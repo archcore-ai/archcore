@@ -149,8 +149,8 @@ leads with the slug `research` asks for the type `research`.' "$conductor" || [[
   local skill
   grep -Fq 'skills/_shared/research-compatibility.md' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "missing phrase: skills/_shared/research-compatibility.md"; return 1; }
   grep -Fq 'before the first document search' "$COMPAT" || { fail "missing phrase: before the first document search"; return 1; }
-  grep -Fq 'return `needs-vocabulary-probe` to the caller' "$COMPAT" || { fail "missing phrase: needs-vocabulary-probe branch in compatibility contract"; return 1; }
-  grep -Fq 'needs-vocabulary-probe' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan/SKILL.md has no no-shell branch"; return 1; }
+  grep -Fq 'read the `type` values of `create_document` in this session' "$COMPAT" || { fail "missing phrase: no-shell branch in compatibility contract"; return 1; }
+  grep -Fq 'If this session has no shell tool, read the `type`' "$PLUGIN_ROOT/skills/plan/SKILL.md" || { fail "plan/SKILL.md has no no-shell branch"; return 1; }
   grep -Fq 'one external material to file as `evidence`' "$COMPAT" || { fail "missing phrase: one external material to file as evidence"; return 1; }
   grep -Fq 'exit without a document write' "$COMPAT" || { fail "missing phrase: exit without a document write"; return 1; }
   grep -Fq 'exit without rewriting or converting' "$COMPAT" || { fail "missing phrase: exit without rewriting or converting"; return 1; }

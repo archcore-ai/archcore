@@ -11,8 +11,11 @@ Plan future work from the project context. Context resolution
 claims, unknowns, hazards, and authority; the conductor
 (`skills/_shared/delta-routing.md`) selects the documents a later reader needs;
 instruments produce them. A request that states a present fact — a decision, existing code, a supplied
-report or material — enters the decision, describe, or research track through the
-Present-state entry of the same file. Reads cover all three categories: vision supplies intent and
+report or material, or a user path — enters its track or the path instrument through the
+Present-state entry of the same file. A user path that no `spec` covers, and that
+this run designs no single `spec` for, is a `journey`, even when the team agreed on it: agreement sets the status, not the type. A
+`journey` or `prd` is `accepted` only when the user's words say the team agreed;
+"we will change", "new path", or "the goal is" with no such words is a `draft`. Reads cover all three categories: vision supplies intent and
 resumption targets, knowledge supplies constraints, experience supplies
 precedent.
 
@@ -22,6 +25,7 @@ precedent.
 - "Upgrade the HTTP client across three services with a coordinated rollout" → a `plan` alone
 - "Plan the notifications platform" → a `prd`, one `spec` per capability, one `plan`
 - A request whose claims pass no document-need test → no document; implement directly
+- "The team agreed on a new path for the user; no spec covers it" → `journey` with status `accepted`, not a `spec`
 - "I need market research before we plan" → `research`
 - "We must trace these requirements for the auditor" → the `prd` Constraints and Compliance section, and a `spec` per capability
 - Former wording `sources <topic>` or `iso <topic>` → `sdd.require` (`skills/_shared/tracks/sdd.md`): `sources` fills the `prd` sections Stakeholders and Operational Concept; `iso` fills Constraints and Compliance and adds a `spec` per capability. One report line names the `prd` sections that received the requirements.
@@ -56,7 +60,7 @@ Apply in this order:
 | No arguments, a clear request in the session or one unfinished plan | Offer a start menu of at most four items, each with the evidence that names it, the recommended item first |
 | No arguments and no reliable signal | Ask one question — what outcome to plan; a dirty branch alone is not a target |
 | The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`, per `explicit-type-request-wins.adr`; a leading `research` requests the type `research` |
-| The request states a present fact: a settled or proposed decision, a verdict on an `rfc`, existing code to describe, a supplied report or material | Context resolution, then the Present-state entry of `skills/_shared/delta-routing.md` |
+| The request states a present fact: a settled or proposed decision, a verdict on an `rfc`, existing code to describe, a supplied report or material, a user path to record with no request to plan or build it | Context resolution, then the Present-state entry of `skills/_shared/delta-routing.md` |
 | Any other request | Context resolution, then Selection per `skills/_shared/delta-routing.md` |
 | A decision surfaces at a gate | Record it through the decision instrument (`skills/_shared/tracks/decision.md`), then return to the open gate |
 
@@ -83,18 +87,16 @@ its own condition 1 — a request or type naming `research` or `evidence`, a
 selection engaging the research instrument, or a grounding result of either type.
 Add `research` and `evidence` to the planning-moment filter below only when
 the probe returns `yes`; a topic search without a type filter finds documents
-of both types on every engine. If this skill has no shell tool, use the probe
-result the host supplied; if none was supplied, report `needs-vocabulary-probe`
-with the helper path and stop before the first MCP call that names either type.
+of both types on every engine. If this session has no shell tool, read the `type`
+values of `mcp__archcore__create_document` instead: a listed type counts as `yes`.
 
 The actor-subject probe (`skills/_shared/actor-subject-compatibility.md`) runs
 under its own condition 1 — a request naming `scenario` or `journey`, a selection
-engaging the illustrate instrument, or a grounding result of either type — and
+engaging the path or illustrate instrument, or a grounding result of either type — and
 adds both types to the filter below only when it returns `yes`. The same
-no-shell rule applies: report `needs-vocabulary-probe` and stop before the first
-MCP call that names either type.
+no-shell rule applies.
 
-1. Search `.archcore/` with `mcp__archcore__search_documents` and `mcp__archcore__list_documents` across all three categories. Pass a planning-moment type filter — for example `types=["idea", "prd", "plan", "spec", "rnd", "rfc", "adr", "rule", "doc", "guide", "task-type", "cpat"]` — and add `"scenario"`, `"journey"` when the actor-subject probe returned `yes` — instead of relying on the global type ranking. Do not exclude a category from reads.
+1. Search `.archcore/` with `mcp__archcore__search_documents` and `mcp__archcore__list_documents` across all three categories. Pass a planning-moment type filter — for example `types=["idea", "prd", "plan", "spec", "rnd", "rfc", "adr", "rule", "doc", "guide", "task-type", "cpat"]` — and add `"scenario"`, `"journey"` when the actor-subject probe returned `yes` — instead of relying on the global type ranking. Do not exclude a category from reads. Then search the topic once more with no type filter: that search returns a recorded `journey` or `scenario` on every engine, and such a result starts the actor-subject probe. WHEN this run writes the `spec` for the path of a recorded `journey`, link them with `spec` `implements` `journey`, not `related`.
 2. WHEN a found document carries `implements`, `depends_on`, or `related` relations, pull the linked documents one hop via `mcp__archcore__list_relations` and `mcp__archcore__get_document`.
 3. WHEN a found draft on the topic carries an `archcore:track` state block, resume it per the resume rules in `skills/_shared/gate-contract.md` and `skills/_shared/delta-routing.md` instead of opening a new track.
 4. Read git state — current branch, recent commits, working tree — and the code areas the topic names. Record the concrete files and modules for Step 5, and note owner documents whose referenced paths changed after them — the staleness input to Selection.

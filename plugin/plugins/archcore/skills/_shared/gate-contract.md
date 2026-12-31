@@ -210,7 +210,7 @@ side file for this bookkeeping. Plan-backed imports follow the lifecycle above.
 1. WHEN a gate opens, the executing skill MUST evaluate `skip_when` before any other gate step, except at a gate that resume rule 7 selects.
 2. WHEN existing documents or the request text satisfy a gate's entry conditions, the executing skill MUST NOT treat that fact alone as a reason to skip the gate's elicitation checks.
 3. WHEN a gate produces a document, the executing skill MUST create it via `create_document` with `status: draft`; rule 3a names the exception.
-3a. WHEN the user stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled, the executing skill MUST create it with `status: accepted`. A trial or a doubt ("let's try", "maybe") and the agent's own inference are not settled.
+3a. WHEN the user stated the choice or constraint of an `adr`, `rule`, or `cpat` as settled, or said that the team agreed on the path of a `journey` or the outcome of a `prd`, the executing skill MUST create it with `status: accepted`. A trial or a doubt ("let's try", "maybe"), the agent's own inference, and a path or an outcome described with no word on agreement are not settled. A `prd` with an open blocking exit check stays `draft` until its gate closes.
 4. WHEN a gate produces a document, the executing skill MUST check the draft against Rules 1, 7, and 8 of `skills/_shared/precision-rules.md`.
 5. IF the draft departs from those rules, THEN the executing skill MUST report each departure as an advisory finding.
 6. IF an advisory exit check fails, THEN the executing skill MUST report the finding.

@@ -18,7 +18,7 @@ setup() {
   grep -F -q 'The minimum is CLI `0.8.4`' "$COMPAT" || fail "minimum version line missing"
   grep -F -q 'Scenario and journey require Archcore CLI 0.8.4; skipping actor-subject documents.' "$COMPAT" \
     || fail "fallback report sentence missing"
-  grep -F -q '`needs-vocabulary-probe`' "$COMPAT" || fail "no-shell sentinel missing"
+  grep -F -q 'values of `create_document` in this session' <<<"$(tr '\n' ' ' < "$COMPAT" | sed 's/  */ /g')" || fail "no-shell branch missing"
   grep -F -q 'never converts' "$COMPAT" || fail "no-conversion rule missing"
 }
 
@@ -60,6 +60,36 @@ setup() {
     || fail "a failed routing condition on a named type costs a question"
   grep -F -q 'skills/_shared/actor-subject-compatibility.md' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
     || fail "plan/SKILL.md does not load the actor-subject compatibility file"
+}
+
+@test "an agreed user path stays a journey until a spec covers it" {
+  local routing skill sdd
+  routing=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | sed 's/  */ /g')
+  skill=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/plan/SKILL.md" | sed 's/  */ /g')
+  sdd=$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/_shared/tracks/sdd.md" | sed 's/  */ /g')
+  sed -n '/^## Present-state entry/,/^## /p' "$PLUGIN_ROOT/skills/_shared/delta-routing.md" | grep -F -q '| path instrument, status per the Path chain |' \
+    || { fail "a stated agreement on a path has no present-state row"; return 1; }
+  [[ "$routing" == *'| Wanted, and nobody said the team agreed on it | `journey`, `draft` |'* ]] || { fail "a wanted path is not a draft journey"; return 1; }
+  [[ "$routing" == *'| Agreed, and no `spec` covers it | `journey`, `accepted` |'* ]] || { fail "an agreed path is not an accepted journey"; return 1; }
+  [[ "$routing" == *'IF this invocation also designs one `spec` that covers the whole path, THEN skip the path instrument'* ]] \
+    || { fail "a journey can restate the scenario of one spec"; return 1; }
+  [[ "$skill" == *'agreement sets the status, not the type'* ]] || { fail "the plan skill sends an agreed path to a spec"; return 1; }
+  [[ "$sdd" == *'`implements` → the `journey` whose path the spec covers'* ]] || { fail "sdd.design does not consume the journey"; return 1; }
+  [[ "$sdd" == *'an entry under Open Questions of the `journey` on the topic changes'* ]] || { fail "sdd.design ignores the open questions of the journey"; return 1; }
+  [[ "$sdd" == *'`journey` on the topic records the user path this capability serves'* ]] || { fail "a journey does not open sdd.design"; return 1; }
+  [[ "$skill" == *'search the topic once more with no type filter'* ]] || { fail "grounding filters a recorded journey out"; return 1; }
+  [[ "$skill" == *'`spec` `implements` `journey`, not `related`'* ]] || { fail "the plan skill leaves the journey link type open"; return 1; }
+  [[ "$skill" != *'needs-vocabulary-probe'* ]] || { fail "the plan skill stops when it has no shell"; return 1; }
+  [[ "$routing" == *'| User path that no `spec` covers, wanted or agreed | `journey` per the Path chain'* ]] || { fail "the owner table lost the journey"; return 1; }
+  [[ "$routing" == *'An agreed path is never recorded as an `accepted` `spec`'* ]] || { fail "an agreed path can become canon behavior"; return 1; }
+  grep -F -q 'an `accepted` `journey` that no `spec` `implements`' "$SHARED/tracks/actualize.md" || { fail "an uncovered agreed path is not reported"; return 1; }
+  grep -F -q 'neither does a covered `journey`' "$SHARED/tracks/closeout.md" || { fail "closeout asks to accept a journey it removes"; return 1; }
+  [[ "$skill" == *'a listed type counts as `yes`'*'The same no-shell rule applies.'* ]] || { fail "the actor-subject probe has no no-shell rule"; return 1; }
+  [[ "$(tr '\n' ' ' < "$SHARED/prd-contract.md")" == *'`status: accepted` when the user said the team agreed'* ]] || { fail "an agreed prd is not accepted"; return 1; }
+  local f
+  for f in journey prd; do
+    [[ "$(tr '\n' ' ' < "$SHARED/$f-contract.md")" == *'when the user said the team agreed'* ]] || { fail "$f-contract.md disagrees with rule 3a"; return 1; }
+  done
 }
 
 @test "a scenario needs a covering spec and no code, at planning or at review" {

@@ -172,7 +172,8 @@ not apply on this track.
   - budget: 1 — one list for every draft document in scope, one strikable line
     per document: filename, title, verify verdict, recommended answer "accept";
     a `scenario` line also names that scenario's readiness result from
-    `closeout.verify`. A draft the exit checks below exclude gets no line.
+    `closeout.verify`. A draft the exit checks below exclude gets no line,
+    and neither does a covered `journey`: `closeout.discharge` offers its removal.
 - Produces: none — the gate updates the status field via `update_document`;
   it creates no document.
 - Exit checks:
