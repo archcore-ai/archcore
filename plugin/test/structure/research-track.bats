@@ -74,7 +74,7 @@ gate_text() {
   local prose
   prose=$(tr '\n' ' ' < "$TRACK")
   [[ "$prose" == *'when a claim falls if the material is wrong'*'Any one is enough'* ]] || { fail "a claim that falls with its material is not enough for evidence"; return 1; }
-  [[ "$prose" == *'Fix `evidence` also when the request or the selection supplies one external material'* ]] || { fail "a selected evidence falls through to research"; return 1; }
+  [[ "$prose" == *'Fix `evidence` also when the request or the selection supplies one external material and no investigation, and the request names no type and no pending choice.'* ]] || { fail "a selected evidence falls through to research"; return 1; }
   [[ "$prose" == *'two documents rely on it'* ]] || { fail "missing phrase: two documents rely on it"; return 1; }
   [[ "$prose" == *'contradiction involves it'* ]] || { fail "missing phrase: contradiction involves it"; return 1; }
   [[ "$prose" == *'newer material supersedes it'* ]] || { fail "missing phrase: newer material supersedes it"; return 1; }

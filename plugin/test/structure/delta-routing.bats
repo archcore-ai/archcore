@@ -210,6 +210,16 @@ ROWS
     || fail "a hotspot hint still suggests a task-type"
   ! grep -F -q 'The `task-type` offer' "$SHARED/tracks/sdd.md" \
     || fail "the sdd track still points at a task-type offer"
+  grep -F -q 'and a `guide` for a repeated procedure.' "$SHARED/durable-context-selection.md" \
+    || fail "capture wording gives no guide for a repeated procedure"
+  grep -F -q '| A repeatable operation, where order matters |' "$SHARED/durable-context-selection.md" \
+    || fail "the guide signal row names one actor"
+  grep -F -q "The actor of a procedure's steps does not change its type" "$SHARED/tracks/describe.md" \
+    || fail "describe.md lets the actor decide the type"
+  ! grep -E -q 'agent.*(→|routes to) `task-type`' "$SHARED/guide-contract.md" \
+    || fail "guide-contract.md sends an agent procedure to task-type"
+  grep -F -q 'a `task-type` draft only under a named type' "$PLUGIN_ROOT/skills/review/SKILL.md" \
+    || fail "review writes a task-type under capture wording"
   grep -F -q -- '- `rule`, `adr`, `rfc` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
     || fail "a selected rule has no write route"
   grep -F -q -- '- `evidence` → `skills/_shared/tracks/research.md` at `research.gather`' "$SHARED/durable-context-selection.md" \

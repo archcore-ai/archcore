@@ -64,7 +64,7 @@ that exit.
 3. On a supported engine, include `research`, `evidence`, `rnd`, `idea`, and `prd` in the duplicate check.
 4. On an older engine, use `rnd`, `idea`, and `prd` in the duplicate check.
 5. If a result is global, load `skills/_shared/globals.md`.
-6. If the request is an explicit `evidence` entry, or names `rnd` or `research` as an explicit type request per `skills/_shared/gate-contract.md`, Entry terms, fix the artifact type to that type, subject to the compatibility fallback. Fix `evidence` also when the request or the selection supplies one external material and no investigation. A request that leads with the slug `research` requests the type `research`, even when it names candidates or supplies one external material.
+6. If the request is an explicit `evidence` entry, or names `rnd` or `research` as an explicit type request per `skills/_shared/gate-contract.md`, Entry terms, fix the artifact type to that type, subject to the compatibility fallback. Fix `evidence` also when the request or the selection supplies one external material and no investigation, and the request names no type and no pending choice. A request that leads with the slug `research` requests the type `research`, even when it names candidates or supplies one external material.
 7. Otherwise, if the request names a pending decision or a set of candidates to choose between, select `rnd`; a supplied report that ends in a recommendation names a pending decision.
 8. Otherwise, select `research`.
 9. Record the artifact type in the artifact's `artifact_type` state field per `skills/_shared/gate-contract.md`.
