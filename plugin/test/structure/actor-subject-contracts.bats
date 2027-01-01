@@ -113,6 +113,12 @@ has_section() {
     || fail "describe.read does not record feature files as evidence"
   grep -F -q 'skills/_shared/scenario-contract.md' "$track" || fail "describe.md does not reference the scenario contract"
   grep -F -q 'never copies a feature file into `.archcore/`' "$track" || fail "describe.md lacks the no-copy rule"
+  [[ "$(tr '\n' ' ' < "$track" | tr -s ' ')" == *'For a `scenario`, a covering `spec` is no owner, here and in rule 3'*'a covering `spec` alone never skips a `scenario`'* ]] \
+    || fail "a covering spec can swallow a scenario"
+  grep -F -q 'when no `scenario` of that behavior `depends_on` it yet |' "$SHARED/durable-context-selection.md" \
+    || fail "review drops a scenario because the spec has another one"
+  grep -F -q 'For a `scenario`, Owner selection in `skills/_shared/tracks/describe.md` decides which document is an owner.' "$SHARED/durable-context-selection.md" \
+    || fail "the five-row merge can fold a scenario into a spec"
 }
 
 @test "closeout.verify reports readiness and coverage as advisory and never executes an example" {

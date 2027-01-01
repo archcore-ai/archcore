@@ -28,8 +28,8 @@ One term per concept. Do not introduce synonyms.
 - **hazard** — one evidenced risk: trigger → consequence → required check →
   owner of the check.
 - **document need** — a future reader task that no existing document serves.
-- **operational procedure** — a human-performed sequence the change introduces:
-  install, migrate, operate, or verify steps.
+- **operational procedure** — a sequence the change introduces for a human or an
+  agent to perform: install, migrate, operate, or verify steps.
 
 The retired route names (`null`, `decision`, `amendment`, `capability`,
 `umbrella`), the size labels `S`–`XL`, and the Δ, Π, M, and R fields are not
@@ -85,7 +85,7 @@ Run after context resolution, before any question and any document creation:
 | A market fact about the outside world | `research` through the research instrument |
 | A business or user source question beyond one contract | `prd` — its Stakeholders and Operational Concept sections |
 | A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
-| A repeatable human operation the work introduces | `guide` |
+| A repeatable operation the work introduces | `guide` |
 
 Selection rules:
 
@@ -112,7 +112,7 @@ One row per CLI type. `type-balance.bats` checks this table against
 | `scenario` | illustrate, describe | a capability that meets the illustrate condition | `closeout.verify` readiness | `accepted` after a reader confirms its examples |
 | `journey` | path, present-state entry | user path that no `spec` covers, wanted or agreed | `sdd.design`, `sdd.illustrate` | `closeout.discharge` removes it when a covering `spec` and its `scenario` exist |
 | `plan` | decompose | two or more dependent tasks, a coordination need, or a handoff | the executing agent, `closeout.verify` | `closeout.discharge` removes it; review removes a hung plan |
-| `guide` | runbook, describe | a repeatable human operation | the operator | actualize amends it on drift |
+| `guide` | runbook, describe | a repeatable operation | the operator | actualize amends it on drift |
 | `adr` | decision | settled choice over a named alternative | review verdicts, code citations | a newer `adr` `supersedes` it |
 | `rfc` | decision | open choice the owner has not made | decision resolution | the review batch asks its verdict; the resolving `adr` `extends` it |
 | `rule` | decision | constraint on future work | pre-write injection, review verdicts | a newer `rule` `supersedes` it, or status `rejected` |
@@ -261,6 +261,7 @@ Entry rules:
 
 WHEN the first word of the subject is a kernel document type slug, or the subject writes a slug in
 backticks, the named type wins over routing (`explicit-type-request-wins.adr`).
+`plan` is also a verb, so only `plan:` or `plan` in backticks names that type.
 A slug elsewhere in plain topic text names no type here; inside a track the gate
 contract's naming rule still applies. When two slugs qualify, the
 first one wins.

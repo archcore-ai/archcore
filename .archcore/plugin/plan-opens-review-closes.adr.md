@@ -38,7 +38,7 @@ Negative:
 - The `plan` description carries the former `document` trigger phrases and holds 1,011 of the 1,024 characters the Agent Skills limit allows, so a new trigger phrase needs an old one removed.
 - A host that auto-invokes a skill for "we decided" now loads `plan`, whose name does not describe that request. [expected]
 - The `/archcore:document` command stops working for a user who typed it; the plugin README maps each retired form to `/archcore:plan`.
-- The durable-context selection of `review` no longer proposes a `cpat` or a `task-type`; either type needs capture wording or a named type.
+- The durable-context selection of `review` no longer proposes a `cpat` or a `task-type`; a `cpat` needs capture wording or a named type, and a `task-type` needs a named type.
 
 ## Superseded when
 

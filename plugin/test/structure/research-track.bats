@@ -73,6 +73,8 @@ gate_text() {
 @test "source promotion and explicit evidence exception remain bounded" {
   local prose
   prose=$(tr '\n' ' ' < "$TRACK")
+  [[ "$prose" == *'when a claim falls if the material is wrong'*'Any one is enough'* ]] || { fail "a claim that falls with its material is not enough for evidence"; return 1; }
+  [[ "$prose" == *'Fix `evidence` also when the request or the selection supplies one external material and no investigation, and the request names neither `rnd` nor `research`, and no pending choice.'* ]] || { fail "a selected evidence falls through to research"; return 1; }
   [[ "$prose" == *'two documents rely on it'* ]] || { fail "missing phrase: two documents rely on it"; return 1; }
   [[ "$prose" == *'contradiction involves it'* ]] || { fail "missing phrase: contradiction involves it"; return 1; }
   [[ "$prose" == *'newer material supersedes it'* ]] || { fail "missing phrase: newer material supersedes it"; return 1; }
@@ -84,7 +86,9 @@ gate_text() {
   local gather
   gather=$(gate_text gather)
   [[ "$gather" == *'type: evidence — only on promotion or explicit material entry; otherwise no new document'* ]] || { fail "missing phrase: type: evidence — only on promotion or explicit material entry"; return 1; }
-  grep -Fq 'Promote a material to `evidence` only when two' "$TRACK" || { fail "missing phrase: Promote a material to evidence only when"; return 1; }
+  grep -Fq 'Promote a material to `evidence` only when a' "$TRACK" || { fail "missing phrase: Promote a material to evidence only when"; return 1; }
+  [[ "$(gate_text frame)" == *'Also skip when the request or the selection supplies one external material'*'or the request or the selection supplies one external material'*'none when the request or the selection supplies one external material'* ]] \
+    || { fail "frame does not take a selected material"; return 1; }
 }
 
 @test "frame reuses a complete artifact except on redo, refresh, or extend" {

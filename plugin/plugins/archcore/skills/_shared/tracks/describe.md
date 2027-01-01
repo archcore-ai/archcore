@@ -28,7 +28,10 @@ unit the user authorized in its durable-context preview
 Apply before the type heuristics, with the `describe.read` evidence in hand:
 
 1. Select a present-state owner first: an existing document that covers the
-   subject takes the update; a new document is the exception.
+   subject takes the update; a new document is the exception. For a
+   `scenario`, a covering `spec` is no owner, here and in rule 3: only a
+   `scenario` of the same behavior that already `depends_on` that `spec` takes
+   the update.
 2. WHEN a README, a code comment, or a test name next to the subject already
    answers the reader's question, create no document and name that source in
    the closing report. A request to document the subject does not override
@@ -38,7 +41,7 @@ Apply before the type heuristics, with the `describe.read` evidence in hand:
    fact the code cannot say: the reason behind a choice or a rejected
    alternative, a constraint no linter or test enforces, knowledge from
    production or an environment the repository does not reproduce, a
-   contract clause no test covers, or a human procedure absent from scripts
+   contract clause no test covers, or a procedure absent from scripts
    and README. Tag each gathered fact `code-says` with its `@path` or
    `code-cannot-say` with its kind; with no `code-cannot-say` fact and no
    dependent of the subject's behavior, create nothing and report "the code
@@ -56,8 +59,7 @@ hand; settled at `describe.draft`.
 |---|---|
 | Behavior others rely on — an API, interface, schema, or protocol boundary, or a feature/subsystem with states, field-driven rules, and invariants | `spec` |
 | Reference data that a path cannot explain — a registry, glossary, or lookup table | `doc` |
-| A procedure a human performs — install, release, recover, operate | `guide` |
-| A procedure an agent repeats, with an evidenced step order | `task-type` |
+| A repeatable procedure — install, release, recover, operate | `guide` |
 | An actor-subject flow of existing behavior with examples that illustrate a covering `spec`, or several for a flow that crosses contracts | `scenario` beside the `spec`, `depends_on` → each covering `spec` |
 | The subject text names a type this track produces — `spec`, `doc`, `guide`, `task-type`, or `scenario` | that type; the type question does not fire |
 | A module described comprehensively ("document everything about X") | `guide`, plus `spec` when others rely on the module's behavior, plus `doc` when the evidence includes reference material (a registry, glossary, or lookup). [assumption] The v1 flow also created an `adr` for this row; a settled decision surfaced by the evidence now routes to the decision track. |
@@ -65,8 +67,8 @@ hand; settled at `describe.draft`.
 `doc` is never a fallback type. WHEN no row matches after the one type question
 at `describe.draft`, select `spec` when others rely on the subject's behavior;
 otherwise create no document and report that the code and its comments are the
-owner. The procedure rows follow the actor of the steps: a human actor gives a
-`guide`, an agent actor gives a `task-type`.
+owner. The actor of a procedure's steps does not change its type: a human and
+an agent procedure are both a `guide`.
 
 The `scenario` row binds only when `skills/_shared/actor-subject-compatibility.md`
 returned `yes`; the executing skill composes it per
@@ -99,7 +101,7 @@ explicitly takes the Named type path of that file instead of this track.
 
 - Purpose: Settle the document type — `spec`, `doc`, `guide`, `task-type`, or `scenario` — and compose the draft from the gathered evidence.
 - Entry conditions:
-  - skip_when: a non-global document found at `describe.read` already covers the subject — update that document via `update_document` instead of creating a duplicate. WHEN the covering document's claims conflict with the code, label each conflict per `skills/_shared/verdict-contract.md`, apply a `spec-wrong` update and report it, ask the user only about an authority conflict, and report a `code-wrong` conflict without writing. [assumption] Ported from the v1 duplicate-prevention step, which did not state the update path.
+  - skip_when: a non-global document found at `describe.read` already covers the subject as its owner per Owner selection — update that document via `update_document` instead of creating a duplicate; a covering `spec` alone never skips a `scenario`. WHEN the covering document's claims conflict with the code, label each conflict per `skills/_shared/verdict-contract.md`, apply a `spec-wrong` update and report it, ask the user only about an authority conflict, and report a `code-wrong` conflict without writing. [assumption] Ported from the v1 duplicate-prevention step, which did not state the update path.
   - Evidence from `describe.read` or from the request covers the subject's files, entry points, and behavior.
 - Elicitation knobs:
   - trigger: the type heuristics above match no single type.

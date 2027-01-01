@@ -95,7 +95,7 @@ setup() {
 | Settled choice, with a rejected alternative named in the request or evidence | `adr` |
 | Two or more dependent tasks, a coordination need, or a handoff | `plan` |
 | A formal traceability or compliance obligation named in the request or accepted canon | `prd` Constraints and Compliance section; system and software requirements in `spec` with its `surface` profile |
-| A repeatable human operation the work introduces | `guide` |
+| A repeatable operation the work introduces | `guide` |
 ROWS
   [ -z "$missing" ] || fail "owner rows missing from delta-routing.md:$missing"
 }
@@ -198,6 +198,28 @@ ROWS
     || fail "the review selection offers a cpat or a task-type on its own"
   ! grep -E '^\| .*\| `(cpat|task-type)`' "$SHARED/durable-context-selection.md" \
     || fail "a signal row of the review selection owns a cpat or a task-type"
+  grep -F -q 'a `task-type` only when the request names it.' "$SHARED/durable-context-selection.md" \
+    || fail "capture wording still writes a task-type"
+  grep -F -q '| A repeatable procedure — install, release, recover, operate | `guide` |' "$SHARED/tracks/describe.md" \
+    || fail "describe.md splits procedures by actor again"
+  ! grep -E '^\| .*\| `task-type` \|$' "$SHARED/tracks/describe.md" \
+    || fail "a describe heuristic selects a task-type on its own"
+  grep -F -q 'a repeatable procedure is a `guide`, whether a human or an' "$SHARED/guide-contract.md" \
+    || fail "guide-contract.md routes a procedure by its actor"
+  ! grep -F -q 'task-type' "$SHARED/grounding/detect-hotspots.md" "$PLUGIN_ROOT/skills/init/lib/seed-detect.md" \
+    || fail "a hotspot hint still suggests a task-type"
+  ! grep -F -q 'The `task-type` offer' "$SHARED/tracks/sdd.md" \
+    || fail "the sdd track still points at a task-type offer"
+  grep -F -q 'and a `guide` for a repeated procedure.' "$SHARED/durable-context-selection.md" \
+    || fail "capture wording gives no guide for a repeated procedure"
+  grep -F -q '| A repeatable operation, where order matters |' "$SHARED/durable-context-selection.md" \
+    || fail "the guide signal row names one actor"
+  grep -F -q "The actor of a procedure's steps does not change its type" "$SHARED/tracks/describe.md" \
+    || fail "describe.md lets the actor decide the type"
+  ! grep -E -q 'agent.*(→|routes to) `task-type`' "$SHARED/guide-contract.md" \
+    || fail "guide-contract.md sends an agent procedure to task-type"
+  grep -F -q 'a `task-type` draft only under a named type' "$PLUGIN_ROOT/skills/review/SKILL.md" \
+    || fail "review writes a task-type under capture wording"
   grep -F -q -- '- `rule`, `adr`, `rfc` → `skills/_shared/tracks/decision.md`' "$SHARED/durable-context-selection.md" \
     || fail "a selected rule has no write route"
   grep -F -q -- '- `evidence` → `skills/_shared/tracks/research.md` at `research.gather`' "$SHARED/durable-context-selection.md" \

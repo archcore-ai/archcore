@@ -26,6 +26,7 @@ Gates and executing skills use these terms with one meaning:
 - **The request names a type** — the subject text contains a document type slug
   (`adr`, `rfc`, `rule`, `spec`, `doc`, `guide`, `scenario`, `research`, `rnd`,
   `evidence`, and the other registry slugs) as a whole word, in any letter case.
+  The word `plan` counts only as `plan:` or in backticks.
   A description of a document's shape without the slug ("a proposal for review")
   does not name a type.
 - **Investigation versus one external material** — supplied text that carries

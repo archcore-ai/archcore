@@ -17,6 +17,8 @@ The kernel accepts all 23 document types through `create_document` (`@cli/intern
 
 WHEN a user's request names one of the 23 kernel document types in the subject text, the executing skill composes that type under its content contract, reports a failed routing condition (for example a `journey` where a covering `spec` exists) as one line in the result without asking, and `/archcore:document` gains this path for every type, including a `journey` with no `prd`. Since `plan-opens-review-closes.adr` (2026-12-31) this path is the Named type path of `/archcore:plan`.
 
+The word `plan` names its type only as `plan:` or in backticks (owner choice, 2027-01-01). At the head of a request it is usually the verb, as in "plan the redesign", and reading it as a type skipped the document selection. Every other slug keeps the first-word rule.
+
 ## Alternatives Considered
 
 1. Keep the routing as the only path (status quo) — rejected because a kernel type becomes unreachable by direct request, and the agent overrides an explicit requirement that `AGENTS.md` ranks first.

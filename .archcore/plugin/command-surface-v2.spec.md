@@ -17,7 +17,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 
 - Palette: `/archcore:init` (unchanged), `/archcore:plan`, `/archcore:review`. `plan` opens a document: future work, or a present fact the request states. `review` closes what is open. Between the two commands the agent writes with `create_document`.
 - Removed commands: `context` (now CLI hook injection), `capture`, `decide`, and `document` (now the Present-state entry that `plan` reads in @plugin/plugins/archcore/skills/_shared/delta-routing.md), `audit` (now a `review` gate), `help` (now command descriptions and CLI `archcore help`). `four-command-palette.adr` and `plan-opens-review-closes.adr` record the rationale.
-- Write affinity: `plan` → vision types for future work, and knowledge types for a present fact the request states, with explicit `research` filing and a recorded user path (`journey`) in vision; `review` → knowledge types through the durable-context selection, and experience types under capture wording or a named type.
+- Write affinity: `plan` → vision types for future work, and knowledge types for a present fact the request states, with explicit `research` filing and a recorded user path (`journey`) in vision; `review` → knowledge types through the durable-context selection, and experience types on request: a `cpat` under capture wording or a named type, a `task-type` only under a named type.
 - Read scope: all three categories for every command — vision supplies intent and resumption targets, knowledge supplies constraints, experience supplies precedent.
 - Entry grammar: `/archcore:plan [topic]`, `/archcore:review [free text: a path, a topic, 'close out the feature', 'are docs stale', 'audit the docs']` — one optional free-text argument; shared context resolution (@plugin/plugins/archcore/skills/_shared/gate-contract.md) selects the track, and a gate inside the track selects the document type. `/archcore:init [mode] [subject]` keeps the modes `import` and `refresh`.
 - Retired mode words: `sdd`, `sources`, `iso`, `decision`, `code`, `drift`, `deep`, `closeout`, `experience`. At the head of a `plan` or `review` request each is topic text with no handling of its own; the `research` slug at the head is a type request. The list exists for the release notes and the retired-form guard, not for runtime routing.
@@ -33,7 +33,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 6. WHEN the user invokes `review` without arguments on a feature branch, the review skill MUST resolve the merge base with the default branch and review the changes since divergence.
 6a. WHEN the user invokes `review` without arguments on the default branch, the review skill MUST review the commits the upstream does not hold plus the uncommitted changes; without an upstream, the uncommitted changes alone.
 7. WHEN `review` finds code and documents in conflict, the review skill MUST label the finding `spec-wrong`, `code-wrong`, or `ok`.
-8. WHEN reviewed changes carry a repeatable human operation that passes the transfer test, the durable-context selection SHOULD list a procedural `guide` in its preview.
+8. WHEN reviewed changes carry a repeatable operation, by a human or an agent, that passes the transfer test, the durable-context selection SHOULD list a procedural `guide` in its preview.
 9. WHEN a skill gathers context, the skill MUST search all three categories.
 10. A skill MUST NOT exclude a category from document reads.
 11. WHEN a skill gathers context, the skill SHOULD pass a type filter matched to the command's moment instead of relying on the global type ranking.
@@ -82,7 +82,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 54. WHEN a branch review finds a `draft` `rnd` with a recorded Recommendation, the review skill MUST ask its verdict in the fix batch.
 55. WHEN the user accepts or rejects an `rfc` in the fix batch, the review skill MUST route the verdict to `decision.resolve`.
 56. WHEN the request carries no capture wording and names no `cpat`, the durable-context selection MUST NOT propose a `cpat`.
-57. WHEN the request carries no capture wording and names no `task-type`, the durable-context selection MUST NOT propose a `task-type`.
+57. WHEN the request names no `task-type`, the durable-context selection MUST NOT propose a `task-type`.
 
 ## Constraints & Invariants
 
@@ -93,7 +93,7 @@ This spec defines the plugin's layer-1 command surface after the 7-to-4 redesign
 - Constraint: no argument hint carries a `--flag`; a setting is a preview toggle and never selects an entry.
 - Constraint: `rnd` is produced only by the research instrument's closing test, the spike, the compatibility fallback, or a request that names `rnd` under behavior 29.
 - Constraint: on the command surface, a standalone material is filed through `plan`, or through the durable-context selection of `review` as an `evidence`.
-- Constraint: a slug leads the subject when it is the subject's first word or written in backticks; a slug elsewhere in topic text leads nothing. Behavior 29 takes precedence over behavior 21.
+- Constraint: a slug leads the subject when it is the subject's first word or written in backticks; a slug elsewhere in topic text leads nothing. `plan` is also a verb: it leads the subject only as `plan:` or in backticks. Behavior 29 takes precedence over behavior 21.
 - Constraint: behavior 29 takes precedence over behavior 18: `plan research <one external material>` produces `research`; a request that asks to file the material as evidence produces `evidence`.
 - Constraint: a no-argument `review` reviews the current branch boundary and never reports a project health dashboard; it resumes no draft, because the review-side tracks keep no state block.
 - Constraint: a `journey` is produced on `plan` by the path instrument of the conductor, with or without a `prd`, or on the Named type path when the request names `journey`; `sdd.require` produces no `journey`.

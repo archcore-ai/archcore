@@ -85,7 +85,7 @@ truncated page returns zero documents, report an incomplete inventory.
 
 ### Step 2: Bidirectional check
 
-Before this step, read the Detection procedure section of `skills/_shared/tracks/actualize.md`. Steps 2 and 3 run its checks 4, 6, 7, and 8 on every branch review, and only that section defines them.
+Before this step, read the Detection procedure section of `skills/_shared/tracks/actualize.md`. Steps 2 and 3 run its checks 4, 6, 7, 8, and 9 on every branch review, and only that section defines them.
 
 Over the branch scope, check both directions:
 
@@ -141,7 +141,7 @@ The durable-context selection follows `skills/_shared/durable-context-selection.
 - Hung plans: each plan removed with its `shipped` or `abandoned` label and the commit that still carries it, each struck plan, or "No hung plans."
 - Open choices: each `rfc` with its verdict and the `adr` that resolved it, each `rnd` accepted or rejected, and each one kept open.
 - Shipped drafts: each draft the batch accepted, each struck draft, each draft not offered with the finding that blocks it, or "No drafts ready for acceptance."
-- Produced documents grouped by category — experience: a `cpat` or `task-type` draft, only under capture wording or a named type; knowledge: a `spec`, `doc`, `guide`, `scenario`, `evidence`, `rule`, `rfc`, or an `adr` plus its standard cascade (`rule`, `guide`), from the durable-context selection or a resolved `rfc`; knowledge / vision: documents updated by a drift fix or a closeout merge.
+- Produced documents grouped by category — experience: a `cpat` draft under capture wording or a named type, a `task-type` draft only under a named type; knowledge: a `spec`, `doc`, `guide`, `scenario`, `evidence`, `rule`, `rfc`, or an `adr` plus its standard cascade (`rule`, `guide`), from the durable-context selection or a resolved `rfc`; knowledge / vision: documents updated by a drift fix or a closeout merge.
 - Captured: one `captured:` line per invocation, merged across every selection run.
 - Removed documents: each completed `plan` closeout removed, and each long-stale draft a drift fix removed on the user's confirmation — each named with a verified recovery commit when available. For closeout, state explicitly when git history does not preserve the removed plan's current content.
 - Next actions — one line per finding kind present, naming only v2 commands:

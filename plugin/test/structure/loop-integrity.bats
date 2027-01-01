@@ -88,6 +88,16 @@ gate_of() {
     || fail "a branch review leaves open choices unasked"
 }
 
+@test "a verdict line alone opens the fix gate" {
+  local verdict fix
+  verdict=$(sed -n '/^### gate: actualize.verdict$/,/^### gate: actualize.fix$/p' "$TRACKS/actualize.md")
+  fix=$(sed -n '/^### gate: actualize.fix$/,$p' "$TRACKS/actualize.md")
+  grep '^- Next:' <<<"$verdict" | grep -F -q 'or verdict line (check 9); otherwise exit' || fail "actualize.verdict exits before a lone verdict line"
+  grep '^  - skip_when:' <<<"$fix" | grep -F -q 'check 9 listed no verdict line' || fail "actualize.fix skips a lone verdict line"
+  grep '^  - trigger:' <<<"$fix" | grep -F -q 'or a verdict line awaits' || fail "a verdict line awaits no confirmation"
+  grep '^  - budget:' <<<"$fix" | grep -F -q 'verdict lines included' || fail "a verdict line sits outside the one confirmation"
+}
+
 @test "review reports open tracks and always names a next command" {
   local review
   review=$(flat "$REVIEW_SKILL")
@@ -209,12 +219,14 @@ gate_of() {
 }
 
 @test "a branch review reads the actualize check definitions before it runs them" {
-  # Steps 2 and 3 name checks 4, 6, 7, and 8 by number on every branch review,
+  # Steps 2 and 3 name checks 4, 6, 7, 8, and 9 by number on every branch review,
   # and the track file is otherwise loaded only on a drift signal.
   local review
   review=$(flat "$REVIEW_SKILL")
   [[ "$review" == *'Before this step, read the Detection procedure section of `skills/_shared/tracks/actualize.md`.'* ]] \
     || fail "a plain branch review runs numbered checks it was never told to read"
+  [[ "$review" == *'Steps 2 and 3 run its checks 4, 6, 7, 8, and 9 on every branch review'* ]] \
+    || fail "the list of checks a branch review runs omits one"
   grep -qx '## Detection procedure' "$TRACKS/actualize.md" \
     || fail "the section the review skill names is gone from the actualize track"
 }

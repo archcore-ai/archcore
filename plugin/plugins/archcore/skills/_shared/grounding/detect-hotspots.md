@@ -204,15 +204,15 @@ standalone propose list described under "Presentation" below.
 | `test_ratio > 1.5` (i.e. tests outweigh source) | `spec` — heavily tested contract |
 | File contains ≤ 5 exported public symbols, ≥ 100 LOC | `spec` — concentrated public surface |
 | Filename contains `config`, `policy`, `strategy`, `options` | `adr` — decision surface |
-| Filename contains `middleware`, `adapter`, `handler`, `wrapper`, and ≥ 3 siblings share the suffix | `task-type` — repeating extension pattern |
+| Filename contains `middleware`, `adapter`, `handler`, `wrapper`, and ≥ 3 siblings share the suffix | `guide` — repeating extension pattern |
 | Filename contains `utils`, `helpers`, `common` | (suppress — utility modules rarely warrant a spec) |
 | Default | `spec` |
 
-The `task-type` suggestion also flags a potential sibling pattern — when ≥ 3
+The `guide` suggestion also flags a potential sibling pattern — when ≥ 3
 siblings share the suffix, add a separate line to the closing message:
 
 > Detected N sibling files matching `<pattern>`. Run `/archcore:plan` to codify
-> the shape as a `task-type` doc for future additions.
+> the shape as a `guide` for future additions.
 
 ## One-line rationale template per candidate
 
@@ -226,7 +226,7 @@ Where "short reason" is:
 - For `spec` by symbol count: `small public surface, substantial internals`.
 - For a **fallback-tier** candidate: `no tests — central (imported by <fan-in>)` or `no tests — <LOC> LOC, public surface`.
 - For `adr`: `filename suggests decision surface`.
-- For `task-type`: `sibling pattern with <count> peers`.
+- For `guide`: `sibling pattern with <count> peers`.
 
 ## Presentation
 

@@ -43,7 +43,7 @@ changes neither the evidence rules nor the selection rules.
 7. Apply the four tests below to each candidate.
 8. Drop each candidate that fails test 1 or test 2; record it as omitted with the reason.
 9. For each remaining candidate, prefer a focused update of the existing owner over a new document.
-10. WHEN `search_documents` with `for_path` on the unit's main file already returns five matched rows, update or merge into the best-matching owner instead of creating a new document.
+10. WHEN `search_documents` with `for_path` on the unit's main file already returns five matched rows, update or merge into the best-matching owner instead of creating a new document. For a `scenario`, Owner selection in `skills/_shared/tracks/describe.md` decides which document is an owner.
 11. Split new documents only by independent surfaces, per `skills/_shared/spec-contract.md` "Over the cap".
 12. Show the preview, then write only the units the user authorizes.
 
@@ -55,9 +55,9 @@ Zero units is a valid result. No count is a target or a limit.
 |---|---|---|
 | External interface, state, rule priority, or failure behavior | A contract condition invisible on one success path | The covering `spec`; a new independent surface gets its own `spec` |
 | A choice between named options, with directly evidenced reasons the other option lost | Why the alternative lost and when the choice expires | `adr` |
-| A repeatable operation a human performs, where order matters | Prerequisites, the hazardous step, verification, recovery | `guide`; after the transfer test below |
+| A repeatable operation, where order matters | Prerequisites, the hazardous step, verification, recovery | `guide`; after the transfer test below |
 | A deliberately changed code practice with an evidenced reason, whose scope binds future code — no rejected alternative named | The constraint, its scope, its reason | `rule` |
-| A user-facing behavior the change implemented under a covering `spec` — the illustrate condition of `skills/_shared/delta-routing.md` — with a test or a run that confirms its examples | Branches and the result for the actor | `scenario` beside the covering `spec`, when none `depends_on` it yet |
+| A user-facing behavior the change implemented under a covering `spec` — the illustrate condition of `skills/_shared/delta-routing.md` — with a test or a run that confirms its examples | Branches and the result for the actor | `scenario` beside the covering `spec`, when no `scenario` of that behavior `depends_on` it yet |
 | A decision the change leaves to the owner: two options stand in the code, the comments, or the supplied material | The options and what each costs | `rfc`, never a draft `adr` |
 | A claim of a scoped document that rests on one external material, when the claim falls if the material is wrong | What the material says and where it is | `evidence` that `supports` the claim's owner |
 | A registry or reference data looked up on its own | Where the list lives and how to read it | `doc`, when an `@path` alone does not answer the task |
@@ -95,7 +95,7 @@ that `spec`, even when a test covers the new behavior: the consumer reads the
 - IF a new flow has no run report and no user confirmation, THEN label its examples unconfirmed.
 - IF evidence conflicts with an accepted document, THEN report the conflict with its `skills/_shared/verdict-contract.md` label; do not treat the code as canon.
 - IF no existing type owns a unit, THEN report the ownership gap; do not force a document of another type.
-- The selection MUST NOT propose a `cpat` or a `task-type`. Either type is written only under Capture wording below, or when the request names the type.
+- The selection MUST NOT propose a `cpat` or a `task-type`. A `cpat` is written only under Capture wording below or when the request names the type; a `task-type` only when the request names it.
 - IF an experience candidate lacks a reusable trigger, mechanism, evidence, or limit per the transfer test below, THEN omit it with the missing part as the reason. Two similar edits alone do not prove transfer.
 - An incident-specific failure belongs in the owning `spec`'s Failure Behavior or a procedure's Pitfalls, not in a new experience document. Prefer a focused update to an existing `cpat`, `task-type`, or `guide` that owns the lesson.
 - IF code extends an accepted document without contradicting it, THEN update that owner: a correction per `skills/_shared/verdict-contract.md` needs no preview, and any other update is a unit of the preview; only a contradiction is an authority conflict per `skills/_shared/verdict-contract.md`.
@@ -103,7 +103,7 @@ that `spec`, even when a test covers the new behavior: the consumer reads the
 
 ## Transfer test
 
-An experience candidate — a procedural `guide`, or a `cpat` or `task-type` under Capture wording or a named type — passes only when the evidence names four parts:
+An experience candidate — a procedural `guide`, a `cpat` under Capture wording or a named type, or a named `task-type` — passes only when the evidence names four parts:
 
 1. a reusable trigger — the general condition that recurs;
 2. a mechanism — why the practice works;
@@ -114,7 +114,7 @@ Case paths and commits stay as evidence references; the body states the reusable
 
 ## Capture wording
 
-WHEN the request asks to capture a repeated change or a practice as a pattern, the review skill runs this procedure over the named scope, or the branch scope when none is named, without plan matching. Under this wording a `cpat` is a candidate for the same edit shape in two or more files, and a `task-type` for a procedure an agent repeats. The preview is the capture offer; a decline writes nothing.
+WHEN the request asks to capture a repeated change or a practice as a pattern, the review skill runs this procedure over the named scope, or the branch scope when none is named, without plan matching. Under this wording a `cpat` is a candidate for the same edit shape in two or more files, and a `guide` for a repeated procedure. The preview is the capture offer; a decline writes nothing.
 
 ## Preview and authorization
 

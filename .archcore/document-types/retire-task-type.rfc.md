@@ -21,12 +21,12 @@ Proposed behavior: treat `task-type` as the seven requirement types were treated
 
 1. The type stays valid and readable, and existing files need no migration.
 2. `create_document` accepts it with a `legacy_type` warning that names `guide`.
-3. The plugin skills stop offering it; `@plugin/plugins/archcore/skills/_shared/durable-context-selection.md` routes a repeatable procedure to `guide`.
+3. The plugin skills stop offering it. Done on 2027-01-01: they route a repeatable procedure to `guide`, whoever performs it, and write a `task-type` only when the user names the type.
 4. Pitfalls found in past runs move to a section of the `guide`, so the merged type loses no content kind.
 
 ## Drawbacks
 
-- The plugin names `task-type` in 13 skill files, so the change reaches the conductor, review, closeout, and init.
+- The plugin still names `task-type` in 11 skill files, so the change reaches the conductor, review, and closeout.
 - `guide` then holds both human procedures and agent procedures. [assumption] Its triggers need one sentence that covers both.
 
 ## Alternatives
