@@ -59,7 +59,7 @@ Apply in this order:
 | No arguments, no such draft, and one draft proof-tracked plan per `skills/_shared/plan-contract.md` that is not fully proven | Report its frontier tasks, proven and open, and its **Waiting on** bullets; IF every frontier task is proven, THEN expand the next phase per "The frontier" in that contract; then go to Step 6 |
 | No arguments, a clear request in the session or one unfinished plan | Offer a start menu of at most four items, each with the evidence that names it, the recommended item first |
 | No arguments and no reliable signal | Ask one question — what outcome to plan; a dirty branch alone is not a target |
-| The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`, per `explicit-type-request-wins.adr`; a leading `research` requests the type `research` |
+| The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`, per `explicit-type-request-wins.adr`; a leading `research` requests the type `research`; `plan` is also a verb, so only `plan:` or `plan` in backticks names that type |
 | The request states a present fact: a settled or proposed decision, a verdict on an `rfc`, existing code to describe, a supplied report or material, a user path to record with no request to plan or build it | Context resolution, then the Present-state entry of `skills/_shared/delta-routing.md` |
 | Any other request | Context resolution, then Selection per `skills/_shared/delta-routing.md` |
 | A decision surfaces at a gate | Record it through the decision instrument (`skills/_shared/tracks/decision.md`), then return to the open gate |

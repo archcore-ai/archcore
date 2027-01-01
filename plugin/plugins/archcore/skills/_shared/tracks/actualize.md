@@ -280,21 +280,21 @@ draft. The forms per finding:
   - blocking: every drift finding carries exactly one verdict: `spec-wrong`, `code-wrong`, or `ok`; observations carry none.
   - blocking: every `spec-wrong` and `code-wrong` finding cites its evidence — changed files, modification dates, or content markers.
   - advisory: the report groups findings by verdict and ends with a one-line count summary.
-- Next: `actualize.fix` when at least one finding is `spec-wrong` or `code-wrong`, or the fix batch holds a `cut`, `add`, or migration line (check 8); otherwise exit with "All documents appear current. No staleness detected."
+- Next: `actualize.fix` when at least one finding is `spec-wrong` or `code-wrong`, or the fix batch holds a `cut`, `add`, migration line (check 8), or verdict line (check 9); otherwise exit with "All documents appear current. No staleness detected."
 
 ### gate: actualize.fix
 
-- Purpose: Apply the corrections and the unasked `shipped` plan removals, then the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines; report `code-wrong` findings without touching code.
+- Purpose: Apply the corrections and the unasked `shipped` plan removals, then the user-confirmed fix batch — `spec-wrong` fixes, cuts, `add` lines, hung-plan removals, migration lines, verdict lines; report `code-wrong` findings without touching code.
 - Entry conditions:
-  - skip_when: no finding is labeled `spec-wrong`, no cut passed the cut test, no relation candidate became an `add` line, and check 8 listed no migration line — report the `code-wrong` and `ok` findings and exit the track.
+  - skip_when: no finding is labeled `spec-wrong`, no cut passed the cut test, no relation candidate became an `add` line, check 8 listed no migration line, and check 9 listed no verdict line — report the `code-wrong` and `ok` findings and exit the track.
   - `actualize.verdict` passed its blocking exit checks.
 - Elicitation knobs:
-  - trigger: a `spec-wrong` finding that is no correction, a cut, an `add` line, or a migration line awaits the batch confirmation.
+  - trigger: a `spec-wrong` finding that is no correction, a cut, an `add` line, a migration line, or a verdict line awaits the batch confirmation.
   - taxonomy: Terminology & Consistency, Misc / Placeholders from `skills/_shared/coverage-taxonomy.md`. [assumption]
-  - budget: 1 — the whole fix batch, hung plans, cuts, `add` lines, and migration lines included, is one confirmation; a fix the user strikes is declined, not asked again.
+  - budget: 1 — the whole fix batch, hung plans, cuts, `add` lines, migration lines, and verdict lines included, is one confirmation; a fix the user strikes is declined, not asked again.
 - Produces: none — the gate updates existing documents via `update_document` and adds relations via `add_relation`; it creates no document.
 - Exit checks:
   - blocking: every `update_document`, `remove_document`, and `add_relation` call followed the batch confirmation and applies a line the user did not strike, or is a correction or an unasked `shipped` plan removal that the report names.
   - blocking: the executing skill modified no code file.
   - advisory: every `code-wrong` finding appears in the final report with its evidence.
-- Next: exit — report corrections, applied fixes, added relations, declined lines, and `code-wrong` findings.
+- Next: exit — report corrections, applied fixes, added relations, verdict answers, declined lines, and `code-wrong` findings.

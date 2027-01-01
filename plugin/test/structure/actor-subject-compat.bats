@@ -131,6 +131,9 @@ setup() {
   [[ "$flat_skill" == *'WHEN the first word of the subject is a kernel document type slug, or the subject writes a slug in backticks'* ]] \
     || fail "any slug in plain topic text hijacks routing"
   [[ "$flat_skill" == *'When two slugs qualify, the first one wins.'* ]] || fail "two named slugs have no tie rule"
+  [[ "$flat_skill" == *'`plan` is also a verb, so only `plan:` or `plan` in backticks names that type.'* ]] || fail "a leading verb plan is read as the type"
+  grep -F -q 'The word `plan` counts only as `plan:` or in backticks.' "$PLUGIN_ROOT/skills/_shared/gate-contract.md" \
+    || fail "a gate still reads the verb plan as a named type"
   [[ "$(tr '\n' ' ' < "$PLUGIN_ROOT/skills/plan/SKILL.md" | sed 's/  */ /g')" == *'IF the request names a type or states a present fact, THEN apply Named type or the Present-state entry'* ]] \
     || fail "classification bypasses the named-type path"
   grep -F -q 'or names `rnd` or `research` as an explicit type request per `skills/_shared/gate-contract.md`, Entry terms, fix the artifact type' \

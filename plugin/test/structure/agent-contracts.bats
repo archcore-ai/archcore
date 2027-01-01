@@ -16,7 +16,7 @@ setup() {
 
 @test "hints are free text; a leading type slug is a type request; no hint lists rnd or evidence" {
   local file hint
-  grep -Fq '| The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`, per `explicit-type-request-wins.adr`; a leading `research` requests the type `research` |' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
+  grep -Fq '| The first word is a type slug, or the subject writes a slug in backticks | Named type of `skills/_shared/delta-routing.md`, per `explicit-type-request-wins.adr`; a leading `research` requests the type `research`; `plan` is also a verb, so only `plan:` or `plan` in backticks names that type |' "$PLUGIN_ROOT/skills/plan/SKILL.md" \
     || { fail "plan/SKILL.md does not read a leading type slug as a type request"; return 1; }
   for file in "$PLUGIN_ROOT/skills/plan/SKILL.md" "$PLUGIN_ROOT/commands/plan.md"; do
     hint=$(sed -n '/^argument-hint:/p' "$file")

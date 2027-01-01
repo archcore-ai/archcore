@@ -31,7 +31,7 @@ Adopted context-driven routing as @.archcore/plugin/context-driven-skill-routing
 
 Positive:
 
-- One entry grammar: three hints of one optional free-text argument each and no closed word list to learn; a leading type slug and a no-argument invocation keep their result class. [expected]
+- One entry grammar: three hints of one optional free-text argument each and no closed word list to learn; a leading type slug (`plan` only as `plan:` or in backticks, per `explicit-type-request-wins.adr`) and a no-argument invocation keep their result class. [expected]
 - A security repair without a traceability obligation engages no iso links, a sequenced non-capability migration receives a `plan` without a manufactured `adr`, and the delivered part of an open plan is captured; measured on the held-out cases H1, H2, and the partial plan against the 2026-10-15 baseline in the artifact-level bench. [expected]
 - Fewer classification tokens per announcement than the baseline. [expected]
 - The question budget is the same on every command and every path: at most 5 questions per invocation, and no answered question is asked again on resume.
